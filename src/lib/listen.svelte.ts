@@ -1,26 +1,20 @@
 // Listening: words appear as they are recited. The model runs in this browser and nothing leaves the device (with the vowel
 // check on, only what a reader agrees to share with Quran Lab).
 
-import { swapsOf } from '../listen/engine.ts';
 import { lab, listenTo, type Vowel } from '../listen/lab.svelte.ts';
-import type { Expected, FromWorker, Heard, Swap, ToWorker } from '../listen/messages.ts';
+import type { FromWorker, Heard, ToWorker } from '../listen/messages.ts';
 import { asset, pageData } from './data.ts';
 import { wait } from './dom.ts';
 import { refOf, t } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
 import { open } from './pager.ts';
-import { PAGES, prefs } from './prefs.svelte.ts';
-import { before, type Heard as Outcome, type Report, recitation } from './recitation.ts';
+import { prefs } from './prefs.svelte.ts';
+import { recitation, type Heard as Slips } from './recitation.ts';
+import { Script } from './script.ts';
 import { onRest, turn } from './turn.ts';
 import type { AyahKey } from './types.ts';
 import { hideTip, showTip, ui } from './ui.svelte.ts';
 import { ayat, explain } from './view.ts';
-
-interface Item {
-	k: AyahKey;
-	w: number;
-	p: number;
-}
 
 class Ear {
 	/** wait: for permission, or the model */
@@ -30,60 +24,29 @@ class Ear {
 }
 export const ear = new Ear();
 
-let script: Item[] = []; // the words the follower expects, in order, over the pages below and the one after them
-let pages: number[] = [];
-let last = 0; // the last page in the script
+const script = new Script(pageData, recitation, wait);
 let round = 0; // answers from before the follower was last pointed somewhere do not count
 let go: object | null = null; // this time of listening; another one, or none, once it is over
 let stop: (() => void) | null = null;
 let lock: WakeLockSentinel | null = null;
-let turning = false;
 
 let worker: Worker | null = null;
 let warm = false; // the model is loaded
 const tell = (m: ToWorker, move: Transferable[] = []) => worker?.postMessage(m, move);
 
-/** The text of some pages, as the follower wants it. */
-async function lines(ps: number[]) {
-	const items: Item[] = [];
-	const words: Expected[] = [];
-	const swaps: Swap[] = [];
-	for (const p of ps) {
-		if (p > PAGES) break;
-		const d = await pageData(p);
-		for (const k of Object.keys(d.v).sort(before)) {
-			swaps.push(...swapsOf(d.v[k], words.length));
-			d.v[k].w.forEach((w, i) => {
-				items.push({ k, w: i, p });
-				words.push({ t: w.t, a: i === 0, k });
-			});
-		}
-	}
-	return { items, words, swaps };
-}
-const nextWord = () => {
-	const i = script.findIndex((x) => recitation.isHidden(x.k, x.w));
-	return i < 0 ? script.length : i;
-};
 /** Points the follower at the first word still hidden, after a reveal or a hide. */
 export function seek() {
-	if (ear.on === 'on') tell({ type: 'seek', pos: nextWord(), turn: ++round });
+	if (ear.on === 'on') tell({ type: 'seek', pos: script.next(), turn: ++round });
 }
 /** Gives the follower the text of the pages on screen. */
 async function aim() {
 	if (ear.on !== 'on') return;
-	const now = open();
-	const ps = [...now, now.at(-1)! + 1];
-	const x = await lines(ps);
-	pages = now;
-	last = ps.at(-1)!;
-	script = x.items;
-	tell({ type: 'text', words: x.words, swaps: x.swaps, pos: nextWord(), turn: ++round });
+	const x = await script.aim(open());
+	if (x && ear.on === 'on') tell({ type: 'text', ...x, pos: script.next(), turn: ++round });
 }
 onRest(() => {
-	if (ear.on === 'on' && !open().some((p) => pages.includes(p))) void aim();
+	if (ear.on === 'on' && !script.follows(open())) void aim().catch((e) => console.warn('listen: pages', e));
 });
-
 recitation.onMove(seek);
 
 export async function listen() {
@@ -198,55 +161,23 @@ export function quiet() {
 export const takes = () => tell({ type: 'takes', on: prefs.vowels && lab.state === 'ready' });
 
 /** Says that something may have been a slip. */
-function mind(o: Outcome) {
+function mind(o: Slips) {
 	if (o.slips) navigator.vibrate?.(12);
 	explain(o.first);
 }
 function heard(events: Heard[]) {
 	hideTip();
-	const spot = (i: number) => ({ k: script[i].k, w: script[i].w });
-	const reports: Report[] = [];
-	for (const e of events) {
-		if (e.type === 'word') reports.push({ type: 'word', ...spot(e.i) });
-		if (e.type === 'skip') reports.push({ type: 'slip', words: [spot(e.i)] });
-		if (e.type === 'swap')
-			reports.push({
-				type: 'slip',
-				words: script.slice(e.i, e.i + e.n).map((x) => ({ k: x.k, w: x.w })),
-				alt: e.alt,
-			});
-	}
-	mind(recitation.heard(reports));
-	const now = ayat();
-	const word = events.findLast((e) => e.type === 'word');
-	const end = pages.at(-1)!;
-	const ahead = word !== undefined && script[word.i].p > end; // a gap may be left behind: go where the reader is
-	const done = now.length > 0 && now.every(recitation.isShown) && script.some((x) => x.p > end);
-	if (ahead || done) void onward(ahead);
+	const out = script.heard(events, ayat);
+	mind(out);
+	if (out.turn) void onward(out.turn);
 }
-/** The page is recited: turn it, and keep the follower running across the turn. */
-async function onward(now: boolean) {
-	if (turning) return;
-	turning = true;
+/** The page is recited: turn it. */
+async function onward(when: 'soon' | 'now') {
 	const from = open();
 	const mine = go;
-	const next = from.at(-1)! + 1;
-	const add = from.length > 1 ? [next + 1, next + 2] : [next + 1];
-	let x: Awaited<ReturnType<typeof lines>>;
-	try {
-		x = await lines(add.filter((p) => p > last));
-		await wait(now ? 0 : 700);
-	} catch (e) {
-		console.warn('listen: next page', e); // the next word heard tries again
-		return;
-	} finally {
-		turning = false;
-	}
-	if (go !== mine || !from.includes(prefs.page)) return;
-	pages = from.length > 1 ? [next, next + 1] : [next];
-	script.push(...x.items);
-	last = add.at(-1)!;
-	tell({ type: 'more', words: x.words, swaps: x.swaps });
+	const x = await script.onward(when, from, () => go === mine && from.includes(prefs.page));
+	if (!x) return;
+	tell({ type: 'more', ...x });
 	turn(1);
 }
 /** One ayah's answer from the vowel check, a moment after it was recited. */
