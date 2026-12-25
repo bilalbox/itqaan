@@ -35,10 +35,10 @@ sources are listed at the foot of settings;
 night mode lives in settings; tajwid colours are hidden during a test.
 
 Settings are kept in localStorage (`itqaan-prototype`). Pages: juz 1 plus the pages its look-alikes sit on.
-Fonts: `uv run tools/fetch_fonts.py`. Rebuild with `python3 tools/fetch_layout.py`, then `uv run tools/build.py` (reads `~/mycode/lenses/public/data/quran`).
+Fonts for new pages: `python3 tools/fetch_fonts.py`. Rebuild with `python3 tools/fetch_layout.py`, then `uv run tools/build.py` (reads `~/mycode/lenses/public/data/quran`).
 
-**Tajwid** uses the KFGQPC V4 colour fonts (`fonts/t*.woff`), same glyph codes as the plain V2 fonts. `app.js` writes its own light and night colours into the
-font's colour table on load, because Linux WebKit ignores `font-palette`. V4 stretches some lines sideways, so each line is scaled back to its V2 width.
+**Tajwid** uses the V4 colour fonts (`fonts/t*.woff2`), same glyph codes as the plain V2 fonts. The font files are never changed (`fonts/NOTICES.txt`): `app.js` sets its own light and night shades with
+`@font-palette-values`. It first checks that the browser really recolours a font; Linux WebKit does not, and shows the plain page at night. V4 stretches some lines sideways, so each line is scaled back to its V2 width.
 The font's own notice: not for sale, charitable use only, printing and publishing need the Complex's permission.
 
 Known: Linux WebKit misplaces harakat in the panel text (not on the mushaf page). Check on a real iPhone before trusting it.

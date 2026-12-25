@@ -128,7 +128,7 @@ for p in want:
         V[v['verse_key']] = dict(ma=sv.get('ma'), en=re.sub(r'^\d+\.\s*', '', sv.get('en') or ''), ir=irab(k, sv.get('ir') or ''), w=W, mt=la(k))
     width = lambda l: sum(hmtx[cmap[ord(c)]][0] for g in l for c in g[0] if ord(c) in cmap)/em
     ws = {n: round(width(l), 3) for n, l in lines.items()}
-    f = TTFont(f'{ROOT}/fonts/t{p}.woff'); cmap, hmtx, em = f.getBestCmap(), f['hmtx'], f['head'].unitsPerEm
+    f = TTFont(f'{ROOT}/fonts/t{p}.woff2'); cmap, hmtx, em = f.getBestCmap(), f['hmtx'], f['head'].unitsPerEm
     assert all(ord(c) in cmap for l in lines.values() for g in l for c in g[0]), p
     tw = {n: round(width(l), 3) for n, l in lines.items()}
     first = PAGES[p][0]

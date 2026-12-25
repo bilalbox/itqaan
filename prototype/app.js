@@ -46,7 +46,7 @@ function font(name, file) {
     .then(b => new FontFace(name, b, name === 'Naskh' ? { weight: '400 700' } : name === 'Literata' ? { weight: '400 600' } : {}).load()).then(f => document.fonts.add(f)));
   return fonts.get(name);
 }
-// Tajwid pages: the 16 colours are written into the font's own colour table, so light and night work in every engine
+// Tajwid pages: our shades for the 16 colours of the font
 const LEGEND = [ // palette slot, light, night, Arabic, English
   [3, '#a30d0d', '#ff5c50', 'مدّ لازم ٦ حركات', 'Madd, 6 counts'], [9, '#e3201b', '#ff9a94', 'مدّ ٤ أو ٥ حركات', 'Madd, 4 or 5'],
   [4, '#d9650a', '#ff9f4a', 'مدّ ٢ أو ٤ أو ٦', 'Madd, 2, 4 or 6'], [5, '#a57c00', '#e6c65a', 'مدّ حركتان', 'Madd, 2 counts'],
@@ -56,22 +56,24 @@ const LEGEND = [ // palette slot, light, night, Arabic, English
 const palette = night => { const c = Array(16).fill(night ? '#ebe6d9' : '#12110d'); for (const [i, a, b] of LEGEND) c[i] = night ? b : a;
   c[1] = c[2] = c[15]; c[14] = night ? '#858b83' : '#8d8f88'; // 14: the box round a vowel that changes at a waqf
   c[10] = c[11] = night ? '#5fcab5' : '#0a6a5c'; c[12] = night ? '#1f3a35' : '#dcebe4'; return c; };
-const raw = new Map();
-function tajwidFont(M, p) {
-  const name = M + p; if (fonts.has(name)) return fonts.get(name);
-  if (!raw.has(p)) raw.set(p, fetch(`fonts/t${p}.woff`).then(r => r.arrayBuffer()));
-  fonts.set(name, raw.get(p).then(b => {
-    b = b.slice(0); const v = new DataView(b), n = v.getUint16(12);
-    for (let i = 0, o = 44; i < n; i++, o += 20) if (v.getUint32(o) === 0x4350414c) { // 'CPAL', stored uncompressed by build.py
-      const at = v.getUint32(o + 4), first = at + v.getUint32(at + 8);
-      palette(M === 'N').forEach((c, k) => { const x = parseInt(c.slice(1), 16); v.setUint32(first + k * 4, ((x & 255) << 24 | (x >> 8 & 255) << 16 | (x >> 16) << 8 | 255) >>> 0); }); // BGRA
-    }
-    return new FontFace(name, b).load();
-  }).then(f => document.fonts.add(f)));
-  return fonts.get(name);
+function tajwidFont(p) { // the font files stay as their makers released them (their terms): the colours are CSS
+  const name = `T${p}`; if (!fonts.has(name)) for (const M of ['T', 'N']) shades.insertRule(`@font-palette-values --${M}{font-family:${name};override-colors:${palette(M === 'N').map((c, i) => `${i} ${c}`)}}`);
+  return font(name, `t${p}`);
 }
-const mode = () => !S.tajwid || S.test ? 'P' : dark() ? 'N' : 'T'; // plain (always so in a test: the colours give the words away), tajwid, tajwid at night: also the font-family prefix
-const pageFont = (M, p) => M === 'P' ? font(`P${p}`, `p${p}`) : tajwidFont(M, p);
+const shades = document.head.appendChild(document.createElement('style')).sheet;
+// Can this browser recolour a font? Draws a tiny one of ours, black in the file and white by CSS. Where it cannot, night keeps the plain page: the font's own day colours would be black on black.
+async function recolours() {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><style>@font-face{font-family:C;src:url(data:font/woff2;base64,d09GMgABAAAAAAEEAAwAAAAAArwAAAC3AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIhgjEgZgADQKSEwBNgIkAwgLCAAEIAU8ByAb5wEYLgrsZuIMtQfshCAZ/gkw8fS2cG92PhQCaSG5+BqFRdSaE8KiFGtcE32Kpw0g0euVVHD+J365wXFEAa6yw4oTTBhPvCaw51CkKLv2QwRXHCKIBSKCK3hqd/RihAF+R5zOgiPgrmGhOFRwGHeMEZxP2LMAKHhF8YkbYEBEZiaXb9htm10QhK+/j7v1W7vh/5cedzfUAqEbxQDudAOCGgELgGz8CIggYImozLtYlo9V5sHDkgUAAAA=)}@font-palette-values --c{font-family:C;override-colors:0 #fff}text{font:8px C;font-palette:--c}</style><path fill="red" d="M0 0h8v8H0z"/><text y="8">x</text></svg>`;
+  try {
+    for (let i = 0; i < 6; i++) { // still red: the tiny font was not ready for this drawing
+      const im = new Image(); im.src = 'data:image/svg+xml,' + encodeURIComponent(svg); await im.decode(); const c = document.createElement('canvas').getContext('2d'); c.drawImage(im, 0, 0); const [r, g] = c.getImageData(4, 4, 1, 1).data;
+      if (r < 128) return false; if (g > 128) return true; await new Promise(ok => setTimeout(ok, 40));
+    }
+  } catch {} return false;
+}
+const canShade = await recolours();
+const mode = () => !S.tajwid || S.test ? 'P' : !dark() ? 'T' : canShade ? 'N' : 'P'; // plain (always so in a test: the colours give the words away), tajwid, tajwid at night
+const pageFont = (M, p) => M === 'P' ? font(`P${p}`, `p${p}`) : tajwidFont(p), face = (M, p) => M === 'P' ? `font-family:P${p}` : `font-family:T${p};font-palette:--${M}`;
 const suraName = n => INDEX.surahs[n - 1][S.en ? 1 : 0];
 const ref = r => `${suraName(r.s)} ${num(r.a)}`;
 
@@ -111,11 +113,11 @@ async function draw(el, p, M) {
       if (prevGap || (few && p === 2 && n === 2)) {
         await pageFont(M, 1); const f = await pageData(1);
         if (few) html += `<div class="sura"><span>سورة ${esc(INDEX.surahs[s - 1][0])}</span></div>`;
-        html += `<div class="l c" style="font-family:${M}1">${Object.values(f.lines)[0].slice(0, 4).map(w => `<span class="w deco">${w[0]}</span>`).join(' ')}</div>`;
+        html += `<div class="l c" style="${face(M, 1)}">${Object.values(f.lines)[0].slice(0, 4).map(w => `<span class="w deco">${w[0]}</span>`).join(' ')}</div>`;
       } else html += `<div class="sura"><span>سورة ${esc(INDEX.surahs[s - 1][0])}</span></div>`;
       continue;
     }
-    html += `<div class="l ${lw[n] / em < .93 ? 'c' : ''}" style="font-family:${M}${p}"><span class="fit" style="${fit(n)}">${ln.map(([g, k, w]) =>
+    html += `<div class="l ${lw[n] / em < .93 ? 'c' : ''}" style="${face(M, p)}"><span class="fit" style="${fit(n)}">${ln.map(([g, k, w]) =>
       `<span class="w ${w < 0 ? 'end' : ''}" data-k="${k}" data-w="${w}"><i>${esc(g)}</i></span>`).join('')}</span></div>`;
   }
   if (el.mode !== M) return el.drawn; // switched again while loading
@@ -621,7 +623,7 @@ const by = (ar, en) => S.en ? en : ar;
 const link = (href, ar, en) => `<a href="${href}" target="_blank" rel="noopener">${esc(by(ar, en))}</a>`;
 let labKeyed = false; const SOURCES = () => [ // taken from lenses' manifest.json / NOTICES and the name tables of the font files
   [by('صفحات المصحف', 'Muṣḥaf pages'), `${by('خط مصحف المدينة، طبعة ١٤٢١هـ، مجمع الملك فهد لطباعة المصحف الشريف. توزيع الصفحات عن', 'Madīnah muṣḥaf typeface, 1421 AH edition, King Fahd Glorious Quran Printing Complex. Page layout from')} ${link('https://quran.com', 'Quran.com', 'Quran.com')}`],
-  [by('ألوان التجويد', 'Tajwīd colours'), by('خط المجمع الملوّن (الإصدار الرابع) عن Quran.com، على منهج مصحف التجويد لدار المعرفة. عُدّلت درجات الألوان لتناسب الصفحة.', 'The Complex’s V4 colour typeface via Quran.com, following Dār al-Maʿrifah’s Tajwīd Muṣḥaf. Shades adjusted to suit this page.')],
+  [by('ألوان التجويد', 'Tajwīd colours'), `${by('خط المجمع (الإصدار الرابع). طوّر ألوانه', 'The Complex’s V4 typeface. Its colours were developed by')} ${link('https://zoopernet.com', 'أيمن صديقي', 'Ayman Siddiqui')} ${by('مع رانيا وآمنة ونويد أحمد ومحمد زاهد وطوبى وأنزا، صدقةً جارية، على منهج مصحف التجويد لدار المعرفة وم. طه صبحي. الخط عن Quran.com، ودرجات الألوان هنا من اختيارنا.', 'with Rania, Amena, Naveed Ahmed, Mohammed Zahid, Tooba and Anza, as ṣadaqah jāriyah, after the Tajwīd Muṣḥaf of Dār al-Maʿrifah and Dr. Eng. Taha Subhi. Font via Quran.com; the shades here are ours.')}`],
   [by('معاني الكلمات', 'Word meanings'), `${link('https://tafsir.net/', 'مركز تفسير للدراسات القرآنية', 'Tafsir Center for Quranic Studies')} (CC BY 4.0)`],
   [by('الترجمة الإنجليزية للكلمات، والجذور', 'English glosses and roots'), `${link('https://corpus.quran.com', 'Quranic Arabic Corpus', 'Quranic Arabic Corpus')}${by('، كايس دوكس. الترجمة من جمع شهناز شيخ وكوثر خطري (GPL)', ', Kais Dukes. Glosses compiled by Shehnaz Shaikh and Kausar Khatri (GPL)')}`],
   [by('المفردات في غريب القرآن', 'al-Mufradāt fī Gharīb al-Qurʾān'), `${by('الراغب الأصفهاني، ت. صفوان الداوودي. النص عن', 'al-Rāghib al-Iṣfahānī, ed. Ṣafwān al-Dāwūdī. Text from')} ${link('https://github.com/OpenITI/0525AH', 'OpenITI', 'OpenITI')} ${by('(CC BY-NC-SA 4.0)، وتُختصر المواد الطويلة', '(CC BY-NC-SA 4.0); long entries are shortened')}`],
@@ -644,7 +646,7 @@ function drawSettings() {
     <div class="row" role="radiogroup" aria-labelledby="lang-label"><span id="lang-label">${t('lang')}</span><div class="seg">${pick('lang', 'ar', !S.en, '<span lang="ar">العربية</span>')}${pick('lang', 'en', S.en, '<span lang="en">English</span>')}</div></div>
     <div class="row" role="radiogroup" aria-labelledby="theme-label"><span id="theme-label">${t('theme')}</span><div class="seg">${[['', 'auto'], ['light', 'day'], ['dark', 'night']].map(([v, k]) => pick('theme', v, v === S.theme, `<span>${t(k)}</span>`)).join('')}</div></div>
     <fieldset aria-describedby="notes-hint"><legend>${t('notes')}</legend><p class="hint" id="notes-hint">${t('notesHint')}</p><div class="kinds">${VARIANTS.map((v, i) => pick('notes', i, i === S.v, `<svg viewBox="0 0 40 52"><rect x="1.5" y="1.5" width="37" height="49" rx="4"/>${mini[v]}</svg><span>${t(v)}</span>`)).join('')}</div></fieldset>
-    <label class="row"><span>${t('tajwid')}${S.test ? `<small class="hint">${t('tajwidOff')}</small>` : ''}</span><input type="checkbox" role="switch" name="tajwid" ${S.tajwid ? 'checked' : ''}></label>
+    <label class="row"><span>${t('tajwid')}${S.test || !canShade ? `<small class="hint">${S.test ? t('tajwidOff') : by('لا يستطيع هذا المتصفّح عرضها ليلًا', 'This browser can’t show them at night')}</small>` : ''}</span><input type="checkbox" role="switch" name="tajwid" ${S.tajwid ? 'checked' : ''}></label>
     <ul class="legend">${LEGEND.map(([, a, b, ar, en]) => `<li><i style="background:light-dark(${a},${b})"></i>${by(ar, en)}</li>`).join('')}<li class="box"><i></i>${by('حركة تتغيّر عند الوقف', 'Vowel changes if you stop here')}</li></ul>
     <label class="row"><span>${t('weakT')}<small class="hint">${t('weakHint')}</small></span><input type="checkbox" role="switch" name="marks" ${S.marks ? 'checked' : ''}></label>
     <p class="count"><span>${Object.keys(weak).length ? words(Object.keys(weak).length) : t('none')}</span>${Object.keys(weak).length ? `<button type="button" data-clear>${t('clear')}</button>` : ''}</p>

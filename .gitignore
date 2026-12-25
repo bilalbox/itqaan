@@ -5,7 +5,3 @@ prototype/listen/quranlab-key.js
 __pycache__/
 prototype/tools/cache/
 node_modules/
-# King Fahd Complex fonts: not ours to publish. uv run prototype/tools/fetch_fonts.py downloads them
-prototype/fonts/p*.woff2
-prototype/fonts/t*.woff
-prototype/fonts/hafs.woff2

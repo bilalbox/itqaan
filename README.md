@@ -11,7 +11,6 @@ It is a prototype: juzʾ 1 and the pages its look-alikes sit on.
 
 ## Run it
 
-    uv run prototype/tools/fetch_fonts.py    # once: the muṣḥaf fonts are not in this repository
     python3 -m http.server 4173 -d prototype
 
 Then open http://localhost:4173/. How it works: [prototype/README.md](prototype/README.md). What was measured: [research/recitation](research/recitation/README.md).
@@ -22,7 +21,6 @@ The optional vowel check needs a free key from [Quran Lab](https://sdk.quranlab.
 
 It is a static site; `prototype/` is the folder to publish. Before each deploy, with the production key in `QURANLAB_KEY` or `.env.production.local`:
 
-    uv run prototype/tools/fetch_fonts.py
     node prototype/tools/quranlab-key.mjs production
 
 ## Licences
@@ -34,7 +32,7 @@ The code is [MIT](LICENSE). These parts are not ours to put under it:
 | `prototype/listen/feedback.js`, `feedback-worker.js`, `tests/`, `.claude/skills/quranlab-sdk/` | Quran Lab's [NPL-1.3](LICENSES/NPL-1.3.txt): never for sale, no ads or payment on what it powers |
 | TajweedFormer, the vowel check's model | NPL-1.3 and Quran Lab's [access terms](https://sdk.quranlab.ai/licences/access-terms-3.txt). Loaded from Quran Lab, not included |
 | `prototype/data/` | Several sources, some non-commercial: [NOTICES.txt](prototype/data/NOTICES.txt) |
-| The muṣḥaf fonts | King Fahd Glorious Quran Printing Complex, all rights reserved. Not included |
+| The muṣḥaf fonts | King Fahd Glorious Quran Printing Complex: free to use, never sold or changed. The tajwīd colour fonts are for non-commercial use only. Terms and credits: [NOTICES.txt](prototype/fonts/NOTICES.txt) |
 | `literata.woff2`, `naskh.woff2`, letter shapes in the icon | [OFL 1.1](LICENSES/OFL-1.1.txt) |
 | `prototype/listen/` model and ONNX Runtime | MIT, [LICENSES.txt](prototype/listen/LICENSES.txt) |
 

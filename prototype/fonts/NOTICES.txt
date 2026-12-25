@@ -1,0 +1,26 @@
+Font notices
+============
+None of these fonts is covered by the project's MIT license. The mushaf fonts are the files Quran.com serves, unchanged. Do not
+change or sell them: the app chooses its own tajwid shades with CSS, not in the files.
+
+hafs.woff2  KFGQPC HAFS Uthmanic Script
+  Copyright (c) 2010 King Fahd Glorious Quran Printing Complex, AlMadinah AlMunawarrah. All rights reserved.
+  Free to use, copy and distribute. It may not be sold, modified or reverse engineered. The full agreement is inside the font.
+  https://qul.tarteel.ai/resources/font/qpc-hafs-font?tab=licence
+
+p*.woff2  Mushaf al-Madinah pages, V2 (1421 AH edition)
+  King Fahd Glorious Quran Printing Complex. All rights stay with the Complex.
+  Its statement allows free personal and business use, and use in websites, software and digital publishing. Printing the Quran inside
+  Saudi Arabia, or importing copies for sale there, is not allowed. Ask the Complex before changing the fonts.
+  https://web.archive.org/web/20210227223243/https://dm.qurancomplex.gov.sa/en/copyright-2/
+  https://qul.tarteel.ai/resources/font/qpc-v2-font?tab=licence
+
+t*.woff2  QPC V4 Tajweed Font
+  The mushaf fonts are the property of the King Fahd Glorious Quran Printing Complex.
+  Tajweed colours after the Tajweed Quran (Easy Quran) Mushaf by Dar Al-Maarifah, developed by Dr. Eng. Taha Subhi, Damascus.
+  Colour font features by Ayman Siddiqui (https://zoopernet.com), with Rania, Amena, Naveed Ahmed, Mohammed Zahid, Tooba and Anza,
+  for Sadaqa-e-Jaria. Free for non-commercial use, including bundling with an app and republishing. Commercial use needs written permission.
+  The note inside the files is older and stricter: not for sale, charitable purposes only, no printing or publishing without the Complex's permission.
+  https://qul.tarteel.ai/resources/font/qpc-v4-tajweed-font?tab=licence
+
+literata.woff2, naskh.woff2  SIL Open Font License 1.1, see LICENSES/OFL-1.1.txt
