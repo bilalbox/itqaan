@@ -4,16 +4,18 @@
 import { rest, useLab } from '../listen/lab.svelte.ts';
 import { $, clear, wait } from './dom.ts';
 import { t } from './i18n.ts';
-import { quiet, seek } from './listen.svelte.ts';
+import { quiet } from './listen.svelte.ts';
 import { plain, questions } from './lookalikes.ts';
 import { chooser, dismiss, raiseMenu } from './menu.svelte.ts';
 import { select } from './notes.svelte.ts';
 import { redraw } from './pager.ts';
-import { ayat, before, gotRight, hide, missed, newSession, recited, refresh, restart } from './session.ts';
+import { repaint } from './paint.ts';
+import { before, recitation } from './recitation.ts';
 import { close, open } from './surface.ts';
 import { turn } from './turn.ts';
 import type { Place } from './types.ts';
-import { checks, hideTip, results, said, shown, showTip, ui } from './ui.svelte.ts';
+import { hideTip, results, showTip, ui } from './ui.svelte.ts';
+import { ayat, explain } from './view.ts';
 import { weak } from './weak.svelte.ts';
 
 let tipped = false;
@@ -22,20 +24,19 @@ export function setMode(mode: typeof ui.mode) {
 	quiet();
 	dismiss();
 	rest();
-	shown.clear();
-	said.clear();
-	checks.clear();
 	ui.mode = mode;
 	ui.strip = false;
 	hideTip();
-	if (mode !== 'read') newSession();
-	if (mode === 'test') results.clear();
+	if (mode === 'test') {
+		results.clear();
+		wrong.clear();
+	}
 	if (mode === 'review') {
 		void useLab();
 		if (!tipped) showTip(t().tip, 6000);
 		tipped = true;
 	}
-	refresh();
+	recitation.begin();
 	redraw();
 }
 
@@ -44,7 +45,7 @@ const peeks = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 /** Shows a word for two seconds, then hides it again. */
 export function peek(el: HTMLElement) {
 	hideTip();
-	missed(el.dataset.k!, [Number(el.dataset.w)]);
+	explain(recitation.peek(el.dataset.k!, Number(el.dataset.w)) === 'first');
 	el.classList.add('peek');
 	clearTimeout(peeks.get(el));
 	peeks.set(
@@ -58,33 +59,21 @@ export function step(by: 1 | -1) {
 	dismiss();
 	hideTip();
 	const ks = ayat();
-	setTimeout(seek);
 	if (by > 0) {
-		const k = ks.find((x) => !shown.has(x));
-		if (!k) {
-			turn(1);
-			restart();
-			return;
-		}
-		shown.add(k);
-		recited(k);
+		const k = ks.find((x) => !recitation.isShown(x));
+		if (k) return recitation.recited(k);
+		turn(1);
+		recitation.restart();
 	} else {
-		const k = ks.findLast((x) => shown.has(x));
-		if (!k) return;
-		hide(k);
+		const k = ks.findLast(recitation.isShown);
+		if (k) recitation.hide([k]);
 	}
-	refresh();
 }
 /** an ayah's number was tapped */
 export function toggleAyah(k: string) {
-	if (shown.has(k)) hide(k);
-	else {
-		shown.add(k);
-		recited(k);
-	}
 	hideTip();
-	refresh();
-	seek();
+	if (recitation.isShown(k)) recitation.hide([k]);
+	else recitation.recited(k);
 }
 function clearForMenu(el: HTMLElement) {
 	close();
@@ -98,44 +87,33 @@ export function revealMenu(el: HTMLElement) {
 	raiseMenu({ kind: 'reveal', k: el.dataset.k!, el });
 }
 export function revealTo(k: string) {
-	for (const x of ayat()) if (before(x, k) <= 0) shown.add(x);
-	afterMenu();
+	dismiss();
+	recitation.reveal(ayat().filter((x) => before(x, k) <= 0));
 }
 export function hideFrom(k: string) {
-	for (const x of [...shown]) if (before(x, k) >= 0) hide(x);
-	afterMenu();
-}
-function afterMenu() {
-	restart();
 	dismiss();
-	refresh();
-	seek();
+	recitation.hideFrom(k);
 }
 
 // ---------------------------------------------------------------- a possible slip is a question, not a verdict
 export function checkMenu(el: HTMLElement) {
 	const id = `${el.dataset.k}/${el.dataset.w}`;
-	const check = checks.get(id);
+	const check = recitation.check(el.dataset.k!, Number(el.dataset.w));
 	if (!check) return;
 	clearForMenu(el);
 	raiseMenu({ kind: 'check', id, el, check });
 }
-/** "I said it right": as if it was never marked */
+/** "I said it right" */
 export function takeBack() {
 	const menu = chooser.now;
 	if (menu?.kind !== 'check') return;
 	dismiss();
-	for (const { id, mark, tried } of menu.check.prev) {
-		checks.delete(id);
-		if (tried) continue;
-		weak.set(id, mark);
-		weak.tried.delete(id);
-	}
-	weak.keep();
-	refresh();
+	recitation.takeBack(menu.check);
 }
 
 // ---------------------------------------------------------------- the look-alike test
+/** words already marked by a wrong answer in this test: two look-alikes may share one */
+const wrong = new Set<string>();
 const shuffled = <T>(xs: T[]) =>
 	xs
 		.map((x) => ({ x, at: Math.random() }))
@@ -160,13 +138,14 @@ export async function answer(r: Place) {
 	if (menu?.kind !== 'ask' || menu.picked) return;
 	menu.picked = r;
 	const right = plain(r) === plain(menu.q.m.here);
-	const look = right ? 'kept' : 'slip';
-	results.set(`${menu.k}/${menu.q.m.i}`, look);
-	(right ? gotRight : missed)(menu.k, menu.q.span);
-	for (const e of menu.words) {
-		e.classList.remove('mask');
-		e.classList.add(look);
+	results.set(`${menu.k}/${menu.q.m.i}`, right ? 'kept' : 'slip');
+	if (right) weak.gotRight(menu.k, menu.q.span);
+	else {
+		const fresh = menu.q.span.filter((w) => !wrong.has(`${menu.k}/${w}`));
+		for (const w of fresh) wrong.add(`${menu.k}/${w}`);
+		explain(weak.missed(menu.k, fresh) === 'first');
 	}
+	void repaint();
 	if (!right) return;
 	await wait(650);
 	if (chooser.now?.el === menu.el) dismiss();

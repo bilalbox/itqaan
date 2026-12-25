@@ -17,16 +17,13 @@ export function readMarks(text: string | null): Record<WordId, Mark> {
 	return out;
 }
 
-class Weak {
+export class Weak {
 	marks = $state(readMarks(stored(KEY)));
 	count = $derived(Object.keys(this.marks).length);
-	/** missed in this attempt: a second peek at the same word does not count again */
-	tried = new Set<WordId>();
 	/** already moved up or down this session */
 	#touched = new Set<WordId>();
 
 	newSession() {
-		this.tried.clear();
 		this.#touched.clear();
 	}
 	/** Returns what changed: nothing, something, or the very first mark. */
@@ -35,8 +32,6 @@ class Weak {
 		let any = false;
 		for (const w of ws) {
 			const id = `${k}/${w}`;
-			if (this.tried.has(id)) continue;
-			this.tried.add(id);
 			this.#touched.add(id);
 			any = true;
 			const [level, times] = this.marks[id] ?? [0, 0];
@@ -57,10 +52,6 @@ class Weak {
 		}
 		if (any) this.keep();
 		return any;
-	}
-	/** hidden again: a new attempt at this ayah */
-	again(k: AyahKey) {
-		for (const id of this.tried) if (id.startsWith(`${k}/`)) this.tried.delete(id);
 	}
 	set(id: WordId, mark: Mark | undefined) {
 		if (mark) this.marks[id] = mark;

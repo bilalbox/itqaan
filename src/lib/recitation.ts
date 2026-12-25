@@ -1,0 +1,202 @@
+// A recitation: what has been revealed, said and questioned since entering murajaʿah, and what that says about the words the
+// reader knows. It draws nothing. Told of a change, paint.ts shows it; told that the reader moved on, the follower is pointed again.
+import { ayahSize } from './data.ts';
+import type { AyahKey, WordId } from './types.ts';
+import { type Mark, type Weak, weak } from './weak.svelte.ts';
+
+/** A slip that may have been heard, and what to restore if the reader says it was not one. */
+export interface Check {
+	/** a look-alike wording that was heard instead */
+	alt?: string;
+	vowel?: { heard: string; was: string };
+	prev: { id: WordId; mark: Mark | undefined; tried: boolean }[];
+}
+/** What a miss did to the weak words: nothing, something, or the very first mark. */
+export type Missed = ReturnType<Weak['missed']>;
+export interface Spot {
+	k: AyahKey;
+	w: number;
+}
+/** What was heard: a word, or words that may not have been said as written (of one ayah). */
+export type Report = ({ type: 'word' } & Spot) | { type: 'slip'; words: Spot[]; alt?: string };
+export interface Heard {
+	/** how many possible slips are new */
+	slips: number;
+	first: boolean;
+}
+
+/** sorts ayat as the mushaf does */
+export function before(a: AyahKey, b: AyahKey): number {
+	const [s, x] = a.split(':').map(Number);
+	const [q, y] = b.split(':').map(Number);
+	return s - q || x - y;
+}
+
+const id = (k: AyahKey, w: number): WordId => `${k}/${w}`;
+
+export class Recitation {
+	#shown = new Set<AyahKey>();
+	#said = new Set<WordId>();
+	#checks = new Map<WordId, Check>();
+	/** missed in this attempt: a second peek at the same word does not count again */
+	#tried = new Set<WordId>();
+	/** when the ayah now being recited was begun */
+	#since = 0;
+	#changes = new Set<() => void>();
+	#moves = new Set<() => void>();
+	#weak: Weak;
+	#size: (k: AyahKey) => number;
+	#now: () => number;
+
+	constructor(weak: Weak, size: (k: AyahKey) => number, now = () => performance.now()) {
+		this.#weak = weak;
+		this.#size = size;
+		this.#now = now;
+	}
+
+	/** Told when what a page shows may have changed. */
+	onChange(f: () => void) {
+		this.#changes.add(f);
+	}
+	/** Told when the reader has revealed, hidden or moved on by hand: not when words were heard. */
+	onMove(f: () => void) {
+		this.#moves.add(f);
+	}
+	#changed() {
+		for (const f of this.#changes) f();
+	}
+	#moved() {
+		for (const f of this.#moves) f();
+	}
+
+	isShown = (k: AyahKey) => this.#shown.has(k);
+	/** recited, in an ayah that may not be revealed yet */
+	isSaid = (k: AyahKey, w: number) => this.#said.has(id(k, w));
+	isHidden = (k: AyahKey, w: number) => !this.isShown(k) && !this.isSaid(k, w);
+	check = (k: AyahKey, w: number) => this.#checks.get(id(k, w));
+
+	/** Forgets everything, on entering or leaving. */
+	begin() {
+		this.#shown.clear();
+		this.#said.clear();
+		this.#checks.clear();
+		this.#tried.clear();
+		this.#since = this.#now();
+		this.#weak.newSession();
+		this.#changed();
+	}
+	/** The reader moved on: the next ayah is begun from now. */
+	restart() {
+		this.#since = this.#now();
+		this.#moved();
+	}
+	/** The reader reveals an ayah they have recited. It counts if there was time to say it, not when it was tapped straight through. */
+	recited(k: AyahKey) {
+		this.#shown.add(k);
+		const n = this.#size(k);
+		if (this.#now() - this.#since > n * 250)
+			this.#weak.gotRight(
+				k,
+				Array.from({ length: n }, (_, w) => w),
+			);
+		this.#changed();
+		this.restart();
+	}
+	/** Shows ayat, which says nothing about whether they are known. */
+	reveal(ks: AyahKey[]) {
+		for (const k of ks) this.#shown.add(k);
+		this.#changed();
+		this.restart();
+	}
+	/** Hides ayat again: a new attempt at each. */
+	hide(ks: AyahKey[]) {
+		for (const k of ks) {
+			this.#shown.delete(k);
+			for (const kept of [this.#said, this.#checks, this.#tried])
+				for (const x of kept.keys()) if (x.startsWith(`${k}/`)) kept.delete(x);
+		}
+		this.#changed();
+		this.restart();
+	}
+	hideFrom(k: AyahKey) {
+		this.hide([...this.#shown].filter((x) => before(x, k) >= 0));
+	}
+
+	/** A word was asked to be shown: a miss. */
+	peek(k: AyahKey, w: number): Missed {
+		const what = this.#miss(k, [w]);
+		this.#changed();
+		return what;
+	}
+	#miss(k: AyahKey, ws: number[]): Missed {
+		const fresh = ws.filter((w) => !this.#tried.has(id(k, w)));
+		for (const w of fresh) this.#tried.add(id(k, w));
+		return this.#weak.missed(k, fresh);
+	}
+	#question(spot: Spot, more: Omit<Check, 'prev'>, prev?: Check['prev']) {
+		const x = id(spot.k, spot.w);
+		this.#checks.set(x, { ...more, prev: prev ?? [this.#asItWas(x)] });
+	}
+	#asItWas = (x: WordId) => ({ id: x, mark: this.#weak.get(x), tried: this.#tried.has(x) });
+
+	/** What was heard. An ayah whose every word has been is revealed. */
+	heard(reports: Report[]): Heard {
+		const out: Heard = { slips: 0, first: false };
+		const touched = new Set<AyahKey>();
+		for (const r of reports) {
+			if (r.type === 'word') {
+				const x = id(r.k, r.w);
+				touched.add(r.k);
+				if (this.#checks.has(x))
+					this.#checks.delete(x); // went back and said it right: the line goes, the shading stays
+				else if (this.isHidden(r.k, r.w)) this.#weak.gotRight(r.k, [r.w]);
+				this.#said.add(x);
+				continue;
+			}
+			if (r.words.every((s) => !this.isHidden(s.k, s.w))) continue; // already out: a repeat proves nothing
+			const prev = r.words.map((s) => this.#asItWas(id(s.k, s.w)));
+			for (const s of r.words) {
+				touched.add(s.k);
+				this.#said.add(id(s.k, s.w));
+				this.#question(s, { alt: r.alt }, prev);
+			}
+			const what = this.#miss(
+				r.words[0].k,
+				r.words.map((s) => s.w),
+			);
+			out.slips++;
+			out.first ||= what === 'first';
+		}
+		for (const k of touched) {
+			const n = this.#size(k);
+			if (n && Array.from({ length: n }, (_, w) => w).every((w) => this.isSaid(k, w))) this.#shown.add(k);
+		}
+		this.#changed();
+		return out;
+	}
+	/** The vowel check's answer about a revealed ayah, which comes a moment after it was recited. */
+	doubted(k: AyahKey, words: { word: number; heard: string; was: string }[]): Heard {
+		const fresh = this.isShown(k) ? words.filter((x) => !this.check(k, x.word)) : [];
+		if (!fresh.length) return { slips: 0, first: false };
+		for (const x of fresh) if (!this.check(k, x.word)) this.#question({ k, w: x.word }, { vowel: x });
+		const what = this.#miss(
+			k,
+			fresh.map((x) => x.word),
+		);
+		this.#changed();
+		return { slips: fresh.length, first: what === 'first' };
+	}
+	/** "I said it right": as if it was never marked */
+	takeBack(check: Check) {
+		for (const { id: x, mark, tried } of check.prev) {
+			this.#checks.delete(x);
+			if (tried) continue;
+			this.#weak.set(x, mark);
+			this.#tried.delete(x);
+		}
+		this.#weak.keep();
+		this.#changed();
+	}
+}
+
+export const recitation = new Recitation(weak, ayahSize);

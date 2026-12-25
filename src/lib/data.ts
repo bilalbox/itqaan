@@ -46,7 +46,14 @@ export async function loadIndex() {
 }
 export const mushafIndex = () => index!;
 
-const pages = recent<PageData>(40, async (p) => (await get(`data/p${p}.json`)).json());
+const sizes = new Map<string, number>();
+/** how many words an ayah has, once its page has been asked for */
+export const ayahSize = (k: string) => sizes.get(k) ?? 0;
+const pages = recent<PageData>(40, async (p) => {
+	const d: PageData = await (await get(`data/p${p}.json`)).json();
+	for (const [k, v] of Object.entries(d.v)) sizes.set(k, v.w.length);
+	return d;
+});
 export const pageData = (p: number) => pages(String(p));
 const text = recent<Text>(1, async (file) => buildText(await (await get(file)).json()));
 /** the whole mushaf, to search in */

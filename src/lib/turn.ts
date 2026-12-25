@@ -3,10 +3,10 @@ import { $, $$, clear, wait } from './dom.ts';
 import { dismiss } from './menu.svelte.ts';
 import { notes } from './notes.svelte.ts';
 import { beside, fill, goPage, pageEl, settled } from './pager.ts';
-import { refresh } from './session.ts';
+import { recitation } from './recitation.ts';
 import { close, open } from './surface.ts';
 import type { AyahKey, Place } from './types.ts';
-import { shown, ui } from './ui.svelte.ts';
+import { ui } from './ui.svelte.ts';
 
 /** +1 is the next page, to the left */
 export function turn(by: 1 | -1) {
@@ -19,10 +19,6 @@ export function turn(by: 1 | -1) {
 const settling = new Set<() => void>();
 /** Told when a swipe or a turn has come to rest. */
 export const onRest = (f: () => void) => settling.add(f);
-
-const jumps = new Set<() => void>();
-/** Told when following a look-alike has revealed an ayah. */
-export const onJumped = (f: () => void) => jumps.add(f);
 
 let jumping = false;
 let timer: ReturnType<typeof setTimeout>;
@@ -53,9 +49,7 @@ export async function jump(r: Place) {
 	for (let i = r.at; i < r.at + Math.max(1, r.mid.length); i++)
 		$(`.w[data-k="${k}"][data-w="${i}"]`, pageEl(r.p))?.classList.add('arrive');
 	if (ui.mode === 'review') {
-		shown.add(k);
-		refresh();
-		for (const f of jumps) f();
+		recitation.reveal([k]);
 	}
 	ui.trail = from;
 }

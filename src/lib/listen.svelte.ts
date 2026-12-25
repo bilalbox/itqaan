@@ -10,16 +10,15 @@ import { refOf, t } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
 import { open } from './pager.ts';
 import { PAGES, prefs } from './prefs.svelte.ts';
-import { ayat, before, gotRight, missed, refresh, restart } from './session.ts';
-import { onJumped, onRest, turn } from './turn.ts';
-import type { AyahKey, WordId } from './types.ts';
-import { checks, hideTip, said, shown, showTip, ui } from './ui.svelte.ts';
-import { weak } from './weak.svelte.ts';
+import { before, type Heard as Outcome, type Report, recitation } from './recitation.ts';
+import { onRest, turn } from './turn.ts';
+import type { AyahKey } from './types.ts';
+import { hideTip, showTip, ui } from './ui.svelte.ts';
+import { ayat, explain } from './view.ts';
 
 interface Item {
 	k: AyahKey;
 	w: number;
-	id: WordId;
 	p: number;
 }
 
@@ -55,7 +54,7 @@ async function lines(ps: number[]) {
 		for (const k of Object.keys(d.v).sort(before)) {
 			swaps.push(...swapsOf(d.v[k], words.length));
 			d.v[k].w.forEach((w, i) => {
-				items.push({ k, w: i, id: `${k}/${i}`, p });
+				items.push({ k, w: i, p });
 				words.push({ t: w.t, a: i === 0, k });
 			});
 		}
@@ -63,7 +62,7 @@ async function lines(ps: number[]) {
 	return { items, words, swaps };
 }
 const nextWord = () => {
-	const i = script.findIndex((x) => !shown.has(x.k) && !said.has(x.id));
+	const i = script.findIndex((x) => recitation.isHidden(x.k, x.w));
 	return i < 0 ? script.length : i;
 };
 /** Points the follower at the first word still hidden, after a reveal or a hide. */
@@ -85,7 +84,7 @@ onRest(() => {
 	if (ear.on === 'on' && !open().some((p) => pages.includes(p))) void aim();
 });
 
-onJumped(() => seek());
+recitation.onMove(seek);
 
 export async function listen() {
 	if (ear.on) return;
@@ -162,7 +161,7 @@ export async function listen() {
 		await aim();
 		if (over()) return;
 		takes();
-		restart();
+		recitation.restart();
 		for (const x of early.slice(-120)) tell({ type: 'audio', x });
 		early = null;
 		showTip(prefs.vowels && lab.state === 'ready' ? t().listenTipV : t().listenTip, 4500);
@@ -198,42 +197,31 @@ export function quiet() {
 /** The follower cuts out finished ayat only while the vowel check wants them. */
 export const takes = () => tell({ type: 'takes', on: prefs.vowels && lab.state === 'ready' });
 
-const asItWas = (id: WordId) => ({ id, mark: weak.get(id), tried: weak.tried.has(id) });
-
-function flag(i: number, n: number, alt?: string) {
-	const xs = script.slice(i, i + n);
-	if (xs.every((x) => shown.has(x.k) || said.has(x.id))) return; // already out: a repeat proves nothing
-	const prev = xs.map((x) => asItWas(x.id));
-	for (const x of xs) {
-		said.add(x.id);
-		checks.set(x.id, { alt, prev });
-	}
-	missed(
-		xs[0].k,
-		xs.map((x) => x.w),
-	);
-	navigator.vibrate?.(12);
+/** Says that something may have been a slip. */
+function mind(o: Outcome) {
+	if (o.slips) navigator.vibrate?.(12);
+	explain(o.first);
 }
 function heard(events: Heard[]) {
 	hideTip();
+	const spot = (i: number) => ({ k: script[i].k, w: script[i].w });
+	const reports: Report[] = [];
 	for (const e of events) {
-		if (e.type === 'skip') flag(e.i, 1);
-		if (e.type === 'swap') flag(e.i, e.n, e.alt);
-		if (e.type !== 'word') continue;
-		const x = script[e.i];
-		if (checks.has(x.id))
-			checks.delete(x.id); // went back and said it right: the line goes, the shading stays
-		else if (!said.has(x.id) && !shown.has(x.k)) gotRight(x.k, [x.w]);
-		said.add(x.id);
+		if (e.type === 'word') reports.push({ type: 'word', ...spot(e.i) });
+		if (e.type === 'skip') reports.push({ type: 'slip', words: [spot(e.i)] });
+		if (e.type === 'swap')
+			reports.push({
+				type: 'slip',
+				words: script.slice(e.i, e.i + e.n).map((x) => ({ k: x.k, w: x.w })),
+				alt: e.alt,
+			});
 	}
-	for (const k of new Set(script.map((x) => x.k)))
-		if (!shown.has(k) && script.every((x) => x.k !== k || said.has(x.id))) shown.add(k);
-	refresh();
+	mind(recitation.heard(reports));
 	const now = ayat();
 	const word = events.findLast((e) => e.type === 'word');
 	const end = pages.at(-1)!;
 	const ahead = word !== undefined && script[word.i].p > end; // a gap may be left behind: go where the reader is
-	const done = now.length > 0 && now.every((k) => shown.has(k)) && script.some((x) => x.p > end);
+	const done = now.length > 0 && now.every(recitation.isShown) && script.some((x) => x.p > end);
 	if (ahead || done) void onward(ahead);
 }
 /** The page is recited: turn it, and keep the follower running across the turn. */
@@ -263,18 +251,8 @@ async function onward(now: boolean) {
 }
 /** One ayah's answer from the vowel check, a moment after it was recited. */
 function vowels(k: AyahKey, xs: Vowel[]) {
-	if (ui.mode !== 'review' || !shown.has(k)) return;
-	const fresh = xs.filter((x) => !checks.has(`${k}/${x.word}`));
-	if (!fresh.length) return;
-	for (const x of fresh) {
-		const id = `${k}/${x.word}`;
-		if (!checks.has(id)) checks.set(id, { vowel: x, prev: [asItWas(id)] });
-	}
-	missed(
-		k,
-		fresh.map((x) => x.word),
-	);
-	refresh();
-	navigator.vibrate?.(12);
-	if (!ayat().includes(k)) showTip(t().vowelAt(refOf(k)), 4000);
+	if (ui.mode !== 'review') return;
+	const o = recitation.doubted(k, xs);
+	mind(o);
+	if (o.slips && !ayat().includes(k)) showTip(t().vowelAt(refOf(k)), 4000);
 }

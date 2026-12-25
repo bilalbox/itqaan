@@ -16,11 +16,11 @@ import { buildPager, fill, goPage, onPages, pageEl } from './lib/pager.ts';
 import { prefs } from './lib/prefs.svelte.ts';
 import { handlePresses } from './lib/press.ts';
 import { setMode, step } from './lib/review.ts';
-import { refresh } from './lib/session.ts';
 import { close } from './lib/surface.ts';
 import { applyTheme, onNight } from './lib/theme.ts';
 import { goBack, onRest, onScroll, turn } from './lib/turn.ts';
 import { ui } from './lib/ui.svelte.ts';
+import { refresh } from './lib/view.ts';
 import { onLab } from './listen/lab.svelte.ts';
 
 /** Runs once. Untracked, or every setting read in here would build the mushaf again when it changes. */

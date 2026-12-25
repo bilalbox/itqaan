@@ -2,8 +2,8 @@
 import { flushSync } from 'svelte';
 import { clear } from './dom.ts';
 import type { Question } from './lookalikes.ts';
+import type { Check } from './recitation.ts';
 import type { AyahKey, Place, WordId } from './types.ts';
-import type { Check } from './ui.svelte.ts';
 
 export type Menu =
 	| {

@@ -1,0 +1,125 @@
+// A recitation without a screen: what is revealed, what marks a word and what eases it, and taking a slip back.
+import { expect, test } from 'vitest';
+import { before, Recitation, type Report } from '../../src/lib/recitation.ts';
+import { Weak } from '../../src/lib/weak.svelte.ts';
+
+/** a recitation of ayat of three words each, with a clock that only moves when told */
+function begin() {
+	const weak = new Weak();
+	weak.clear();
+	let time = 0;
+	const r = new Recitation(
+		weak,
+		() => 3,
+		() => time,
+	);
+	let moves = 0;
+	r.onMove(() => moves++);
+	r.begin();
+	return {
+		r,
+		weak,
+		moves: () => moves,
+		wait: (ms: number) => {
+			time += ms;
+		},
+		/** a mark left from an earlier day */
+		marked: (id: string, level: number) => weak.set(id, [level, level, '2026-01-01']),
+		level: (id: string) => weak.marks[id]?.[0] ?? 0,
+	};
+}
+const word = (w: number, k = '2:1'): Report => ({ type: 'word', k, w });
+const slip = (w: number, alt?: string): Report => ({ type: 'slip', words: [{ k: '2:1', w }], alt });
+
+test('ayat sort as the mushaf does', () => {
+	expect(['10:1', '2:10', '2:9'].sort(before)).toEqual(['2:9', '2:10', '10:1']);
+});
+
+test('a peek marks once in an attempt, and again in the next', () => {
+	const { r, level } = begin();
+	expect(r.peek('2:1', 1)).toBe('first');
+	expect(r.peek('2:1', 1)).toBe('no');
+	r.hide(['2:1']);
+	expect(r.peek('2:1', 1)).toBe('yes');
+	expect(level('2:1/1')).toBe(2);
+});
+
+test('a mark eases when the ayah is recited, not when it is rushed', () => {
+	const x = begin();
+	x.marked('2:1/0', 2);
+	x.marked('2:2/0', 2);
+	x.r.recited('2:1');
+	x.wait(800);
+	x.r.recited('2:2');
+	expect([x.level('2:1/0'), x.level('2:2/0')]).toEqual([2, 1]);
+});
+
+test('revealing is not reciting', () => {
+	const x = begin();
+	x.marked('2:1/0', 2);
+	x.wait(10_000);
+	x.r.reveal(['2:1']);
+	expect(x.r.isShown('2:1')).toBe(true);
+	expect(x.level('2:1/0')).toBe(2);
+});
+
+test('an ayah is revealed once all its words are heard, and hearing does not move the reader', () => {
+	const x = begin();
+	x.r.heard([word(0), word(1)]);
+	expect([x.r.isShown('2:1'), x.r.isHidden('2:1', 1), x.r.isHidden('2:1', 2)]).toEqual([false, false, true]);
+	x.r.heard([word(2)]);
+	expect(x.r.isShown('2:1')).toBe(true);
+	expect(x.moves()).toBe(0);
+	x.r.hide(['2:1']);
+	expect([x.r.isHidden('2:1', 0), x.moves()]).toEqual([true, 1]);
+});
+
+test('a possible slip marks, and taking it back leaves no trace', () => {
+	const x = begin();
+	x.marked('2:1/1', 1);
+	expect(x.r.heard([slip(1, 'other')])).toEqual({ slips: 1, first: false });
+	const check = x.r.check('2:1', 1)!;
+	expect([check.alt, x.level('2:1/1')]).toEqual(['other', 2]);
+	x.r.takeBack(check);
+	expect([x.r.check('2:1', 1), x.level('2:1/1')]).toEqual([undefined, 1]);
+});
+
+test('taking a slip back keeps what a peek had already marked', () => {
+	const x = begin();
+	x.r.peek('2:1', 1);
+	x.r.heard([slip(1)]);
+	x.r.takeBack(x.r.check('2:1', 1)!);
+	expect(x.level('2:1/1')).toBe(1);
+});
+
+test('going back and saying it right removes the question, not the mark', () => {
+	const x = begin();
+	x.r.heard([slip(1)]);
+	x.r.heard([word(1)]);
+	expect([x.r.check('2:1', 1), x.level('2:1/1')]).toEqual([undefined, 1]);
+});
+
+test('a slip about words already out proves nothing', () => {
+	const x = begin();
+	x.r.reveal(['2:1']);
+	expect(x.r.heard([slip(1)]).slips).toBe(0);
+	expect(x.level('2:1/1')).toBe(0);
+});
+
+test('the vowel check speaks only of a revealed ayah, once for each word', () => {
+	const x = begin();
+	const said = [{ word: 1, heard: 'a', was: 'i' }];
+	expect(x.r.doubted('2:1', said).slips).toBe(0);
+	x.r.reveal(['2:1']);
+	expect(x.r.doubted('2:1', said)).toEqual({ slips: 1, first: true });
+	expect(x.r.doubted('2:1', said).slips).toBe(0);
+});
+
+test('hiding from an ayah hides it and those after, and leaving forgets', () => {
+	const { r } = begin();
+	r.reveal(['2:1', '2:2', '2:10']);
+	r.hideFrom('2:2');
+	expect(['2:1', '2:2', '2:10'].map(r.isShown)).toEqual([true, false, false]);
+	r.begin();
+	expect(r.isShown('2:1')).toBe(false);
+});

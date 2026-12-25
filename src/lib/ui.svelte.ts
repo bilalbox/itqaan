@@ -1,13 +1,4 @@
-import type { AyahKey, WordId } from './types.ts';
-import type { Mark } from './weak.svelte.ts';
-
-/** A slip that may have been heard, and what to restore if the reader says it was not one. */
-export interface Check {
-	/** a look-alike wording that was heard instead */
-	alt?: string;
-	vowel?: { heard: string; was: string };
-	prev: { id: WordId; mark: Mark | undefined; tried: boolean }[];
-}
+import type { AyahKey } from './types.ts';
 
 export const ui = $state({
 	/** read: the bare page. review: murajaʿah, every word hidden. test: only the words that are easy to swap. */
@@ -22,10 +13,7 @@ export const ui = $state({
 	canHide: false,
 });
 
-/** What the page shows of each word. Plain, not reactive: paint.ts reads them and is told when they change. */
-export const shown = new Set<AyahKey>(); // ayat revealed
-export const said = new Set<WordId>(); // words recited, in ayat not yet revealed
-export const checks = new Map<WordId, Check>();
+/** Plain, not reactive: paint.ts reads it and is told when it changes. */
 export const results = new Map<string, 'kept' | 'slip'>(); // answers in the test, by ayah and look-alike
 
 let timer: ReturnType<typeof setTimeout>;
