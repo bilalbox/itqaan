@@ -1,0 +1,100 @@
+import { desk, expect, phone, test } from './app.ts';
+
+test.describe('murājaʿah on a phone', () => {
+	test.use(phone);
+
+	test('hide, peek, reveal and hide again @every', async ({ app }) => {
+		await app.open();
+		await app.choose('review');
+		expect(await app.count('.w.hid'), 'every word is hidden').toBe(await app.count('.w:not(.end)'));
+		expect(await app.count('.w.end.hid'), 'ayah numbers stay').toBe(0);
+
+		await app.word('2:58', 5).click();
+		await app.wait(400);
+		expect(await app.inked(app.word('2:58', 5)), 'a tap shows the word').toBe(true);
+		expect(await app.inked(app.word('2:58', 6)), 'and no other').toBe(false);
+		await app.wait(2100);
+		expect(await app.inked(app.word('2:58', 5)), 'it hides again after two seconds').toBe(false);
+
+		await app.word('2:60', -1).click();
+		await app.wait(300);
+		expect(await app.count('.w.hid[data-k="2:60"]'), 'a number shows its ayah').toBe(0);
+		expect(await app.count('.w.hid[data-k="2:59"]')).toBeGreaterThan(0);
+		await app.word('2:60', -1).click();
+		await app.wait(300);
+		expect(await app.count('.w.hid[data-k="2:60"]'), 'and hides it').toBeGreaterThan(0);
+
+		await app.plus();
+		await app.plus();
+		expect(await app.count('.w.hid[data-k="2:58"], .w.hid[data-k="2:59"]')).toBe(0);
+		expect(await app.count('.w.hid[data-k="2:60"]')).toBeGreaterThan(0);
+		await app.minus();
+		expect(await app.count('.w.hid[data-k="2:59"]'), '− hides the last one').toBeGreaterThan(0);
+		expect(await app.count('.w.hid[data-k="2:58"]')).toBe(0);
+	});
+
+	test('long presses, and on to the next page', async ({ app, page }) => {
+		await app.open();
+		await app.choose('review');
+		await app.plus();
+		await app.hold('2:60', 4);
+		await expect(app.chooser().locator('.opt.do')).toHaveCount(2);
+		await expect(app.surface(), 'a hidden word raises no notes').toBeHidden();
+		await page.click('[data-r=upTo]');
+		await app.wait(300);
+		expect(await app.count('.w.hid')).toBe(await app.count('.w[data-k="2:61"]:not(.end)'));
+		await app.hold('2:59', -1);
+		await page.click('[data-r=from]');
+		await app.wait(300);
+		expect(await app.count('.w.hid[data-k="2:59"]')).toBeGreaterThan(0);
+		expect(await app.count('.w.hid[data-k="2:58"]')).toBe(0);
+		await app.hold('2:58', 5);
+		await expect(app.surface(), 'a revealed word raises its notes').toBeVisible();
+		await app.escape();
+
+		for (let i = 0; i < 3; i++) await app.plus();
+		expect(await app.count('.w.hid'), 'the page is complete').toBe(0);
+		await app.plus();
+		await app.wait(900);
+		expect(await app.pageNumber()).toBe(10);
+		expect(await app.count('.w.hid', 10), 'the next page starts hidden').toBeGreaterThan(50);
+		await expect(page.locator('#bar [data-s="-1"]')).toBeDisabled();
+		await page.keyboard.press('ArrowRight');
+		await app.wait(900);
+		await page.click('#bar [data-s="0"]');
+		await app.wait(400);
+		expect(await app.count('.w.hid'), 'done gives the page back').toBe(0);
+		await expect(app.bar()).toBeHidden();
+	});
+
+	test('the test and murājaʿah replace each other', async ({ app, page }) => {
+		await app.open({ tajwid: true, theme: 'dark', lang: 'en' });
+		await app.choose('review');
+		await page.mouse.click(195, 822);
+		await expect(app.strip()).toBeVisible();
+		await expect(app.bar()).toBeHidden();
+		await page.click('[data-a=test]');
+		await app.wait(500);
+		expect(await app.count('.w.hid')).toBe(0);
+		expect(await app.count('.w.mask')).toBeGreaterThan(0);
+		await expect(app.bar()).toBeHidden();
+		await app.choose('review');
+		expect(await app.count('.w.mask')).toBe(0);
+		expect(await app.count('.w.hid')).toBeGreaterThan(0);
+	});
+});
+
+test.describe('murājaʿah on a wide screen', () => {
+	test.use(desk);
+	test('+ goes on from the right page to the left one', async ({ app, page }) => {
+		await app.open();
+		await app.choose('review');
+		for (let i = 0; i < 5; i++) {
+			await page.keyboard.press(' ');
+			await app.wait(200);
+		}
+		expect(await app.count('.w.hid')).toBe(0);
+		expect(await app.count('.w[data-k="2:62"].hid', 10)).toBe(0);
+		expect(await app.count('.hid', 10)).toBeGreaterThan(0);
+	});
+});

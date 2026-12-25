@@ -1,0 +1,73 @@
+import { fileURLToPath } from 'node:url';
+import { cloudflare } from '@cloudflare/vite-plugin';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { VitePWA } from 'vite-plugin-pwa';
+import { defineConfig } from 'vitest/config';
+import { CACHE } from './src/lib/caches.ts';
+
+const at = (file: string) => fileURLToPath(new URL(file, import.meta.url));
+
+export default defineConfig({
+	plugins: [
+		svelte(),
+		cloudflare(), // `cf deploy` builds through this, as cloudflare.config.ts says
+		VitePWA({
+			includeManifestIcons: false,
+			injectRegister: false, // src/lib/offline.svelte.ts does it
+			registerType: 'prompt', // a new version waits until itqaan is closed: a reload would cut a recitation short
+			manifest: {
+				id: '/',
+				name: 'إتقان',
+				short_name: 'إتقان',
+				description: 'مصحف هادئ لإتقان الحفظ',
+				lang: 'ar',
+				dir: 'rtl',
+				start_url: '/',
+				display: 'standalone',
+				theme_color: '#fffdf6',
+				background_color: '#fffdf6',
+				icons: [
+					{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+					{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+					{ src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+				],
+			},
+			workbox: {
+				clientsClaim: true,
+				cleanupOutdatedCaches: true,
+				globPatterns: [
+					'*.html',
+					'privacy/*.html',
+					'assets/*',
+					'icons/*',
+					'data/index.json',
+					'fonts/{hafs,naskh,literata}.woff2',
+				],
+				navigateFallbackDenylist: [/^\/privacy/],
+				runtimeCaching: [
+					{
+						// the text may be corrected in a later version: show the saved page, and fetch the new one for next time
+						urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/data\/p\d+\.json$/.test(url.pathname),
+						handler: 'StaleWhileRevalidate',
+						options: { cacheName: CACHE.data },
+					},
+					{
+						urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/fonts\/[pt]\d+\.woff2$/.test(url.pathname),
+						handler: 'CacheFirst',
+						options: { cacheName: CACHE.fonts },
+					},
+					{
+						urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/listen/'),
+						handler: 'StaleWhileRevalidate',
+						options: { cacheName: CACHE.listen },
+					},
+				],
+			},
+		}),
+	],
+	server: { port: 4180, strictPort: true },
+	preview: { port: 4181, strictPort: true },
+	worker: { format: 'es' },
+	build: { target: 'es2022', rollupOptions: { input: [at('index.html'), at('privacy/index.html')] } },
+	test: { include: ['tests/unit/**/*.test.ts'] },
+});

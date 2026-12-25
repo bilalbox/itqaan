@@ -1,0 +1,134 @@
+Data notices for public/data
+===============================
+These files are not covered by the MIT license. They were made from the sources below by tools/build_data.py, mostly
+through the Lenses project (https://github.com/bilalbox/lenses), and each part keeps its own terms. This file must stay with them.
+
+------------------------------------------------------------
+Mushaf page layout and glyph codes, word text in the Hafs script
+Source: Quran.com API (https://api.quran.com), for the Madinah mushaf, 1421 AH edition, of the King Fahd Glorious Quran Printing Complex.
+
+------------------------------------------------------------
+English Al-Mukhtasar
+Title: Al-Mukhtasar in Interpreting the Noble Quran
+Publisher: Tafsir Center for Quranic Studies
+Source: QuranEnc.com, key english_mokhtasar
+https://quranenc.com/api/v1/translation/sura/english_mokhtasar/{sura}
+QuranEnc’s public edition list does not publish a separate version
+number for this key. The text is the edition that endpoint returns,
+stored verbatim. Republication follows the QuranEnc terms listed
+below.
+
+------------------------------------------------------------
+Arabic Al-Mukhtasar
+Title: Al-Mukhtasar in Interpreting the Noble Quran
+Publisher: Tafsir Center for Quranic Studies
+Source: QuranEnc.com, key arabic_mokhtasar
+https://quranenc.com/api/v1/translation/sura/arabic_mokhtasar/{sura}
+License: QuranEnc republication terms: retain verbatim text and attribution.
+
+------------------------------------------------------------
+QuranEnc republication terms
+1. No modification, addition, or deletion of the content.
+2. Clearly refer to the publisher and the source (QuranEnc.com).
+3. Mention the version number when re-publishing.
+4. Keep the transcript information inside the document.
+5. Notify QuranEnc.com of any note on the translation.
+6. Update the translation to the latest version issued by QuranEnc.com.
+7. Do not include inappropriate advertisements when displaying it.
+The verse number that opens each English paragraph is left out here, since the app shows it separately.
+
+------------------------------------------------------------
+Tafsir Center linguistic database (quran.db)
+Copyright: Tafsir Center for Quranic Studies (https://tafsir.net)
+License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Used here: word meanings, word i'rab and ayah i'rab, matched to the words of the page.
+Dataset: https://huggingface.co/datasets/tafsircenter/tafsir-mcp-data
+
+------------------------------------------------------------
+Quran Mutashabihat Dataset (Huffāẓ Pairs)
+Author: Waqar144
+URL: https://github.com/Waqar144/Quran_Mutashabihat_Data
+License: CC0 1.0 Universal (Public Domain)
+Used for canonical verbal similarity (al-mutashābih al-lafẓī) pairings across all 30 Juz.
+
+------------------------------------------------------------
+Quranpedia Verbal Similarities & Memorization Rules
+Source: Quranpedia.net (الموسوعة القرآنية)
+URL: https://quranpedia.net/
+License / Terms: Free to use inside apps and research tools with attribution.
+Used for classical ḍabṭ mnemonic anchors and tawjīh rhetorical exegesis.
+
+------------------------------------------------------------
+Quranic Arabic Corpus morphology 0.4 (verbatim notice). Used here: roots and dictionary forms
+# PLEASE DO NOT REMOVE OR CHANGE THIS COPYRIGHT BLOCK
+#====================================================================
+#
+#  Quranic Arabic Corpus (morphology, version 0.4)
+#  Copyright (C) 2011 Kais Dukes
+#  License: GNU General Public License
+#
+#  The Quranic Arabic Corpus includes syntactic and morphological
+#  annotation of the Quran, and builds on the verified Arabic text
+#  distributed by the Tanzil project.
+#
+#  TERMS OF USE:
+#
+#  - Permission is granted to copy and distribute verbatim copies
+#    of this file, but CHANGING IT IS NOT ALLOWED.
+#
+#  - This annotation can be used in any website or application,
+#    provided its source (the Quranic Arabic Corpus) is clearly
+#    indicated, and a link is made to http://corpus.quran.com to enable
+#    users to keep track of changes.
+#
+#  - This copyright notice shall be included in all verbatim copies
+#    of the text, and shall be reproduced appropriately in all works
+#    derived from or containing substantial portion of this file.
+#
+#  Please check updates at: http://corpus.quran.com/download
+
+# PLEASE DO NOT REMOVE OR CHANGE THIS COPYRIGHT BLOCK
+#====================================================================
+#
+#  Tanzil Quran Text (Uthmani, version 1.0.2)
+#  Copyright (C) 2008-2009 Tanzil.info
+#  License: Creative Commons BY-ND 3.0 Unported
+#
+#  This copy of quran text is carefully produced, highly
+#  verified and continuously monitored by a group of specialists
+#  at Tanzil project.
+#
+#  TERMS OF USE:
+#
+#  - Permission is granted to copy and distribute verbatim copies
+#    of this text, but CHANGING IT IS NOT ALLOWED.
+#
+#  - This quran text can be used in any website or application,
+#    provided its source (Tanzil.info) is clearly indicated, and
+#    a link is made to http://tanzil.info to enable users to keep
+#    track of changes.
+#
+#  - This copyright notice shall be included in all verbatim copies
+#    of the text, and shall be reproduced appropriately in all files
+#    derived from or containing substantial portion of this text.
+#
+#  Please check updates at: http://tanzil.info/updates/
+#
+#====================================================================
+
+GPL text: LICENSES/GPL-3.0.txt
+
+------------------------------------------------------------
+Quranic Arabic Corpus word-by-word English
+Source: Quranic Arabic Corpus (Kais Dukes), https://corpus.quran.com/wordbyword.jsp
+File: https://raw.githubusercontent.com/kaisdukes/quranic-corpus-api/main/src/main/resources/data/translation/word-by-word.txt
+Derived from work compiled by Shehnaz Shaikh and Kausar Khatri, revised
+by the corpus against standard English translations.
+License: GNU General Public License, with the corpus terms of use.
+Each gloss is stored verbatim on its word; none is edited, added, or trimmed.
+
+------------------------------------------------------------
+al-Mufradat fi Gharib al-Quran, al-Raghib al-Isfahani (d. 502 AH)
+Source: OpenITI corpus, https://github.com/OpenITI/0525AH
+License: CC BY-NC-SA 4.0, https://creativecommons.org/licenses/by-nc-sa/4.0/
+Changed: main text only, and long entries are shortened. The derived entries are shared under the same terms, so they may not be used commercially.

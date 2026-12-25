@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+	<head>
+		<meta charset="utf-8" />
+		<title>إتقان</title>
+		<meta
+			name="description"
+			content="A quiet muṣḥaf for strengthening Qurʾan memorization: press and hold a word for its meaning, tafsir, iʿrāb and look-alike ayat, or hide the page and recite."
+		/>
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="theme-color" content="#fffdf6" />
+		<link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+		<script>
+			// before anything is drawn: the appearance chosen in the settings
+			try {
+				document.documentElement.dataset.theme = JSON.parse(localStorage.getItem('itqaan')).theme;
+			} catch {}
+		</script>
+	</head>
+	<body>
+		<div id="app"></div>
+		<noscript>يحتاج إتقان إلى JavaScript لعرض المصحف. Itqaan needs JavaScript to show the muṣḥaf.</noscript>
+		<script type="module" src="/src/main.ts"></script>
+	</body>
+</html>

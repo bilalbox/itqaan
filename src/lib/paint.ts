@@ -1,0 +1,35 @@
+// Shows each word of a drawn page as it should be now: hidden, revealed, marked, or part of a question.
+import { pageData } from './data.ts';
+import { $, $$ } from './dom.ts';
+import { questions } from './lookalikes.ts';
+import { prefs } from './prefs.svelte.ts';
+import type { PageData } from './types.ts';
+import { checks, results, said, shown, ui } from './ui.svelte.ts';
+import { weak } from './weak.svelte.ts';
+
+export function paint(page: HTMLElement, d: PageData) {
+	const review = ui.mode === 'review';
+	for (const w of $$('.w', page)) {
+		const id = `${w.dataset.k}/${w.dataset.w}`;
+		w.classList.remove('mask', 'cont', 'slip', 'kept');
+		w.classList.toggle(
+			'hid',
+			review && !w.matches('.end,.deco') && !shown.has(w.dataset.k!) && !said.has(id),
+		);
+		w.classList.toggle('check', review && checks.has(id));
+		const mark = prefs.marks && weak.marks[id];
+		if (mark) w.dataset.weak = String(mark[0]);
+		else delete w.dataset.weak;
+	}
+	if (ui.mode !== 'test') return;
+	for (const [k, v] of Object.entries(d.v))
+		for (const q of questions(v)) {
+			const look = results.get(`${k}/${q.m.i}`) ?? 'mask';
+			q.span.forEach((i, n) => {
+				$(`.w[data-k="${k}"][data-w="${i}"]`, page)?.classList.add(look, ...(n ? ['cont'] : []));
+			});
+		}
+}
+export async function repaint() {
+	await Promise.all($$('.page[data-full]').map(async (e) => paint(e, await pageData(Number(e.dataset.p)))));
+}

@@ -1,0 +1,117 @@
+import { desk, expect, phone, test } from './app.ts';
+
+test.describe('on a phone', () => {
+	test.use(phone);
+
+	test('every setting takes hold and is kept @every', async ({ app, page }) => {
+		await app.open();
+		await app.choose('settings');
+		const settings = page.locator('#settings');
+		await page.locator('[name=tajwid]').click();
+		expect(await settings.evaluate((e) => e.scrollWidth <= e.clientWidth), 'no sideways scroll').toBe(true);
+		await page.locator('[name=lang][value=en] + span').click();
+		await expect(page.locator('#settings-title')).toHaveText('Settings');
+		await expect(page.locator('.sources'), 'the sources').toContainText(
+			'King Fahd Glorious Quran Printing Complex',
+		);
+		await page.locator('[name=notes][value=fold] ~ span').click();
+		await page.mouse.click(195, 60);
+		await app.wait(500);
+		await expect(settings, 'a tap outside closes').toBeHidden();
+		await expect(app.strip()).toHaveCount(0);
+		await app.hold('2:60', 8);
+		await expect(app.surface()).toHaveClass(/v-fold/);
+		await page.reload();
+		await app.ready();
+		expect(await app.prefs()).toMatchObject({ lang: 'en', tajwid: true, notes: 'fold' });
+		expect(
+			await page.evaluate(() => getComputedStyle(document.querySelector('.page[data-p="9"] .l')!).fontFamily),
+		).toMatch(/^"?T9/);
+	});
+
+	for (const notes of ['sheet', 'card'])
+		test(`${notes}: opens on the facet last looked at`, async ({ app, page }) => {
+			await app.open({ notes });
+			await app.hold('2:60', 8);
+			expect(await app.tab()).toBe('word');
+			await page.click('[data-f=similar][role=tab]');
+			await app.wait(600);
+			await app.escape();
+			await app.hold('2:58', 5);
+			expect(await app.tab()).toBe('similar');
+			await page.click('[data-f=ayah][role=tab]');
+			await app.wait(600);
+			await app.escape();
+			await app.hold('2:59', 3);
+			expect(await app.tab()).toBe('ayah');
+			await app.escape();
+			await app.hold('2:59', -1);
+			expect(await app.tab(), 'an ayah number is about the ayah').toBe('ayah');
+		});
+
+	test('fold: scrolls to the facet last read', async ({ app, page }) => {
+		await app.open({ notes: 'fold', facet: 'similar' });
+		await app.hold('2:60', 8);
+		expect(await app.surface().evaluate((e) => e.scrollTop)).toBeGreaterThan(20);
+		await app.escape();
+		await app.hold('2:58', 5);
+		await app.surface().evaluate((e) => {
+			e.scrollTop = 0;
+		});
+		await app.wait(200);
+		await app.escape();
+		await app.hold('2:59', 3);
+		expect(await app.surface().evaluate((e) => e.scrollTop)).toBe(0);
+		expect((await app.prefs()).facet).toBe('word');
+		expect(page.url()).toMatch(/\/$/);
+	});
+
+	test('the test never shows the colours, nor the masked letters', async ({ app, page }) => {
+		await app.open({ tajwid: true, theme: 'dark' });
+		await app.choose('test');
+		await app.wait(400);
+		const masked = await page
+			.locator('.w.mask i')
+			.evaluateAll((e) => e.map((i) => [getComputedStyle(i).opacity, getComputedStyle(i).fontFamily]));
+		expect(masked.length).toBeGreaterThan(0);
+		for (const [opacity, font] of masked) {
+			expect(opacity).toBe('0');
+			expect(font).toMatch(/^"?P\d/);
+		}
+	});
+
+	test('the hint is there until the first long press', async ({ app, page }) => {
+		await app.open({ held: false });
+		await expect(page.locator('#hint')).toBeVisible();
+		await app.hold('2:58', 1);
+		await expect(page.locator('#hint')).toHaveCount(0);
+		await page.reload();
+		await app.ready();
+		await expect(page.locator('#hint')).toHaveCount(0);
+	});
+
+	test('privacy follows the language chosen', async ({ app, page }) => {
+		await app.open({ lang: 'en', theme: 'dark' });
+		await app.choose('settings');
+		await page.locator('.about a').click();
+		await expect(page.locator('h1:visible')).toHaveText('Privacy');
+		await expect(page.locator('article[lang=ar]')).toBeHidden();
+	});
+});
+
+test.describe('on a computer', () => {
+	test.use(desk);
+	test('by keyboard', async ({ app, page }) => {
+		await app.open();
+		await app.choose('settings');
+		await page.keyboard.press('Tab');
+		await page.keyboard.press('Tab');
+		await page.keyboard.press('ArrowLeft');
+		await app.wait(300);
+		await expect(page.locator('#settings')).toHaveAttribute('lang', 'en');
+		await expect(page.locator('#settings'), 'arrows do not turn the page').toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.locator('#settings')).toBeHidden();
+		expect(await app.pageNumber()).toBe(9);
+	});
+});

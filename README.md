@@ -1,4 +1,4 @@
-<img src="prototype/icons/icon.svg" width="96" alt="إتقان">
+<img src="public/icons/icon.svg" width="96" alt="إتقان">
 
 # Itqaan · إتقان
 
@@ -7,21 +7,38 @@ Hold a word for its meaning, the ayah's tafsīr and iʿrāb, and the ayat it is 
 
 Itqaan helps you review. It does not replace learning and reviewing with a certified teacher, and its automatic checks can be wrong.
 
-It is a prototype: juzʾ 1 and the pages its look-alikes sit on.
+All 604 pages of the Madīnah muṣḥaf are here. Pages you have opened work offline, and the settings can download the rest.
 
 ## Run it
 
-    python3 -m http.server 4173 -d prototype
+Needs Node 24 and pnpm.
 
-Then open http://localhost:4173/. How it works: [prototype/README.md](prototype/README.md). What was measured: [research/recitation](research/recitation/README.md).
+    pnpm install
+    pnpm dev        # http://localhost:4180
+    pnpm check      # formatting, types and unit tests, including every page's data
+    pnpm e2e        # browser tests; first: pnpm exec playwright install chromium firefox webkit
 
-The optional vowel check needs a free key from [Quran Lab](https://sdk.quranlab.ai). Without one, its switch is hidden and everything else works.
+The listening tests need recordings that are not ours to publish. Without them in `tests/audio/`, they are skipped.
+
+The optional vowel check needs a free key from [Quran Lab](https://sdk.quranlab.ai), as `VITE_QURANLAB_KEY` in `.env.development.local` and `.env.production.local`. Both files are git-ignored. Without a key, its switch is hidden and everything else works.
+
+## Where things are
+
+| | |
+|---|---|
+| `src/lib/` | the muṣḥaf itself: pages, gestures, review, missed words. `layout.ts` decides how a page is set |
+| `src/components/` | the notes, menus and settings, in Svelte |
+| `src/listen/` | following a recitation, and the vowel check. How it was measured: [research/recitation](research/recitation/README.md) |
+| `public/data/`, `public/fonts/` | what the pages are made of. `tools/` builds and fetches them |
+| `prototype/` | the design prototype this grew from. It will leave once the app has replaced it. Its page 575 lacks ayah 74:18, so read from the app |
+
+To rebuild the data (it reads the Lenses project beside this one): `python3 tools/fetch_layout.py`, `python3 tools/fetch_fonts.py`, `uv run tools/build_data.py`, then `pnpm test`.
 
 ## Put it online
 
-It is a static site; `prototype/` is the folder to publish. Before each deploy, with the production key in `QURANLAB_KEY` or `.env.production.local`:
+    pnpm run deploy
 
-    node prototype/tools/quranlab-key.mjs production
+This checks that the production key is there, runs `pnpm check`, builds, and deploys with Cloudflare's `cf` as `cloudflare.config.ts` says. To host your own copy, change the name and address there.
 
 ## Licences
 
@@ -29,11 +46,11 @@ The code is [MIT](LICENSE). These parts are not ours to put under it:
 
 | Part | Terms |
 |---|---|
-| `prototype/listen/feedback.js`, `feedback-worker.js`, `tests/`, `.claude/skills/quranlab-sdk/` | Quran Lab's [NPL-1.3](LICENSES/NPL-1.3.txt): never for sale, no ads or payment on what it powers |
+| `src/listen/feedback.ts`, `src/listen/feedback-worker.ts`, `tests/unit/feedback.test.ts`, `tests/fixtures/`, and their originals in `prototype/listen/` and `tests/`, `.claude/skills/quranlab-sdk/` | Quran Lab's [NPL-1.3](LICENSES/NPL-1.3.txt): never for sale, no ads or payment on what it powers |
 | TajweedFormer, the vowel check's model | NPL-1.3 and Quran Lab's [access terms](https://sdk.quranlab.ai/licences/access-terms-3.txt). Loaded from Quran Lab, not included |
-| `prototype/data/` | Several sources, some non-commercial: [NOTICES.txt](prototype/data/NOTICES.txt) |
-| The muṣḥaf fonts | King Fahd Glorious Quran Printing Complex: free to use, never sold or changed. The tajwīd colour fonts are for non-commercial use only. Terms and credits: [NOTICES.txt](prototype/fonts/NOTICES.txt) |
+| `public/data/` | Several sources, some non-commercial: [NOTICES.txt](public/data/NOTICES.txt) |
+| The muṣḥaf fonts | King Fahd Glorious Quran Printing Complex: free to use, never sold or changed. The tajwīd colour fonts are for non-commercial use only. Terms and credits: [NOTICES.txt](public/fonts/NOTICES.txt) |
 | `literata.woff2`, `naskh.woff2`, letter shapes in the icon | [OFL 1.1](LICENSES/OFL-1.1.txt) |
-| `prototype/listen/` model and ONNX Runtime | MIT, [LICENSES.txt](prototype/listen/LICENSES.txt) |
+| `public/listen/` model and ONNX Runtime | MIT, [LICENSES.txt](public/listen/LICENSES.txt) |
 
-So the app as a whole must stay free. Privacy: [prototype/privacy](prototype/privacy/index.html).
+So the app as a whole must stay free. Privacy: [privacy](privacy/index.html).

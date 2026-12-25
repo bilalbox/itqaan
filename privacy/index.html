@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الخصوصية · إتقان · Privacy</title>
+<meta name="description" content="What itqaan keeps on your device, and what leaves it.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<script>
+// The language and appearance chosen in the app. Without them, or without scripts, both languages show.
+try { const o = JSON.parse(localStorage.getItem('itqaan')) || {}, r = document.documentElement; if (o.theme) r.dataset.theme = o.theme; r.dataset.lang = o.lang === 'en' ? 'en' : 'ar'; if (o.lang === 'en') { r.lang = 'en'; r.dir = 'ltr'; } } catch {}
+</script>
+<style>
+@font-face{font-family:Literata;src:url(/fonts/literata.woff2);font-weight:200 900;font-display:swap}
+@font-face{font-family:Naskh;src:url(/fonts/naskh.woff2);font-weight:400 700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF}
+:root{color-scheme:light dark;--paper:light-dark(#fffdf6,#111413);--ink:light-dark(#12110d,#ebe6d9);--soft:light-dark(#5d5f57,#a2a79d);--line:light-dark(#dcdfd4,#2b322e);--here:light-dark(#0a6a5c,#5fcab5)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+:root[data-lang=ar] article[lang=en],:root[data-lang=en] article[lang=ar]{display:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1rem/1.7 Literata,Naskh,serif}
+main{max-width:38rem;margin:auto;padding:2.5rem 1.25rem 5rem}
+article[lang=ar]{line-height:2}
+:root:not([data-lang]) article + article{margin-top:4rem;padding-top:3rem;border-top:1px solid var(--line)}
+header{display:flex;align-items:center;gap:.9rem}
+header img{width:52px;height:52px}
+h1{font-size:1.5rem;font-weight:600;line-height:1.4;margin:0}
+h2{font-size:1.0625rem;font-weight:600;margin:2rem 0 .25rem}
+p,ul{margin:.5rem 0;text-wrap:pretty}
+ul{padding-inline-start:1.2rem}
+li{margin:.3rem 0}
+.date,footer{color:var(--soft);font-size:.875rem}
+.lead{margin-top:1.25rem}
+a{color:var(--here);text-underline-offset:.2em}
+:focus-visible{outline:2px solid var(--here);outline-offset:3px;border-radius:4px}
+nav{display:flex;justify-content:space-between;margin-bottom:2rem}
+nav a{display:inline-block;padding:.6rem 0}
+</style>
+</head>
+<body>
+<main>
+<article lang="ar" dir="rtl" id="ar">
+  <nav><a href="../">العودة إلى المصحف</a><a href="#en" data-to="en" lang="en">English</a></nav>
+  <header><img src="/icons/icon.svg" alt=""><div><h1>الخصوصية</h1><span class="date">٢٥ ديسمبر ٢٠٢٦</span></div></header>
+  <p class="lead">إتقان مجاني، بلا حسابات ولا إعلانات. ما يعرفه عن مراجعتك محفوظ في جهازك، ولا يصل إلينا.</p>
+  <h2>ما يُحفظ في جهازك</h2>
+  <p>إعداداتك، والصفحة التي وقفت عندها، والكلمات التي أخطأت فيها ومتى كان ذلك. وتُحفظ كذلك الصفحات التي فتحتها، أو المصحف كاملًا إن نزّلته، لتقرأ بلا اتصال. يحفظ ذلك كلَّه متصفّحك وحده. يمكنك مسح الكلمات من الإعدادات، أو مسح كل شيء بحذف بيانات هذا الموقع من المتصفّح.</p>
+  <h2>صوتك</h2>
+  <p>لا يعمل الميكروفون إلا إذا شغّلت الاستماع في المراجعة. تُحلَّل تلاوتك في جهازك، ولا نستقبل صوتك ولا نسجّله.</p>
+  <h2>تدقيق الحركات (اختياري)</h2>
+  <p>هذه الميزة متوقفة حتى تشغّلها من الإعدادات. وهي من <a href="https://quranlab.ai" lang="en">Quran Lab</a>، ويعمل نموذجها في جهازك أيضًا. لكن عند تشغيلها يتصل متصفّحك بخوادم Quran Lab، ويرسل إليها دائمًا:</p>
+  <ul>
+    <li>أعدادًا عن الاستخدام، منها الآيات التي تُليت، ومدة التلاوة، وساعة اليوم. ليس فيها صوت ولا نص ولا اسم.</li>
+    <li>نوع الجهاز والمتصفّح إجمالًا، وتقارير الأعطال.</li>
+    <li>مفتاحًا يُنشأ في متصفّحك لفتح النموذج. يحتفظ Quran Lab ببصمة منه تميّز هذا المتصفّح لا شخصك، ليكشف إساءة الاستخدام. وقد يجري فحص من Cloudflare للتأكد من أن الزائر ليس برنامجًا آليًا.</li>
+  </ul>
+  <p>يرى Quran Lab البلد الذي جاء منه الاتصال. ويقول إنه لا يخزّن عنوان الشبكة نفسه، بل بصمة منه مدة تصل إلى ٩٠ يومًا.</p>
+  <p>إذا أوقفت الميزة فلن يُحمَّل منها شيء بعد إعادة فتح الصفحة. ويبقى النموذج الذي نُزِّل في متصفّحك حتى تحذف بيانات الموقع.</p>
+  <h2>مشاركة تلاوتك</h2>
+  <p>إذا شغّلت تدقيق الحركات فقد يسألك Quran Lab: هل تشارك تسجيلات تلاوتك لتحسين نماذجه المجانية؟ الخيار لك، ولا يُسجَّل شيء لهذا الغرض قبل موافقتك. إن وافقت ذهب الصوت مباشرة إلى Quran Lab، ويُخزَّن في الاتحاد الأوروبي، ولا نراه نحن ولا نسمعه. ويمكنك في الإعدادات إيقاف المشاركة أو حذف ما شاركته. وإن كان القارئ طفلًا فليقرّر عنه أحد والديه أو وليّ أمره.</p>
+  <p>التفاصيل كاملة في <a href="https://sdk.quranlab.ai/privacy">صفحة الخصوصية لدى Quran Lab</a> (بالإنجليزية).</p>
+  <h2>زيارة الموقع</h2>
+  <p>كأي موقع، يصل عنوان شبكتك ونوع متصفّحك إلى الخادم الذي يستضيف الصفحات عند تحميلها. لا نضع ملفات تعريف ارتباط، ولا نستخدم أدوات تتبّع. والروابط إلى المواقع الأخرى تخضع لسياسات أصحابها.</p>
+  <h2>أسئلة وتغييرات</h2>
+  <p>إذا تغيّر شيء حدّثنا هذه الصفحة وتاريخها. وللسؤال <a href="https://github.com/bilalbox/itqaan/issues">افتح موضوعًا على GitHub</a>. وهو مكان عام، فلا تكتب فيه ما لا تريد نشره.</p>
+</article>
+<article lang="en" dir="ltr" id="en">
+  <nav><a href="../">Back to the muṣḥaf</a><a href="#ar" data-to="ar" lang="ar">العربية</a></nav>
+  <header><img src="/icons/icon.svg" alt=""><div><h1>Privacy</h1><span class="date">25 December 2026</span></div></header>
+  <p class="lead">Itqaan is free, with no accounts and no ads. What it knows about your review stays on your device and never reaches us.</p>
+  <h2>Kept on your device</h2>
+  <p>Your settings, the page you were on, and the words you have missed and when. The pages you’ve opened are saved too, or the whole muṣḥaf if you download it, so that you can read offline. Only your browser holds all this. You can clear the words in settings, or clear everything by deleting this site’s data in your browser.</p>
+  <h2>Your voice</h2>
+  <p>The microphone is on only when you turn on listening in murājaʿah. Your recitation is analysed on your device. We don’t receive or record your voice.</p>
+  <h2>The vowel check (optional)</h2>
+  <p>This is off until you switch it on in settings. It comes from <a href="https://quranlab.ai">Quran Lab</a>, and its model also runs on your device. But while it is on, your browser connects to Quran Lab’s servers and always sends:</p>
+  <ul>
+    <li>Usage counts, including which ayat were recited, for how long and at what hour of the day. They hold no audio, text or names.</li>
+    <li>The general kind of device and browser, and reports when something fails.</li>
+    <li>A key made in your browser to unlock the model. Quran Lab keeps a fingerprint of it that identifies this browser, not you, to find misuse. A Cloudflare check may also run, to confirm the visitor isn’t a bot.</li>
+  </ul>
+  <p>Quran Lab sees which country the connection comes from. It says it never stores the network address itself, only a fingerprint of it for up to 90 days.</p>
+  <p>Once you switch the check off, nothing from it loads after you reopen the page. The downloaded model stays in your browser until you delete this site’s data.</p>
+  <h2>Sharing your recitation</h2>
+  <p>If you use the vowel check, Quran Lab may ask whether you want to share recordings of your recitation to improve its free models. The choice is yours, and nothing is recorded for this before you agree. If you agree, the audio goes straight to Quran Lab and is stored in the EU. We never see or hear it. You can stop sharing, or delete what you shared, in settings. If the reciter is a child, a parent or guardian should decide.</p>
+  <p>The full details are on <a href="https://sdk.quranlab.ai/privacy">Quran Lab’s privacy page</a>.</p>
+  <h2>Visiting the site</h2>
+  <p>As with any website, the server that hosts these pages receives your network address and browser type when they load. We set no cookies and use no trackers. Links to other sites follow those sites’ own policies.</p>
+  <h2>Questions and changes</h2>
+  <p>If something changes, we’ll update this page and its date. To ask a question, <a href="https://github.com/bilalbox/itqaan/issues">open an issue on GitHub</a>. Issues are public, so leave out anything private.</p>
+</article>
+</main>
+<script>
+document.addEventListener('click', e => { // this page only: the app's own language stays as it was
+  const a = e.target.closest('[data-to]'), r = document.documentElement; if (!a || !r.dataset.lang) return; e.preventDefault();
+  r.dataset.lang = r.lang = a.dataset.to; r.dir = a.dataset.to === 'ar' ? 'rtl' : 'ltr'; scrollTo(0, 0); document.querySelector(`article[lang=${a.dataset.to}] [data-to]`).focus({ preventScroll: true });
+});
+</script>
+</body>
+</html>

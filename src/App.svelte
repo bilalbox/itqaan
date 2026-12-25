@@ -1,0 +1,108 @@
+<script lang="ts">
+import { untrack } from 'svelte';
+import Bar from './components/Bar.svelte';
+import Chooser from './components/Chooser.svelte';
+import Icon from './components/Icon.svelte';
+import Notes from './components/Notes.svelte';
+import Settings from './components/Settings.svelte';
+import { els, $ as find } from './lib/dom.ts';
+import { refOf, t } from './lib/i18n.ts';
+import { quiet, takes } from './lib/listen.svelte.ts';
+import { chooser, dismiss } from './lib/menu.svelte.ts';
+import { notes } from './lib/notes.svelte.ts';
+import { offline } from './lib/offline.svelte.ts';
+import { buildPager, fill, goPage, onPages, pageEl } from './lib/pager.ts';
+import { prefs } from './lib/prefs.svelte.ts';
+import { handlePresses } from './lib/press.ts';
+import { setMode, step } from './lib/review.ts';
+import { refresh } from './lib/session.ts';
+import { close } from './lib/surface.ts';
+import { applyTheme, onNight } from './lib/theme.ts';
+import { goBack, onRest, onScroll, turn } from './lib/turn.ts';
+import { ui } from './lib/ui.svelte.ts';
+import { onLab } from './listen/lab.svelte.ts';
+
+/** Runs once. Untracked, or every setting read in here would build the mushaf again when it changes. */
+const mushaf = (main: HTMLElement) => untrack(() => begin(main));
+function begin(main: HTMLElement) {
+	els.mushaf = main;
+	buildPager();
+	applyTheme();
+	onNight(applyTheme);
+	onPages(() => {
+		if (ui.mode === 'review') refresh();
+	});
+	onRest(() => {
+		if (ui.mode === 'review') refresh();
+	});
+	onLab(takes);
+	goPage(prefs.page);
+	if (!prefs.held)
+		void fill(prefs.page).then(() => {
+			const hint = document.createElement('span');
+			hint.id = 'hint';
+			hint.textContent = t().hint;
+			find('.foot', pageEl(prefs.page))?.append(hint);
+		});
+	main.addEventListener('scroll', onScroll, { passive: true });
+	const off = handlePresses(main);
+	return () => {
+		main.removeEventListener('scroll', onScroll);
+		off();
+	};
+}
+function settings() {
+	close();
+	ui.strip = false;
+	els.settings.showModal();
+	void offline.count();
+	els.settings.scrollTop = 0;
+}
+function onkeydown(e: KeyboardEvent) {
+	if (els.settings.open) return;
+	const onButton = (e.target as Element).closest?.('button');
+	if (ui.mode === 'review' && !onButton && [' ', '+', '=', '-'].includes(e.key)) {
+		e.preventDefault();
+		step(e.key === '-' ? -1 : 1);
+	} else if (e.key === 'Escape') {
+		if (chooser.now) dismiss();
+		else if (notes.sel) close();
+		else ui.strip = false;
+	} else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+		e.preventDefault();
+		turn(e.key === 'ArrowLeft' ? 1 : -1);
+	}
+}
+let resized: ReturnType<typeof setTimeout>;
+function onresize() {
+	close();
+	clearTimeout(resized);
+	resized = setTimeout(() => goPage(prefs.page), 80);
+}
+</script>
+
+<svelte:window {onkeydown} {onresize} />
+<svelte:document
+	onvisibilitychange={() => {
+		if (document.hidden) quiet(); // never listen from the background
+	}}
+/>
+
+<Settings />
+<main id="mushaf" class={{ stripped: ui.strip }} aria-label={t().book} {@attach mushaf}></main>
+<button class="turn next" aria-label={t().next} onclick={() => turn(1)}><Icon name="next" /></button>
+<button class="turn prev" aria-label={t().prev} onclick={() => turn(-1)}><Icon name="prev" /></button>
+<Notes />
+<Chooser />
+{#if ui.strip}
+	<div id="strip">
+		<button data-a="review" aria-pressed={ui.mode === 'review'} onclick={() => setMode(ui.mode === 'review' ? 'read' : 'review')}>{t().review}</button>
+		<button data-a="test" aria-pressed={ui.mode === 'test'} onclick={() => setMode(ui.mode === 'test' ? 'read' : 'test')}>{t().test}</button>
+		<button data-a="settings" aria-label={t().settings} onclick={settings}><Icon name="gear" /></button>
+	</div>
+{/if}
+<Bar />
+<div id="tip" role="status" hidden={!ui.tip}>{ui.tip}</div>
+{#if ui.trail && !ui.strip}
+	<button id="back" onclick={goBack}><Icon name="prev" />{refOf(ui.trail.k)}</button>
+{/if}
