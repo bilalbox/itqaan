@@ -9,8 +9,8 @@
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <script>
-// The language and appearance chosen in the app. Without them, or without scripts, both languages show.
-try { const o = JSON.parse(localStorage.getItem('itqaan')) || {}, r = document.documentElement; if (o.theme) r.dataset.theme = o.theme; r.dataset.lang = o.lang === 'en' ? 'en' : 'ar'; if (o.lang === 'en') { r.lang = 'en'; r.dir = 'ltr'; } } catch {}
+// The language and appearance chosen in the app. Without them, or without scripts, all the languages show.
+try { const o = JSON.parse(localStorage.getItem('itqaan')) || {}, r = document.documentElement; if (o.theme) r.dataset.theme = o.theme; const l = ['en', 'id'].includes(o.lang) ? o.lang : 'ar'; r.dataset.lang = l; if (l !== 'ar') { r.lang = l; r.dir = 'ltr'; } } catch {}
 </script>
 <style>
 @font-face{font-family:Literata;src:url(/fonts/literata.woff2);font-weight:200 900;font-display:swap}
@@ -18,7 +18,7 @@ try { const o = JSON.parse(localStorage.getItem('itqaan')) || {}, r = document.d
 :root{color-scheme:light dark;--paper:light-dark(#fffdf6,#111413);--ink:light-dark(#12110d,#ebe6d9);--soft:light-dark(#5d5f57,#a2a79d);--line:light-dark(#dcdfd4,#2b322e);--here:light-dark(#0a6a5c,#5fcab5)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
-:root[data-lang=ar] article[lang=en],:root[data-lang=en] article[lang=ar]{display:none}
+:root[data-lang=ar] article:not([lang=ar]),:root[data-lang=en] article:not([lang=en]),:root[data-lang=id] article:not([lang=id]){display:none}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 1rem/1.7 Literata,Naskh,serif}
 main{max-width:38rem;margin:auto;padding:2.5rem 1.25rem 5rem}
@@ -37,12 +37,13 @@ a{color:var(--here);text-underline-offset:.2em}
 :focus-visible{outline:2px solid var(--here);outline-offset:3px;border-radius:4px}
 nav{display:flex;justify-content:space-between;margin-bottom:2rem}
 nav a{display:inline-block;padding:.6rem 0}
+nav span{display:flex;gap:1.25rem}
 </style>
 </head>
 <body>
 <main>
 <article lang="ar" dir="rtl" id="ar">
-  <nav><a href="../">العودة إلى المصحف</a><a href="#en" data-to="en" lang="en">English</a></nav>
+  <nav><a href="../">العودة إلى المصحف</a><span><a href="#en" data-to="en" lang="en">English</a><a href="#id" data-to="id" lang="id">Indonesia</a></span></nav>
   <header><img src="/icons/icon.svg" alt=""><div><h1>الخصوصية</h1><span class="date">٢٥ ديسمبر ٢٠٢٦</span></div></header>
   <p class="lead">إتقان مجاني، بلا حسابات ولا إعلانات. ما يعرفه عن مراجعتك محفوظ في جهازك، ولا يصل إلينا.</p>
   <h2>ما يُحفظ في جهازك</h2>
@@ -67,7 +68,7 @@ nav a{display:inline-block;padding:.6rem 0}
   <p>إذا تغيّر شيء حدّثنا هذه الصفحة وتاريخها. وللسؤال <a href="https://github.com/bilalbox/itqaan/issues">افتح موضوعًا على GitHub</a>. وهو مكان عام، فلا تكتب فيه ما لا تريد نشره.</p>
 </article>
 <article lang="en" dir="ltr" id="en">
-  <nav><a href="../">Back to the muṣḥaf</a><a href="#ar" data-to="ar" lang="ar">العربية</a></nav>
+  <nav><a href="../">Back to the muṣḥaf</a><span><a href="#ar" data-to="ar" lang="ar">العربية</a><a href="#id" data-to="id" lang="id">Indonesia</a></span></nav>
   <header><img src="/icons/icon.svg" alt=""><div><h1>Privacy</h1><span class="date">25 December 2026</span></div></header>
   <p class="lead">Itqaan is free, with no accounts and no ads. What it knows about your review stays on your device and never reaches us.</p>
   <h2>Kept on your device</h2>
@@ -90,6 +91,31 @@ nav a{display:inline-block;padding:.6rem 0}
   <p>As with any website, the server that hosts these pages receives your network address and browser type when they load. We set no cookies and use no trackers. Links to other sites follow those sites’ own policies.</p>
   <h2>Questions and changes</h2>
   <p>If something changes, we’ll update this page and its date. To ask a question, <a href="https://github.com/bilalbox/itqaan/issues">open an issue on GitHub</a>. Issues are public, so leave out anything private.</p>
+</article>
+<article lang="id" dir="ltr" id="id">
+  <nav><a href="../">Kembali ke mushaf</a><span><a href="#ar" data-to="ar" lang="ar">العربية</a><a href="#en" data-to="en" lang="en">English</a></span></nav>
+  <header><img src="/icons/icon.svg" alt=""><div><h1>Privasi</h1><span class="date">25 Desember 2026</span></div></header>
+  <p class="lead">Itqaan gratis, tanpa akun dan tanpa iklan. Apa yang diketahuinya tentang muraja’ah Anda tetap di perangkat Anda dan tidak pernah sampai kepada kami.</p>
+  <h2>Yang disimpan di perangkat Anda</h2>
+  <p>Pengaturan Anda, halaman terakhir Anda, serta kata-kata yang keliru dan kapan terjadinya. Halaman yang pernah Anda buka juga disimpan, atau seluruh mushaf jika Anda mengunduhnya, agar dapat dibaca luring. Semua ini hanya ada di peramban Anda. Anda dapat menghapus kata-kata itu di pengaturan, atau menghapus semuanya dengan menghapus data situs ini di peramban.</p>
+  <h2>Suara Anda</h2>
+  <p>Mikrofon hanya menyala saat Anda mengaktifkan fitur mendengarkan dalam muraja’ah. Bacaan Anda dianalisis di perangkat Anda. Kami tidak menerima atau merekam suara Anda.</p>
+  <h2>Model pendengar</h2>
+  <p>Model yang mendengarkan berasal dari <a href="https://quranlab.ai">Quran Lab</a> dan berjalan di perangkat Anda. Model ini tidak dimuat sebelum Anda pertama kali mengaktifkan fitur mendengarkan. Sejak saat itu peramban Anda terhubung ke server Quran Lab dan selalu mengirim:</p>
+  <ul>
+    <li>Angka penggunaan, termasuk ayat mana yang dibaca, berapa lama, dan pada jam berapa. Tidak ada suara, teks, atau nama di dalamnya.</li>
+    <li>Jenis perangkat dan peramban secara umum, serta laporan saat terjadi kegagalan.</li>
+    <li>Kunci yang dibuat di peramban Anda untuk membuka model. Quran Lab menyimpan sidik kunci itu, yang mengenali peramban ini, bukan diri Anda, untuk menemukan penyalahgunaan. Pemeriksaan Cloudflare juga mungkin dijalankan untuk memastikan pengunjung bukan bot.</li>
+  </ul>
+  <p>Quran Lab melihat dari negara mana sambungan berasal. Mereka menyatakan tidak pernah menyimpan alamat jaringan itu sendiri, hanya sidiknya selama paling lama 90 hari.</p>
+  <p>Model tetap ada di peramban Anda sampai Anda menghapus data situs ini. Jika Anda tidak pernah mengaktifkan fitur mendengarkan, peramban Anda tidak pernah menghubungi Quran Lab.</p>
+  <h2>Membagikan bacaan Anda</h2>
+  <p>Jika Anda memakai fitur mendengarkan, Quran Lab mungkin bertanya apakah Anda ingin membagikan rekaman bacaan Anda untuk meningkatkan model-model gratisnya. Pilihan ada pada Anda, dan tidak ada yang direkam untuk tujuan ini sebelum Anda setuju. Jika Anda setuju, suara langsung dikirim ke Quran Lab dan disimpan di Uni Eropa. Kami tidak pernah melihat atau mendengarnya. Anda dapat berhenti berbagi, atau menghapus yang sudah dibagikan, di pengaturan. Jika pembacanya anak-anak, orang tua atau walinya yang sebaiknya memutuskan.</p>
+  <p>Rincian lengkapnya ada di <a href="https://sdk.quranlab.ai/privacy">halaman privasi Quran Lab</a> (dalam bahasa Inggris).</p>
+  <h2>Mengunjungi situs</h2>
+  <p>Seperti situs web lainnya, server yang menyimpan halaman-halaman ini menerima alamat jaringan dan jenis peramban Anda saat halaman dimuat. Kami tidak memasang kuki dan tidak memakai pelacak. Tautan ke situs lain mengikuti kebijakan situs tersebut.</p>
+  <h2>Pertanyaan dan perubahan</h2>
+  <p>Jika ada yang berubah, kami akan memperbarui halaman ini beserta tanggalnya. Untuk bertanya, <a href="https://github.com/bilalbox/itqaan/issues">buka isu di GitHub</a>. Isu bersifat publik, jadi jangan tuliskan hal yang bersifat pribadi.</p>
 </article>
 </main>
 <script>

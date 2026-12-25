@@ -89,6 +89,36 @@ test.describe('on a phone', () => {
 		await expect(page.locator('#hint')).toHaveCount(0);
 	});
 
+	test('Indonesian: the interface and the tafsir', async ({ app, page }) => {
+		await page.setViewportSize({ width: 360, height: 780 });
+		await app.open();
+		await app.choose('settings');
+		await page.locator('[name=lang][value=id] + span').click();
+		await expect(page.locator('#settings-title')).toHaveText('Pengaturan');
+		expect(
+			await page.locator('#settings').evaluate((e) => e.scrollWidth <= e.clientWidth),
+			'no sideways scroll',
+		).toBe(true);
+		await app.escape();
+		await app.hold('2:58', 5);
+		await expect(page.locator('.pane[data-f=word]')).toContainText('Arti kata');
+		await expect(page.locator('.en-gloss')).toHaveCount(0);
+		await page.click('[data-f=ayah][role=tab]');
+		await expect(page.locator('.pane[data-f=ayah] .body[lang=id]')).toContainText(
+			'Ingatlah salah satu nikmat',
+		);
+		await page.goto('/privacy/');
+		await expect(page.locator('h1:visible')).toHaveText('Privasi');
+	});
+
+	test('Indonesian: when its tafsir cannot load, the Arabic stands in and says so', async ({ app, page }) => {
+		await page.context().route('**/data/id/*', (r) => r.abort());
+		await app.open({ lang: 'id', facet: 'ayah' });
+		await app.hold('2:58', 5);
+		await expect(page.locator('.pane[data-f=ayah]')).toContainText('gagal dimuat');
+		await expect(page.locator('.pane[data-f=ayah] .body[lang=ar]').first()).toBeVisible();
+	});
+
 	test('privacy follows the language chosen', async ({ app, page }) => {
 		await app.open({ lang: 'en', theme: 'dark' });
 		await app.choose('settings');

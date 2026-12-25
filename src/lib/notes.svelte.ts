@@ -1,5 +1,5 @@
 // What the notes are about, and which facet is showing. surface.ts puts them on the screen.
-import { pageData } from './data.ts';
+import { indonesianTafsir, pageData } from './data.ts';
 import { covered } from './lookalikes.ts';
 import { prefs, save } from './prefs.svelte.ts';
 import type { Ayah, AyahKey, Facet, PageData, Word } from './types.ts';
@@ -10,6 +10,8 @@ export interface Selection {
 	d: PageData;
 	k: AyahKey;
 	v: Ayah;
+	/** the ayah's tafsir in Indonesian, when that is the language and it could be loaded */
+	id?: string;
 	/** the word, counted from 0; for an ayah's number, its last word */
 	wi: number;
 	w: Word;
@@ -31,13 +33,21 @@ export const notes = new Notes();
 
 export async function select(el: HTMLElement): Promise<Selection> {
 	const page = el.closest<HTMLElement>('.page')!;
-	const d = await pageData(Number(page.dataset.p));
+	const p = Number(page.dataset.p);
 	const k = el.dataset.k!;
+	const [d, id] = await Promise.all([
+		pageData(p),
+		prefs.lang === 'id'
+			? indonesianTafsir(p)
+					.then((x) => x[k])
+					.catch(() => undefined)
+			: undefined,
+	]);
 	const v = d.v[k];
 	const n = Number(el.dataset.w);
 	const end = n < 0;
 	const wi = end ? v.w.length - 1 : n;
-	return { el, page, d, k, v, wi, w: v.w[wi], hot: !end && covered(v).has(wi), end };
+	return { el, page, d, k, v, id, wi, w: v.w[wi], hot: !end && covered(v).has(wi), end };
 }
 export const facetsOf = (s: Selection): Facet[] =>
 	s.v.mt.length ? ['word', 'ayah', 'similar'] : ['word', 'ayah'];

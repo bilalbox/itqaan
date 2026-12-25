@@ -41,6 +41,9 @@ const latinName = (s: string) =>
 		.normalize('NFD')
 		.toLowerCase()
 		.replace(/[^a-z]/g, '')
+		.replace(/sy/g, 'sh') // Indonesian: asy-Syams, al-Kautsar, adz-Dzariyat
+		.replace(/ts/g, 'th')
+		.replace(/dz/g, 'dh')
 		.replace(/ee/g, 'i')
 		.replace(/oo|ou/g, 'u')
 		.replace(/au/g, 'aw')
@@ -59,8 +62,8 @@ const noArticle = (s: string) =>
 	s
 		.trim()
 		.toLowerCase()
-		.replace(/^a(l|n|r|s|sh|t|d|dh|th|z)[\s'’-]+(?=\S)/, '')
-		.replace(/^a(sh|dh|[nrstdz])(?=\1)/, '');
+		.replace(/^a(l|n|r|s|sh|sy|t|ts|d|dh|dz|th|z)[\s'’-]+(?=\S)/, '')
+		.replace(/^a(sh|sy|ts|dh|dz|[nrstdz])(?=\1)/, '');
 function suras(index: MushafIndex, typed: string): number[] {
 	const ar = arabicName(typed.replace(/^\s*سور[ةه]\s+/, ''));
 	const plain = typed.replace(/^\s*(surah?|surat)\s+/i, '');
@@ -105,7 +108,7 @@ export function places(index: MushafIndex, typed: string): Found[] {
 	if (named) {
 		const [, name, digits] = named;
 		const n = Number(digits);
-		if (/^(صفح[ةه]|page|pg?\.?)$/i.test(name)) return page(n);
+		if (/^(صفح[ةه]|page|pg?\.?|halaman|hal\.?|hlm\.?)$/i.test(name)) return page(n);
 		if (/^(ال)?(جزء|جز)$|^ju[zs]['ʾʼ’]?$/i.test(name.replace(MARKS, ''))) return juz(n);
 		return suras(index, name).flatMap((s) => ayah(s, n));
 	}

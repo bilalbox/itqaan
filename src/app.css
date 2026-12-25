@@ -79,7 +79,8 @@ svg {
 	stroke-linejoin: round;
 	display: block;
 }
-[lang="en"] {
+[lang="en"],
+[lang="id"] {
 	font-family: Literata, Georgia, serif;
 	line-height: 1.6;
 }
@@ -986,7 +987,6 @@ button.cr:active {
 		translate: 0 24px;
 	}
 }
-#find::backdrop,
 #settings::backdrop {
 	background: light-dark(#1b2a2214, #0000004d);
 	overflow: hidden;
@@ -1291,40 +1291,47 @@ quranlab-sharing-settings {
 	line-height: 1.4;
 }
 
-/* ---- search: at the top, clear of the keyboard ---- */
-#find {
-	width: min(420px, 100vw - 20px);
-	max-width: none;
-	height: min(620px, var(--vh, 100dvh) - var(--top) - 20px);
-	max-height: none;
-	margin: calc(var(--top) + 10px) auto auto;
-	padding: 0;
-	border: 0;
-	border-radius: 18px;
-	background: var(--raised);
-	color: var(--ink);
-	box-shadow: 0 10px 44px var(--shadow);
-	overflow: hidden;
-	overscroll-behavior: contain;
-	opacity: 0;
-	translate: 0 -16px;
-	transition:
-		opacity 0.2s,
-		translate 0.34s var(--ease),
-		overlay 0.34s allow-discrete,
-		display 0.34s allow-discrete;
+/* ---- home: the search, clear of the keyboard ---- */
+#book {
+	display: contents;
 }
-#find[open] {
+#find {
+	position: fixed;
+	z-index: 7;
+	inset: 0 0 auto;
 	display: flex;
 	flex-direction: column;
-	opacity: 1;
-	translate: 0;
+	height: var(--vh, 100dvh);
+	padding: var(--top) max(0px, 50vw - 280px) 0;
+	background: var(--paper);
+	overflow: hidden;
+	overscroll-behavior: contain;
+	transition: opacity 0.2s;
 }
 @starting-style {
-	#find[open] {
+	#find {
 		opacity: 0;
-		translate: 0 -16px;
 	}
+}
+.resume {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 52px;
+	margin: 8px 8px 0;
+	padding: 4px 12px;
+	border-radius: 10px;
+	background: var(--here-wash);
+	color: var(--here);
+	text-align: start;
+}
+.resume small {
+	flex: 1;
+	font-size: 0.875rem;
+}
+[dir="ltr"] > .resume svg {
+	rotate: 180deg;
 }
 #find form {
 	flex: none;

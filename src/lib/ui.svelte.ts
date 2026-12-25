@@ -4,7 +4,7 @@ export const ui = $state({
 	/** read: the bare page. review: murajaʿah, every word hidden. test: only the words that are easy to swap. */
 	mode: 'read' as 'read' | 'review' | 'test',
 	strip: false,
-	/** the search is open */
+	/** at home: the search covers the mushaf */
 	finding: false,
 	tip: '',
 	/** where the reader was before following a look-alike */

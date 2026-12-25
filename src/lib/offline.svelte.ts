@@ -1,6 +1,6 @@
 // Reading without a connection: the service worker keeps every page that was opened, and the settings can fetch all the rest.
 import { CACHE, OLD_CACHES } from './caches.ts';
-import { asked, asset } from './data.ts';
+import { asked, asset, indonesianFile } from './data.ts';
 import { PAGES, prefs } from './prefs.svelte.ts';
 
 const AT_ONCE = 6;
@@ -9,6 +9,7 @@ const AT_ONCE = 6;
 const filesOf = (p: number): [string, string][] => [
 	[CACHE.data, asset(`data/p${p}.json`)],
 	[CACHE.fonts, asset(`fonts/p${p}.woff2`)],
+	...(prefs.lang === 'id' ? [[CACHE.data, asset(indonesianFile(p))] as [string, string]] : []),
 	...(prefs.tajwid ? [[CACHE.fonts, asset(`fonts/t${p}.woff2`)] as [string, string]] : []),
 ];
 

@@ -1,5 +1,5 @@
 // The mushaf itself: 604 pages side by side, of which only the few around the reader are drawn.
-import { face, type Ink, mushafIndex, pageData, pageFont, textFont } from './data.ts';
+import { face, type Ink, indonesianTafsir, mushafIndex, pageData, pageFont, textFont } from './data.ts';
 import { $, $$, els, esc, wide } from './dom.ts';
 import { arNum, JUZ, t } from './i18n.ts';
 import { layout, linesHTML } from './layout.ts';
@@ -52,6 +52,7 @@ export function fill(p: number): Promise<void> {
 }
 
 async function draw(el: HTMLElement, p: number, now: Ink) {
+	if (prefs.lang === 'id') indonesianTafsir(p).catch(() => {}); // there by the time a word is held, and kept with the page
 	const [d] = await Promise.all([pageData(p), pageFont(now, p), textFont('Hafs')]);
 	const x = layout(d, now !== 'P');
 	let basmala: string[] = [];

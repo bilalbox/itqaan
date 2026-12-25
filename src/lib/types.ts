@@ -1,6 +1,6 @@
 export type NotesStyle = 'sheet' | 'fold';
 export type Facet = 'word' | 'ayah' | 'similar';
-export type Lang = 'ar' | 'en';
+export type Lang = 'ar' | 'en' | 'id';
 /** An ayah: "2:58". */
 export type AyahKey = string;
 /** A word: "2:58/5", counted from 0. */

@@ -142,6 +142,14 @@ test('every question has one right answer', () => {
 	expect(n).toBeGreaterThan(1000);
 });
 
+test('every page has the Indonesian tafsir of its ayat', () => {
+	for (const d of pages) {
+		const id: Record<string, string> = read(`id/p${d.p}`);
+		expect(Object.keys(id), `page ${d.p}`).toEqual(Object.keys(d.v));
+		none(Object.entries(id).filter(([, x]) => !x.trim()));
+	}
+});
+
 test('every ayah has its tafsir and meaning, every word its meaning', () => {
 	none([...ayat].filter(([, { v }]) => !v.ma || !v.en).map(([k]) => k));
 	const bare = [...ayat].flatMap(([k, { v }]) =>

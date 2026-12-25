@@ -15,7 +15,7 @@ export const els = {} as {
 	surface: HTMLElement;
 	home: HTMLElement;
 	settings: HTMLDialogElement;
-	find: HTMLDialogElement;
+	find: HTMLElement;
 };
 
 export const clear = (...names: string[]) => {

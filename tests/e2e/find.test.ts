@@ -44,18 +44,47 @@ test.describe('on a phone', () => {
 		await expect(page.locator('.w.arrive')).toHaveCount(0);
 	});
 
-	test('nothing found, and closing by a tap outside', async ({ app, page }) => {
+	test('nothing found, and back to the page being read', async ({ app, page }) => {
 		await app.open();
 		await app.choose('find');
 		await page.fill('#find input', 'كلام ليس فيه');
 		await expect(page.locator('#find [role=status]')).toHaveText('لم أجد شيئًا');
 		await page.keyboard.press('Enter');
 		await expect(page.locator('#find')).toBeVisible();
-		await page.mouse.click(195, 800);
+		await page.click('#find .resume');
 		await expect(page.locator('#find')).toBeHidden();
 		expect(await app.pageNumber()).toBe(9);
 		await app.choose('find');
 		await expect(page.locator('#find input'), 'it starts afresh').toHaveValue('');
+	});
+
+	test('home comes first, and back leads to it @every', async ({ page }) => {
+		const home = page.locator('#find');
+		await page.goto('/');
+		await expect(home, 'the first visit').toBeVisible();
+		await page.locator('#find .go', { hasText: 'الكهف' }).click();
+		await expect(home).toBeHidden();
+		await page.waitForSelector('.page[data-p="293"][data-full] .w');
+		await page.goBack();
+		await expect(home).toBeVisible();
+		await expect(page.locator('#find .resume')).toContainText('٢٩٣');
+		await page.reload();
+		await expect(home, 'left at home').toBeVisible();
+		await page.goForward();
+		await expect(home).toBeHidden();
+		// a visit of its own, as when the app is opened again
+		const again = await page.context().newPage();
+		await again.goto('/');
+		await again.waitForSelector('.page[data-p="293"][data-full] .w');
+		await expect(again.locator('#find'), 'left in the mushaf').toBeHidden();
+		await again.mouse.click(195, 822); // browsers pass over what was never touched
+		await again.goBack();
+		await expect(again.locator('#find')).toBeVisible();
+		await again.locator('#find form button').click();
+		await expect(again.locator('#settings')).toBeVisible();
+		await again.keyboard.press('Escape');
+		await expect(again.locator('#settings')).toBeHidden();
+		await expect(again.locator('#find')).toBeVisible();
 	});
 
 	test('in murajaʿah the ayah found stays hidden', async ({ app, page }) => {
@@ -72,7 +101,7 @@ test.describe('on a phone', () => {
 
 test.describe('at the foot of the page', () => {
 	test.use({ ...phone, viewport: { width: 360, height: 780 } });
-	for (const lang of ['ar', 'en'])
+	for (const lang of ['ar', 'en', 'id'])
 		test(`nothing stands on anything else (${lang})`, async ({ app, page }) => {
 			await app.open({ lang, held: false });
 			await page.mouse.click(180, 758);

@@ -1,5 +1,5 @@
 import { buildText, type Text } from './find.ts';
-import type { MushafIndex, PageData } from './types.ts';
+import type { AyahKey, MushafIndex, PageData } from './types.ts';
 
 const BASE = import.meta.env.BASE_URL;
 export const asset = (path: string) => `${BASE}${path}`;
@@ -55,6 +55,10 @@ const pages = recent<PageData>(40, async (p) => {
 	return d;
 });
 export const pageData = (p: number) => pages(String(p));
+const indonesian = recent<Record<AyahKey, string>>(40, async (p) => (await get(indonesianFile(p))).json());
+export const indonesianFile = (p: number | string) => `data/id/p${p}.json`;
+/** The Mukhtasar in Indonesian, for the ayat of a page: fetched only for those who read it. */
+export const indonesianTafsir = (p: number) => indonesian(String(p));
 const text = recent<Text>(1, async (file) => buildText(await (await get(file)).json()));
 /** the whole mushaf, to search in */
 export const mushafText = () => text('data/text.json');

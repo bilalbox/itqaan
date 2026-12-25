@@ -76,6 +76,7 @@ const ar = {
 	srcS: 'الضوابط منقولة عن Quranpedia',
 	noNight: 'لا يستطيع هذا المتصفّح عرضها ليلًا',
 	offline: 'لم تُحفظ هذه الصفحة للقراءة بلا اتصال',
+	noTafsir: '', // only the Indonesian is fetched by itself
 	next: 'الصفحة التالية',
 	prev: 'الصفحة السابقة',
 	book: 'المصحف',
@@ -160,6 +161,7 @@ const en: typeof ar = {
 	srcS: 'Rules quoted from Quranpedia',
 	noNight: 'This browser can’t show them at night',
 	offline: 'This page isn’t saved for reading offline',
+	noTafsir: '',
 	next: 'Next page',
 	prev: 'Previous page',
 	book: 'Muṣḥaf',
@@ -176,27 +178,115 @@ const en: typeof ar = {
 	awayFull: 'This device has no room for the rest',
 	awayFail: 'The download was interrupted. What’s saved stays, and you can go on later.',
 };
+const id: typeof ar = {
+	find: 'Cari',
+	findWhat: 'Surah, 2:255, halaman, atau kata Arab',
+	page: (n: number) => `Halaman ${n}`,
+	juz: (n: number) => `Juz ${n}`,
+	noFind: 'Tidak ditemukan',
+	noText: 'Teks untuk pencarian gagal dimuat',
+	firstOf: (n: number, all: number) => `${n} pertama dari ${all}. Tambahkan kata untuk mempersempit.`,
+	word: 'Kata',
+	ayah: 'Ayat',
+	similar: 'Mirip',
+	root: 'Akar kata',
+	raghib: 'Al-Mufradat, ar-Raghib',
+	meaning: 'Makna',
+	irab: 'I’rab',
+	full: 'I’rab seluruh ayat',
+	rule: 'Kaidah',
+	why: 'Mengapa berbeda',
+	others: 'Di tempat lain dalam ayat ini',
+	test: 'Tes ayat mirip',
+	review: 'Muraja’ah',
+	done: 'Selesai',
+	plus: 'Tampilkan ayat berikutnya',
+	minus: 'Sembunyikan ayat terakhir',
+	upTo: 'Tampilkan sampai sini',
+	from: 'Sembunyikan dari sini',
+	listen: 'Dengarkan bacaan saya',
+	listening: 'Berhenti mendengarkan',
+	listenTip:
+		'Bacalah, dan kata-kata akan muncul saat Anda melafalkannya. Suara Anda tetap di perangkat ini kecuali Anda memilih untuk membagikannya.',
+	here: 'Di sini',
+	soundAt: (r: string) => `Periksa satu kata di ${r}`,
+	noLetter: 'Huruf ini tidak terdengar:',
+	late: 'Perangkat ini tidak dapat mengikuti bacaan Anda. Kata bisa terlambat muncul dan kekeliruan tidak ditandai',
+	getting: (n: number) => `Mengunduh model pendengar dari Quran Lab (55 MB)… ${n}%`,
+	noMic: 'Mikrofon tidak tersedia di sini',
+	noEar: 'Gagal mulai mendengarkan',
+	unheard: 'Kata ini tidak terdengar jelas',
+	heardAs: 'Terdengar seperti',
+	fine: 'Bacaan saya benar',
+	weakT: 'Kata yang sering keliru',
+	weakHint: 'Diarsir saat Anda mengintip atau keliru, lalu memudar saat Anda membacanya dengan benar',
+	weakTip: 'Kata ini tetap diarsir sampai Anda menguasainya',
+	unmark: 'Hapus tanda',
+	clear: 'Hapus semua',
+	sure: 'Ketuk lagi untuk menghapus',
+	none: 'Belum ada',
+	tip: 'Ketuk kata untuk mengintip, atau nomor ayat untuk menampilkan seluruh ayat',
+	night: 'Malam',
+	day: 'Siang',
+	auto: 'Otomatis',
+	theme: 'Tampilan',
+	tajwidOff: 'Disembunyikan selama tes',
+	settings: 'Pengaturan',
+	close: 'Tutup',
+	lang: 'Bahasa',
+	notes: 'Catatan',
+	notesHint: 'Tempat munculnya saat Anda menekan lama sebuah kata',
+	sheet: 'Di bawah halaman',
+	fold: 'Di antara baris',
+	tajwid: 'Warna tajwid',
+	sources: 'Sumber',
+	nothing: 'tanpa tambahan',
+	hint: 'Tekan lama kata mana pun',
+	srcW: 'Arti kata dalam bahasa Arab: Markaz Tafsir',
+	srcA: 'Al-Mukhtashar fi Tafsir, QuranEnc.com (V1.0.0) · I’rab: Markaz Tafsir',
+	srcS: 'Kaidah dikutip dari Quranpedia',
+	noNight: 'Peramban ini tidak dapat menampilkannya di mode malam',
+	offline: 'Halaman ini belum disimpan untuk dibaca luring',
+	noTafsir: 'Tafsir bahasa Indonesia gagal dimuat. Ini teks Arabnya.',
+	next: 'Halaman berikutnya',
+	prev: 'Halaman sebelumnya',
+	book: 'Mushaf',
+	helper:
+		'Itqaan membantu Anda muraja’ah. Aplikasi ini tidak menggantikan belajar dan muraja’ah bersama guru yang bersanad.',
+	privacy: 'Privasi',
+	waqf: 'Harakat berubah jika berhenti di sini',
+	away: 'Membaca luring',
+	awayHint: (mb: number) =>
+		`Halaman yang pernah dibuka sudah tersimpan. Seluruh mushaf sekitar ${mb} MB untuk diunduh.`,
+	awayGet: 'Unduh',
+	awayStop: 'Berhenti',
+	awayPart: (n: number) => `${n} dari 604 halaman tersimpan`,
+	awayAll: 'Seluruh mushaf tersimpan di perangkat ini',
+	awayFull: 'Ruang di perangkat ini tidak cukup untuk sisanya',
+	awayFail: 'Unduhan terputus. Yang sudah tersimpan tetap ada, dan bisa dilanjutkan nanti.',
+};
 
 /** The words of the interface, in the language chosen: t().close */
-export const t = () => (prefs.lang === 'en' ? en : ar);
-export const by = <T>(arabic: T, english: T) => (prefs.lang === 'en' ? english : arabic);
-export const num = (n: number) => (prefs.lang === 'en' ? String(n) : arNum(n));
+export const t = () => ({ ar, en, id })[prefs.lang];
+export const by = <T>(arabic: T, english: T, indonesian: T = english) =>
+	({ ar: arabic, en: english, id: indonesian })[prefs.lang];
+export const num = (n: number) => by(arNum(n), String(n));
 
 const few = (n: number) => n % 100 >= 3 && n % 100 <= 10;
 export const words = (n: number) =>
-	prefs.lang === 'en'
-		? `${n} word${n > 1 ? 's' : ''}`
-		: n === 1
-			? 'كلمة واحدة'
-			: n === 2
-				? 'كلمتان'
-				: `${num(n)} ${few(n) ? 'كلمات' : 'كلمة'}`;
+	by(
+		n === 1 ? 'كلمة واحدة' : n === 2 ? 'كلمتان' : `${num(n)} ${few(n) ? 'كلمات' : 'كلمة'}`,
+		`${n} word${n > 1 ? 's' : ''}`,
+		`${n} kata`,
+	);
 export const missedTimes = (n: number) =>
-	prefs.lang === 'en'
-		? `Missed ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}`
-		: `تعثّرت فيها ${n === 1 ? 'مرة واحدة' : n === 2 ? 'مرتين' : `${num(n)} ${few(n) ? 'مرات' : 'مرة'}`}`;
+	by(
+		`تعثّرت فيها ${n === 1 ? 'مرة واحدة' : n === 2 ? 'مرتين' : `${num(n)} ${few(n) ? 'مرات' : 'مرة'}`}`,
+		`Missed ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}`,
+		`Keliru ${n} kali`,
+	);
 
-export const suraName = (n: number) => mushafIndex().surahs[n - 1][prefs.lang === 'en' ? 1 : 0];
+export const suraName = (n: number) => mushafIndex().surahs[n - 1][by(0, 1)];
 /** "البقرة ٥٨" */
 export const ref = (r: { s: number; a: number }) => `${suraName(r.s)} ${num(r.a)}`;
 export const refOf = (k: string) => {

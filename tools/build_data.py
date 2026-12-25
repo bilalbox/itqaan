@@ -120,6 +120,7 @@ for s, at in sorted(OPENS.items(), key=lambda x: x[1]):
 assert not free, free
 HEADS[1] = {1: ['sura', 1]}; HEADS[2] = {1: ['sura', 2], 2: ['basmala', 2]}
 want = range(1, 605)
+os.makedirs(f'{ROOT}/data/id', exist_ok=True) # the Indonesian Mukhtasar by itself, for those who read it
 
 SPELL = {'ابراهيم': 'إبراهيم', 'الانسان': 'الإنسان', 'الإنفطار': 'الانفطار', 'الإنشقاق': 'الانشقاق', # slips in the source's sura names
     "Āl ʿim'rān": "Āl ʿImrān", "Al-Nisāa": "Al-Nisāʾ", "Al-Māidah": "Al-Māʾidah", "Ib'rāhīm": "Ibrāhīm", "Al-Ḥij'r": "Al-Ḥijr", "Al-Isrā": "Al-Isrāʾ",
@@ -131,7 +132,7 @@ SPELL = {'ابراهيم': 'إبراهيم', 'الانسان': 'الإنسان',
 index = dict(surahs=[[SPELL.get(u['name'], u['name']), SPELL.get(u['phonetic'], u['phonetic']), u['verses']] for u in UNITS], pages=[], juz=[])
 for p in want:
     f = TTFont(f'{ROOT}/fonts/p{p}.woff2'); cmap, hmtx, em = f.getBestCmap(), f['hmtx'], f['head'].unitsPerEm
-    lines, V, R = {}, {}, {}
+    lines, V, R, ID = {}, {}, {}, {}
     for v in PAGES[p]:
         k = tuple(map(int, v['verse_key'].split(':')))
         wi = 0
@@ -148,6 +149,7 @@ for p in want:
                 q = raghib(r)
                 if q: R[r] = q
             W.append(dict(t=QPC[k][w['n']-1], m=w.get('m'), e=w.get('e'), i=w.get('i'), l=stem.get('la'), r=r, ra=stem.get('ra')))
+        ID[v['verse_key']] = sv['mk']
         V[v['verse_key']] = dict(ma=sv.get('ma'), en=re.sub(r'^\d+\.\s*', '', sv.get('en') or ''), ir=irab(k, sv.get('ir') or ''), w=W, mt=la(k))
     width = lambda l: sum(hmtx[cmap[ord(c)]][0] for g in l for c in g[0] if ord(c) in cmap)/em
     ws = {n: round(width(l), 3) for n, l in lines.items()}
@@ -156,6 +158,7 @@ for p in want:
     tw = {n: round(width(l), 3) for n, l in lines.items()}
     first = PAGES[p][0]
     json.dump(dict(p=p, heads=HEADS.get(p, {}), lines={n: lines[n] for n in sorted(lines)}, lw=ws, tw=tw, v=V, raghib=R), open(f'{ROOT}/data/p{p}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    json.dump(ID, open(f'{ROOT}/data/id/p{p}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     index['pages'].append(dict(p=p, juz=first['juz_number'], s=int(first['verse_key'].split(':')[0]), a=int(first['verse_key'].split(':')[1]), w=max(ws.values())))
     for v in PAGES[p]:
         if v['juz_number'] > len(index['juz']): index['juz'].append(list(map(int, v['verse_key'].split(':'))))

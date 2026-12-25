@@ -1,13 +1,13 @@
-/** Our shades for the 16 colours of the tajwid font: [slot, by day, by night, Arabic, English]. The font files are never changed. */
-export const LEGEND: readonly [number, string, string, string, string][] = [
-	[3, '#a30d0d', '#ff5c50', 'مدّ لازم ٦ حركات', 'Madd, 6 counts'],
-	[9, '#e3201b', '#ff9a94', 'مدّ ٤ أو ٥ حركات', 'Madd, 4 or 5'],
-	[4, '#d9650a', '#ff9f4a', 'مدّ ٢ أو ٤ أو ٦', 'Madd, 2, 4 or 6'],
-	[5, '#a57c00', '#e6c65a', 'مدّ حركتان', 'Madd, 2 counts'],
-	[6, '#0b8a1c', '#4fce6b', 'غنّة وإخفاء', 'Ghunnah, ikhfāʾ'],
-	[8, '#1486d8', '#53cdf5', 'قلقلة', 'Qalqalah'],
-	[7, '#3440d0', '#8fa2ff', 'تفخيم', 'Heavy letter'],
-	[15, '#8d8f88', '#858b83', 'إدغام أو لا يُلفظ', 'Merged or silent'],
+/** Our shades for the 16 colours of the tajwid font: [slot, by day, by night, Arabic, English, Indonesian]. The font files are never changed. */
+export const LEGEND: readonly [number, string, string, string, string, string][] = [
+	[3, '#a30d0d', '#ff5c50', 'مدّ لازم ٦ حركات', 'Madd, 6 counts', 'Mad, 6 harakat'],
+	[9, '#e3201b', '#ff9a94', 'مدّ ٤ أو ٥ حركات', 'Madd, 4 or 5', 'Mad, 4 atau 5'],
+	[4, '#d9650a', '#ff9f4a', 'مدّ ٢ أو ٤ أو ٦', 'Madd, 2, 4 or 6', 'Mad, 2, 4, atau 6'],
+	[5, '#a57c00', '#e6c65a', 'مدّ حركتان', 'Madd, 2 counts', 'Mad, 2 harakat'],
+	[6, '#0b8a1c', '#4fce6b', 'غنّة وإخفاء', 'Ghunnah, ikhfāʾ', 'Gunnah, ikhfa'],
+	[8, '#1486d8', '#53cdf5', 'قلقلة', 'Qalqalah', 'Qalqalah'],
+	[7, '#3440d0', '#8fa2ff', 'تفخيم', 'Heavy letter', 'Huruf tebal'],
+	[15, '#8d8f88', '#858b83', 'إدغام أو لا يُلفظ', 'Merged or silent', 'Lebur atau tak dibaca'],
 ];
 
 export function palette(night: boolean): string[] {

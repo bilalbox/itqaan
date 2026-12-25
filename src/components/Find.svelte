@@ -1,13 +1,16 @@
 <script lang="ts">
 import { tick } from 'svelte';
 import { mushafIndex, mushafText } from '../lib/data.ts';
-import { $ as at, els, outside } from '../lib/dom.ts';
+import { $ as at, els } from '../lib/dom.ts';
 import { type Found, pageOf, places, search, type Text } from '../lib/find.ts';
+import { openMushaf } from '../lib/home.ts';
 import { by, num, refOf, suraName, t } from '../lib/i18n.ts';
 import { prefs } from '../lib/prefs.svelte.ts';
 import { visit } from '../lib/turn.ts';
 import { ui } from '../lib/ui.svelte.ts';
 import Icon from './Icon.svelte';
+
+let { settings }: { settings: () => void } = $props();
 
 const MOST = 60; // more than this and it is quicker to type another word
 const index = mushafIndex();
@@ -41,9 +44,9 @@ $effect(() => {
 async function show() {
 	typed = '';
 	await tick();
-	els.find.showModal();
 	// a keyboard that comes up by itself would cover half the list; where there are real keys, typing can start at once
 	if (matchMedia('(hover: hover)').matches) at('input', els.find)?.focus();
+	else list.focus({ preventScroll: true });
 	const row = at('[aria-current]', list);
 	list.scrollTop = row ? row.offsetTop - list.offsetTop - 110 : 0;
 }
@@ -59,32 +62,28 @@ async function load() {
 }
 function go(x: Found | undefined) {
 	if (!x) return;
-	els.find.close();
+	openMushaf();
 	if (x.kind === 'words') visit(x.p, x.k, x.i, x.n);
 	else visit(x.p, 'k' in x ? x.k : undefined);
 }
 /** the part of the screen the keyboard leaves free */
-function fit(dialog: HTMLElement) {
+function fit(home: HTMLElement) {
 	const v = window.visualViewport;
 	if (!v) return;
-	const f = () => dialog.style.setProperty('--vh', `${v.height}px`);
+	const f = () => home.style.setProperty('--vh', `${v.height}px`);
 	f();
 	v.addEventListener('resize', f);
 	return () => v.removeEventListener('resize', f);
 }
 </script>
 
-<dialog
+<section
 	id="find"
-	closedby="any"
+	hidden={!ui.finding}
 	aria-label={t().find}
 	lang={prefs.lang}
 	dir={by('rtl', 'ltr')}
 	bind:this={els.find}
-	onclose={() => {
-		ui.finding = false;
-	}}
-	{@attach outside}
 	{@attach fit}
 >
 	<form
@@ -107,10 +106,13 @@ function fit(dialog: HTMLElement) {
 			bind:value={typed}
 			oninput={load}
 		/>
-		<button type="button" aria-label={t().close} onclick={() => els.find.close()}><Icon name="close" /></button>
+		<button type="button" aria-label={t().settings} onclick={settings}><Icon name="gear" /></button>
 	</form>
-	<!-- svelte-ignore a11y_autofocus -->
-	<div class="list" tabindex="-1" autofocus bind:this={list}>
+	<!-- where the reader left off -->
+	<button class="resume" onclick={openMushaf}>
+		<span>{t().book}</span><small>{suraName(index.pages[prefs.page - 1].s)} · {t().page(prefs.page)}</small><Icon name="next" />
+	</button>
+	<div class="list" tabindex="-1" bind:this={list}>
 		{#if ui.finding}
 			{#each found as x}
 				<button class={['go', { part: x.kind === 'juz' }]} aria-current={x === here ? 'true' : undefined} onclick={() => go(x)}>
@@ -140,4 +142,4 @@ function fit(dialog: HTMLElement) {
 			{/if}
 		{/if}
 	</div>
-</dialog>
+</section>

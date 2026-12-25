@@ -13,6 +13,8 @@ export interface Prefs {
 	/** has been listened to before: the model may be made ready early */
 	listened: boolean;
 	page: number;
+	/** was last at home, the search, and not in the mushaf */
+	home: boolean;
 	/** has held a word before: the hint is no longer needed */
 	held: boolean;
 }
@@ -20,6 +22,7 @@ export interface Prefs {
 const KEY = 'itqaan';
 export const PAGES = 604;
 export const STYLES: readonly NotesStyle[] = ['sheet', 'fold'];
+const LANGS: readonly Lang[] = ['ar', 'en', 'id'];
 const FACETS: readonly Facet[] = ['word', 'ayah', 'similar'];
 
 export function readPrefs(text: string | null): Prefs {
@@ -32,6 +35,7 @@ export function readPrefs(text: string | null): Prefs {
 		marks: true,
 		listened: false,
 		page: 1,
+		home: true,
 		held: false,
 	};
 	let o: Partial<Record<keyof Prefs, unknown>>;
@@ -40,7 +44,7 @@ export function readPrefs(text: string | null): Prefs {
 	} catch {
 		return p;
 	}
-	if (o.lang === 'en') p.lang = 'en';
+	p.lang = LANGS.find((x) => x === o.lang) ?? p.lang;
 	if (o.theme === 'light' || o.theme === 'dark') p.theme = o.theme;
 	p.notes = STYLES.find((x) => x === o.notes) ?? p.notes;
 	p.facet = FACETS.find((x) => x === o.facet) ?? p.facet;
@@ -51,6 +55,8 @@ export function readPrefs(text: string | null): Prefs {
 	// the earlier vowel check's switch: those who had it on have met Quran Lab, and need its sharing switch in the settings
 	if ((o as { vowels?: unknown }).vowels === true) p.listened = true;
 	if (Number.isInteger(o.page) && Number(o.page) >= 1 && Number(o.page) <= PAGES) p.page = Number(o.page);
+	// before there was a home, whoever had a page was in the mushaf
+	p.home = typeof o.home === 'boolean' ? o.home : o.page === undefined;
 	return p;
 }
 

@@ -30,6 +30,7 @@ const themes = [
 const langs: [Lang, string][] = [
 	['ar', 'العربية'],
 	['en', 'English'],
+	['id', 'Indonesia'],
 ];
 let sure = $state(false); // clearing cannot be undone, so it takes two taps
 
@@ -48,6 +49,7 @@ const awayNote = $derived(
 async function speak(lang: Lang) {
 	prefs.lang = lang;
 	save();
+	void offline.count();
 	await tick();
 	els.settings.querySelector<HTMLInputElement>(`[name=lang][value=${lang}]`)?.focus();
 }
@@ -128,7 +130,7 @@ function clear() {
 			>{@render toggle('tajwid', prefs.tajwid, colour)}</label
 		>
 		<ul class="legend">
-			{#each LEGEND as [, day, dark, ar, en]}<li><i style:background={`light-dark(${day},${dark})`}></i>{by(ar, en)}</li>{/each}
+			{#each LEGEND as [, day, dark, ar, en, id]}<li><i style:background={`light-dark(${day},${dark})`}></i>{by(ar, en, id)}</li>{/each}
 			<li class="box"><i></i>{t().waqf}</li>
 		</ul>
 		<label class="row"><span>{t().weakT}<small class="hint">{t().weakHint}</small></span>{@render toggle('marks', prefs.marks, mark)}</label>
