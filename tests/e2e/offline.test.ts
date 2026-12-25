@@ -34,6 +34,11 @@ test('a page opened once opens again without a connection', async ({ app, page, 
 	await page.waitForSelector('.page[data-p="15"][data-full] .w');
 
 	await context.setOffline(true);
+	await page.goto('/');
+	await page.waitForSelector('.page[data-p="15"][data-full] .w');
+	await app.choose('find');
+	await page.fill('#find input', 'وإذ قلنا ادخلوا');
+	await expect(page.locator('#find .go'), 'the search works too').toContainText(['Al-Baqarah 58']);
 	await page.goto('/privacy/');
 	await expect(page.locator('h1:visible')).toHaveText('Privacy');
 });

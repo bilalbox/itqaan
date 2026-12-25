@@ -1,6 +1,6 @@
 <script lang="ts">
 import { tick } from 'svelte';
-import { els } from '../lib/dom.ts';
+import { els, outside } from '../lib/dom.ts';
 import { by, t, words } from '../lib/i18n.ts';
 import { takes } from '../lib/listen.svelte.ts';
 import { offline } from '../lib/offline.svelte.ts';
@@ -86,18 +86,6 @@ function clear() {
 	}
 	weak.clear();
 	void repaint();
-}
-/** Safari does not know closedby yet */
-function outside(dialog: HTMLDialogElement) {
-	if ('closedBy' in HTMLDialogElement.prototype) return;
-	const f = (e: MouseEvent) => {
-		if (e.target !== dialog) return;
-		const r = dialog.getBoundingClientRect();
-		if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
-			dialog.close();
-	};
-	dialog.addEventListener('click', f);
-	return () => dialog.removeEventListener('click', f);
 }
 </script>
 

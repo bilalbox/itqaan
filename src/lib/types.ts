@@ -68,7 +68,10 @@ export interface PageData {
 }
 
 export interface MushafIndex {
-	/** [Arabic, English] */
-	surahs: [string, string][];
-	pages: { p: number; juz: number; s: number; w: number }[];
+	/** [Arabic, English, how many ayat] */
+	surahs: [string, string, number][];
+	/** s and a: the first ayah of the page */
+	pages: { p: number; juz: number; s: number; a: number; w: number }[];
+	/** the ayah each juzʾ begins with */
+	juz: [number, number][];
 }

@@ -2,11 +2,12 @@
 import { untrack } from 'svelte';
 import Bar from './components/Bar.svelte';
 import Chooser from './components/Chooser.svelte';
+import Find from './components/Find.svelte';
 import Icon from './components/Icon.svelte';
 import Notes from './components/Notes.svelte';
 import Settings from './components/Settings.svelte';
 import { els, $ as find } from './lib/dom.ts';
-import { refOf, t } from './lib/i18n.ts';
+import { by, refOf, t } from './lib/i18n.ts';
 import { quiet, takes } from './lib/listen.svelte.ts';
 import { chooser, dismiss } from './lib/menu.svelte.ts';
 import { notes } from './lib/notes.svelte.ts';
@@ -58,8 +59,13 @@ function settings() {
 	void offline.count();
 	els.settings.scrollTop = 0;
 }
+function search() {
+	close();
+	ui.strip = false;
+	ui.finding = true;
+}
 function onkeydown(e: KeyboardEvent) {
-	if (els.settings.open) return;
+	if (els.settings.open || els.find.open) return;
 	const onButton = (e.target as Element).closest?.('button');
 	if (ui.mode === 'review' && !onButton && [' ', '+', '=', '-'].includes(e.key)) {
 		e.preventDefault();
@@ -89,7 +95,8 @@ function onresize() {
 />
 
 <Settings />
-<main id="mushaf" class={{ stripped: ui.strip }} aria-label={t().book} {@attach mushaf}></main>
+<Find />
+<main id="mushaf" class={{ stripped: ui.strip, reviewing: ui.mode === 'review' }} aria-label={t().book} {@attach mushaf}></main>
 <button class="turn next" aria-label={t().next} onclick={() => turn(1)}><Icon name="next" /></button>
 <button class="turn prev" aria-label={t().prev} onclick={() => turn(-1)}><Icon name="prev" /></button>
 <Notes />
@@ -98,11 +105,12 @@ function onresize() {
 	<div id="strip">
 		<button data-a="review" aria-pressed={ui.mode === 'review'} onclick={() => setMode(ui.mode === 'review' ? 'read' : 'review')}>{t().review}</button>
 		<button data-a="test" aria-pressed={ui.mode === 'test'} onclick={() => setMode(ui.mode === 'test' ? 'read' : 'test')}>{t().test}</button>
+		<button data-a="find" aria-label={t().find} onclick={search}><Icon name="find" /></button>
 		<button data-a="settings" aria-label={t().settings} onclick={settings}><Icon name="gear" /></button>
 	</div>
 {/if}
 <Bar />
-<div id="tip" role="status" hidden={!ui.tip}>{ui.tip}</div>
+<div id="tip" role="status" lang={prefs.lang} dir={by('rtl', 'ltr')} hidden={!ui.tip}>{ui.tip}</div>
 {#if ui.trail && !ui.strip}
 	<button id="back" onclick={goBack}><Icon name="prev" />{refOf(ui.trail.k)}</button>
 {/if}

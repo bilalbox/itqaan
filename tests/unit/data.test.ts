@@ -1,6 +1,7 @@
 // Every one of the 604 pages: nothing missing, everything where it should be, every link leading to what it promises.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { buildText, letters, pageOf } from '../../src/lib/find.ts';
 import { layout } from '../../src/lib/layout.ts';
 import { questions } from '../../src/lib/lookalikes.ts';
 import type { Ayah, MushafIndex, PageData } from '../../src/lib/types.ts';
@@ -23,6 +24,33 @@ test('604 pages, 114 suras, 6236 ayat, in order', () => {
 	).toBe(6236);
 	const order = [...ayat.keys()].map((k) => k.split(':').map(Number)).map(([s, a]) => s * 1000 + a);
 	expect(order).toEqual([...order].sort((a, b) => a - b));
+});
+
+test('the index knows where every page, sura and juzʾ begins', () => {
+	expect(index.pages.map((x) => `${x.s}:${x.a}`)).toEqual(pages.map((d) => Object.keys(d.v)[0]));
+	const count = new Map<number, number>();
+	for (const k of ayat.keys()) count.set(Number(k.split(':')[0]), Number(k.split(':')[1]));
+	expect(index.surahs.map((x) => x[2])).toEqual([...count.values()]);
+	expect(index.juz.map((k) => k.join(':')).join(' ')).toBe(
+		'1:1 2:142 2:253 3:93 4:24 4:148 5:82 6:111 7:88 8:41 9:93 11:6 12:53 15:1 17:1 18:75 21:1 23:1 25:21 27:56 29:46 33:31 36:28 39:32 41:47 46:1 51:31 58:1 67:1 78:1',
+	);
+	none(
+		[...ayat].filter(([k, { p }]) => pageOf(index, ...(k.split(':').map(Number) as [number, number])) !== p),
+	);
+});
+
+test('the text to search in is the text of the pages', () => {
+	const text = buildText(read('text'));
+	expect(text.keys).toEqual([...ayat.keys()]);
+	none(
+		[...ayat]
+			.filter(
+				([k, { v }]) =>
+					text.words.get(k)!.join(' ') !== v.w.map((w) => w.t.replaceAll(' ', '\u00a0')).join(' '),
+			)
+			.map(([k]) => k),
+	);
+	none([...text.words].filter(([, ws]) => ws.some((w) => !letters(w))).map(([k]) => k));
 });
 
 test('every word of every ayah is written once, in order, and then its number', () => {

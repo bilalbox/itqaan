@@ -3,7 +3,19 @@ import { prefs } from './prefs.svelte.ts';
 
 export const arNum = (n: number) => n.toLocaleString('ar-EG', { useGrouping: false });
 
+export const JUZ =
+	'الأول,الثاني,الثالث,الرابع,الخامس,السادس,السابع,الثامن,التاسع,العاشر,الحادي عشر,الثاني عشر,الثالث عشر,الرابع عشر,الخامس عشر,السادس عشر,السابع عشر,الثامن عشر,التاسع عشر,العشرون,الحادي والعشرون,الثاني والعشرون,الثالث والعشرون,الرابع والعشرون,الخامس والعشرون,السادس والعشرون,السابع والعشرون,الثامن والعشرون,التاسع والعشرون,الثلاثون'.split(
+		',',
+	);
+
 const ar = {
+	find: 'بحث',
+	findWhat: 'سورة أو صفحة أو كلمات من آية',
+	page: (n: number) => `صفحة ${arNum(n)}`,
+	juz: (n: number) => `الجزء ${JUZ[n - 1]}`,
+	noFind: 'لم أجد شيئًا',
+	noText: 'تعذّر تحميل نص البحث',
+	firstOf: (n: number, all: number) => `هذه أول ${arNum(n)} من ${arNum(all)}. زِد كلمةً للتضييق.`,
 	word: 'الكلمة',
 	ayah: 'الآية',
 	similar: 'المتشابه',
@@ -86,6 +98,13 @@ const ar = {
 	awayFail: 'انقطع التنزيل. ما حُفظ باقٍ، ويمكنك المتابعة لاحقًا.',
 };
 const en: typeof ar = {
+	find: 'Search',
+	findWhat: 'Sura, 2:255, page, or Arabic words',
+	page: (n: number) => `Page ${n}`,
+	juz: (n: number) => `Juzʾ ${n}`,
+	noFind: 'Nothing found',
+	noText: 'The text to search in couldn’t load',
+	firstOf: (n: number, all: number) => `The first ${n} of ${all}. Add a word to narrow it down.`,
 	word: 'Word',
 	ayah: 'Ayah',
 	similar: 'Similar',

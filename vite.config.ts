@@ -40,7 +40,7 @@ export default defineConfig({
 					'privacy/*.html',
 					'assets/*',
 					'icons/*',
-					'data/index.json',
+					'data/{index,text}.json',
 					'fonts/{hafs,naskh,literata}.woff2',
 				],
 				navigateFallbackDenylist: [/^\/privacy/],

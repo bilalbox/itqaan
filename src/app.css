@@ -245,6 +245,14 @@ svg {
 	background: var(--there-wash);
 	opacity: 1;
 }
+/* a whole ayah: solid and behind the letters, or the seams between its words would show */
+.l:has(.found) {
+	isolation: isolate;
+}
+.w.arrive.found::before {
+	z-index: -1;
+	background: light-dark(color-mix(in srgb, #0a6a5c 14%, #fffdf6), color-mix(in srgb, #5fcab5 19%, #111413));
+}
 .w.slip::after,
 .w.kept::after {
 	content: "";
@@ -872,6 +880,15 @@ button.cr:active {
 	font-size: 0.9375rem;
 	animation: pop 0.22s var(--ease);
 }
+/* in murajaʿah the foot is taken: the way back stands over the head instead */
+.reviewing #hint {
+	display: none;
+}
+.reviewing ~ #back {
+	top: calc(var(--top) + 3px);
+	bottom: auto;
+	min-height: 34px;
+}
 /* ---- muraja'ah: + and - share the line with the page number ---- */
 #bar {
 	position: fixed;
@@ -1014,6 +1031,7 @@ button.cr:active {
 		translate: 0 24px;
 	}
 }
+#find::backdrop,
 #settings::backdrop {
 	background: light-dark(#1b2a2214, #0000004d);
 	overflow: hidden;
@@ -1316,4 +1334,143 @@ quranlab-sharing-settings {
 #away small {
 	display: block;
 	line-height: 1.4;
+}
+
+/* ---- search: at the top, clear of the keyboard ---- */
+#find {
+	width: min(420px, 100vw - 20px);
+	max-width: none;
+	height: min(620px, var(--vh, 100dvh) - var(--top) - 20px);
+	max-height: none;
+	margin: calc(var(--top) + 10px) auto auto;
+	padding: 0;
+	border: 0;
+	border-radius: 18px;
+	background: var(--raised);
+	color: var(--ink);
+	box-shadow: 0 10px 44px var(--shadow);
+	overflow: hidden;
+	overscroll-behavior: contain;
+	opacity: 0;
+	translate: 0 -16px;
+	transition:
+		opacity 0.2s,
+		translate 0.34s var(--ease),
+		overlay 0.34s allow-discrete,
+		display 0.34s allow-discrete;
+}
+#find[open] {
+	display: flex;
+	flex-direction: column;
+	opacity: 1;
+	translate: 0;
+}
+@starting-style {
+	#find[open] {
+		opacity: 0;
+		translate: 0 -16px;
+	}
+}
+#find form {
+	flex: none;
+	display: flex;
+	align-items: center;
+	padding-inline: 18px 8px;
+	border-bottom: 1px solid var(--line);
+	color: var(--soft);
+}
+#find input {
+	flex: 1;
+	appearance: none;
+	min-height: 54px;
+	padding: 0 12px;
+	border: 0;
+	outline: 0;
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	line-height: 1.6;
+}
+#find input::placeholder {
+	color: var(--soft);
+	opacity: 1;
+}
+#find input::-webkit-search-cancel-button {
+	display: none;
+}
+#find form button {
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+}
+#find .list {
+	flex: 1;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	outline: 0;
+	padding: 6px 8px calc(var(--bot) + 8px);
+}
+.go {
+	display: grid;
+	grid-template-columns: 2rem minmax(0, 1fr) auto;
+	align-items: center;
+	width: 100%;
+	min-height: 48px;
+	padding: 4px 10px;
+	border-radius: 10px;
+	text-align: start;
+}
+.go small {
+	color: var(--soft);
+	font-size: 0.8125rem;
+}
+.go.part {
+	min-height: 36px;
+	color: var(--soft);
+	font-size: 0.8125rem;
+}
+.go.part > :nth-child(2)::after {
+	content: "";
+	display: inline-block;
+	width: calc(100% - 9em);
+	margin-inline-start: 1em;
+	border-top: 1px solid var(--line);
+	vertical-align: middle;
+}
+.go[aria-current] {
+	background: var(--here-wash);
+}
+.go .bit {
+	grid-column: 2 / -1;
+	overflow: hidden;
+	white-space: nowrap;
+	font:
+		1.25rem / 1.9 Hafs,
+		serif;
+	mask: linear-gradient(90deg, #0000, #000 28px);
+}
+.go .bit b {
+	font-weight: 400;
+	color: var(--here);
+}
+.go:active {
+	background: var(--here-wash);
+}
+@media (hover: hover) {
+	.go:hover {
+		background: var(--here-wash);
+	}
+}
+#find p {
+	margin: 0;
+	padding: 10px;
+	color: var(--soft);
+	font-size: 0.875rem;
+}
+@media (max-width: 374px) {
+	#strip button {
+		padding: 0 9px;
+	}
 }

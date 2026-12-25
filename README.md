@@ -7,7 +7,7 @@ Hold a word for its meaning, the ayah's tafsīr and iʿrāb, and the ayat it is 
 
 Itqaan helps you review. It does not replace learning and reviewing with a certified teacher, and its automatic checks can be wrong.
 
-All 604 pages of the Madīnah muṣḥaf are here. Pages you have opened work offline, and the settings can download the rest.
+All 604 pages of the Madīnah muṣḥaf are here. Search goes to a sura, a page, an ayah (2:255) or the words of one, typed in today's spelling. Pages you have opened work offline, and the settings can download the rest.
 
 ## Run it
 

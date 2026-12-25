@@ -1,3 +1,4 @@
+import { buildText, type Text } from './find.ts';
 import type { MushafIndex, PageData } from './types.ts';
 
 const BASE = import.meta.env.BASE_URL;
@@ -47,6 +48,9 @@ export const mushafIndex = () => index!;
 
 const pages = recent<PageData>(40, async (p) => (await get(`data/p${p}.json`)).json());
 export const pageData = (p: number) => pages(String(p));
+const text = recent<Text>(1, async (file) => buildText(await (await get(file)).json()));
+/** the whole mushaf, to search in */
+export const mushafText = () => text('data/text.json');
 
 // ---------------------------------------------------------------- fonts
 import { palette } from './tajwid.ts';
@@ -61,10 +65,10 @@ const load = async (name: string, file: string, weight?: string) => {
 	document.fonts.add(f);
 	return f;
 };
-const text = recent(9, (name) =>
+const texts = recent(9, (name) =>
 	load(name, name.toLowerCase(), { Naskh: '400 700', Literata: '400 600' }[name]),
 );
-export const textFont = (name: 'Hafs' | 'Naskh' | 'Literata') => text(name);
+export const textFont = (name: 'Hafs' | 'Naskh' | 'Literata') => texts(name);
 
 /** How a page is written: plain, with tajwid colours, or with tajwid colours at night. */
 export type Ink = 'P' | 'T' | 'N';

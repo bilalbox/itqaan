@@ -1,16 +1,12 @@
 // The mushaf itself: 604 pages side by side, of which only the few around the reader are drawn.
 import { face, type Ink, mushafIndex, pageData, pageFont, textFont } from './data.ts';
 import { $, $$, els, esc, wide } from './dom.ts';
-import { arNum, t } from './i18n.ts';
+import { arNum, JUZ, t } from './i18n.ts';
 import { layout, linesHTML } from './layout.ts';
 import { paint } from './paint.ts';
 import { PAGES, prefs, save } from './prefs.svelte.ts';
 import { ink } from './theme.ts';
 
-const JUZ =
-	'الأول,الثاني,الثالث,الرابع,الخامس,السادس,السابع,الثامن,التاسع,العاشر,الحادي عشر,الثاني عشر,الثالث عشر,الرابع عشر,الخامس عشر,السادس عشر,السابع عشر,الثامن عشر,التاسع عشر,العشرون,الحادي والعشرون,الثاني والعشرون,الثالث والعشرون,الرابع والعشرون,الخامس والعشرون,السادس والعشرون,السابع والعشرون,الثامن والعشرون,التاسع والعشرون,الثلاثون'.split(
-		',',
-	);
 const KEPT = 8; // pages either side that stay drawn
 
 let pages: HTMLElement[] = [];

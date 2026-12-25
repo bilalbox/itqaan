@@ -56,7 +56,7 @@ export class App {
 		await this.wait(600);
 	}
 	/** raises the quiet strip and chooses from it */
-	async choose(what: 'review' | 'test' | 'settings') {
+	async choose(what: 'review' | 'test' | 'find' | 'settings') {
 		const { width, height } = this.page.viewportSize()!;
 		await this.page.mouse.click(width / 2, height - 22);
 		await this.page.click(`#strip [data-a=${what}]`);

@@ -1,11 +1,11 @@
 // Moving through the mushaf: turning, following a look-alike to its page, and coming back.
-import { $, clear, wait } from './dom.ts';
+import { $, $$, clear, wait } from './dom.ts';
 import { dismiss } from './menu.svelte.ts';
 import { notes } from './notes.svelte.ts';
 import { beside, fill, goPage, pageEl, settled } from './pager.ts';
 import { refresh } from './session.ts';
 import { close, open } from './surface.ts';
-import type { Place } from './types.ts';
+import type { AyahKey, Place } from './types.ts';
 import { shown, ui } from './ui.svelte.ts';
 
 /** +1 is the next page, to the left */
@@ -45,7 +45,7 @@ export async function jump(r: Place) {
 	await fill(r.p);
 	jumping = false;
 	await wait(60);
-	clear('arrive');
+	clear('arrive', 'found');
 	for (let i = r.at; i < r.at + Math.max(1, r.mid.length); i++)
 		$(`.w[data-k="${k}"][data-w="${i}"]`, pageEl(r.p))?.classList.add('arrive');
 	if (ui.mode === 'review') {
@@ -53,6 +53,19 @@ export async function jump(r: Place) {
 		refresh();
 	}
 	ui.trail = from;
+}
+/** Goes to a place that was searched for, and points it out: an ayah, or n of its words from i. */
+export async function visit(p: number, k?: AyahKey, i = 0, n = Number.POSITIVE_INFINITY) {
+	close();
+	ui.trail = null;
+	clear('arrive', 'found');
+	goPage(p);
+	if (!k) return;
+	await fill(p);
+	for (const w of $$(`.w[data-k="${k}"]`, pageEl(p))) {
+		const at = Number(w.dataset.w);
+		if (at >= i && at < i + n) w.classList.add('arrive', 'found');
+	}
 }
 export async function goBack() {
 	const f = ui.trail;

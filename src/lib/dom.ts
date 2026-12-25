@@ -15,8 +15,22 @@ export const els = {} as {
 	surface: HTMLElement;
 	home: HTMLElement;
 	settings: HTMLDialogElement;
+	find: HTMLDialogElement;
 };
 
 export const clear = (...names: string[]) => {
 	for (const n of names) for (const e of $$(`.${n}`, els.mushaf)) e.classList.remove(n);
 };
+
+/** A tap outside closes a dialog: Safari does not know closedby yet. */
+export function outside(dialog: HTMLDialogElement) {
+	if ('closedBy' in HTMLDialogElement.prototype) return;
+	const f = (e: MouseEvent) => {
+		if (e.target !== dialog) return;
+		const r = dialog.getBoundingClientRect();
+		if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+			dialog.close();
+	};
+	dialog.addEventListener('click', f);
+	return () => dialog.removeEventListener('click', f);
+}

@@ -13,6 +13,8 @@ export const ui = $state({
 	/** read: the bare page. review: murajaʿah, every word hidden. test: only the words that are easy to swap. */
 	mode: 'read' as 'read' | 'review' | 'test',
 	strip: false,
+	/** the search is open */
+	finding: false,
 	tip: '',
 	/** where the reader was before following a look-alike */
 	trail: null as { p: number; k: AyahKey; w: number } | null,

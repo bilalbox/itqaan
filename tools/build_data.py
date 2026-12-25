@@ -121,8 +121,14 @@ assert not free, free
 HEADS[1] = {1: ['sura', 1]}; HEADS[2] = {1: ['sura', 2], 2: ['basmala', 2]}
 want = range(1, 605)
 
-SPELL = {'ابراهيم': 'إبراهيم', 'الانسان': 'الإنسان', 'الإنفطار': 'الانفطار', 'الإنشقاق': 'الانشقاق'} # slips in the source's sura names
-index = dict(surahs=[[SPELL.get(u['name'], u['name']), u['phonetic']] for u in UNITS], pages=[])
+SPELL = {'ابراهيم': 'إبراهيم', 'الانسان': 'الإنسان', 'الإنفطار': 'الانفطار', 'الإنشقاق': 'الانشقاق', # slips in the source's sura names
+    "Āl ʿim'rān": "Āl ʿImrān", "Al-Nisāa": "Al-Nisāʾ", "Al-Māidah": "Al-Māʾidah", "Ib'rāhīm": "Ibrāhīm", "Al-Ḥij'r": "Al-Ḥijr", "Al-Isrā": "Al-Isrāʾ",
+    "Ṭā hā": "Ṭā Hā", "Al-Anbiyāa": "Al-Anbiyāʾ", "Al-Ḥaj": "Al-Ḥajj", "Al-Mu'minūn": "Al-Muʾminūn", "Al-Fur'qān": "Al-Furqān", "Al-Shuʿarā": "Al-Shuʿarāʾ",
+    "Al-ʿankabūt": "Al-ʿAnkabūt", "Luq'mān": "Luqmān", "Saba": "Sabaʾ", "Yā sīn": "Yā Sīn", "Al-Ṣāfāt": "Al-Ṣāffāt", "Al-Zukh'ruf": "Al-Zukhruf",
+    "Al-Mum'taḥanah": "Al-Mumtaḥanah", "Al-Ṣaf": "Al-Ṣaff", "Al-Ḥāqah": "Al-Ḥāqqah", "Al-Jin": "Al-Jinn", "Al-Muzamil": "Al-Muzzammil", "Al-Mudathir": "Al-Muddaththir",
+    "Al-Mur'salāt": "Al-Mursalāt", "Al-Naba": "Al-Nabaʾ", "ʿabasa": "ʿAbasa", "Al-Muṭafifīn": "Al-Muṭaffifīn", "Al-ʿalaq": "Al-ʿAlaq", "Al-Bayinah": "Al-Bayyinah",
+    "Al-ʿādiyāt": "Al-ʿĀdiyāt", "Al-ʿaṣr": "Al-ʿAṣr",}
+index = dict(surahs=[[SPELL.get(u['name'], u['name']), SPELL.get(u['phonetic'], u['phonetic']), u['verses']] for u in UNITS], pages=[], juz=[])
 for p in want:
     f = TTFont(f'{ROOT}/fonts/p{p}.woff2'); cmap, hmtx, em = f.getBestCmap(), f['hmtx'], f['head'].unitsPerEm
     lines, V, R = {}, {}, {}
@@ -150,6 +156,11 @@ for p in want:
     tw = {n: round(width(l), 3) for n, l in lines.items()}
     first = PAGES[p][0]
     json.dump(dict(p=p, heads=HEADS.get(p, {}), lines={n: lines[n] for n in sorted(lines)}, lw=ws, tw=tw, v=V, raghib=R), open(f'{ROOT}/data/p{p}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
-    index['pages'].append(dict(p=p, juz=first['juz_number'], s=int(first['verse_key'].split(':')[0]), w=max(ws.values())))
+    index['pages'].append(dict(p=p, juz=first['juz_number'], s=int(first['verse_key'].split(':')[0]), a=int(first['verse_key'].split(':')[1]), w=max(ws.values())))
+    for v in PAGES[p]:
+        if v['juz_number'] > len(index['juz']): index['juz'].append(list(map(int, v['verse_key'].split(':'))))
+# the text by itself, to search in: a list for each sura, the words of an ayah parted by spaces (some words have a sign after a space of their own)
+TEXT = [[' '.join(w.replace(' ', '\u00a0') for w in QPC[k]) for k in sorted(QPC) if k[0] == s] for s in range(1, 115)]
+json.dump(TEXT, open(f'{ROOT}/data/text.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 json.dump(index, open(f'{ROOT}/data/index.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('em widths', sorted({round(x['w'], 1) for x in index['pages']}))
