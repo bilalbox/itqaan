@@ -29,25 +29,24 @@ test.describe('on a phone', () => {
 		).toMatch(/^"?T9/);
 	});
 
-	for (const notes of ['sheet', 'card'])
-		test(`${notes}: opens on the facet last looked at`, async ({ app, page }) => {
-			await app.open({ notes });
-			await app.hold('2:60', 8);
-			expect(await app.tab()).toBe('word');
-			await page.click('[data-f=similar][role=tab]');
-			await app.wait(600);
-			await app.escape();
-			await app.hold('2:58', 5);
-			expect(await app.tab()).toBe('similar');
-			await page.click('[data-f=ayah][role=tab]');
-			await app.wait(600);
-			await app.escape();
-			await app.hold('2:59', 3);
-			expect(await app.tab()).toBe('ayah');
-			await app.escape();
-			await app.hold('2:59', -1);
-			expect(await app.tab(), 'an ayah number is about the ayah').toBe('ayah');
-		});
+	test('sheet: opens on the facet last looked at', async ({ app, page }) => {
+		await app.open({ notes: 'sheet' });
+		await app.hold('2:60', 8);
+		expect(await app.tab()).toBe('word');
+		await page.click('[data-f=similar][role=tab]');
+		await app.wait(600);
+		await app.escape();
+		await app.hold('2:58', 5);
+		expect(await app.tab()).toBe('similar');
+		await page.click('[data-f=ayah][role=tab]');
+		await app.wait(600);
+		await app.escape();
+		await app.hold('2:59', 3);
+		expect(await app.tab()).toBe('ayah');
+		await app.escape();
+		await app.hold('2:59', -1);
+		expect(await app.tab(), 'an ayah number is about the ayah').toBe('ayah');
+	});
 
 	test('fold: scrolls to the facet last read', async ({ app, page }) => {
 		await app.open({ notes: 'fold', facet: 'similar' });

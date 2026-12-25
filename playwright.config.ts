@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// The app as it is built, except for the vowel check, which needs the development key that only the dev server reads.
+// The app as it is built, except for listening (listen.test.ts), which needs the development key that only the dev server reads.
 export default defineConfig({
 	testDir: 'tests/e2e',
 	fullyParallel: true,

@@ -1,0 +1,256 @@
+// The listening without the model: made-up sound that says which unit it is, and a session that reads it back. How well the real
+// model hears is measured elsewhere (research/recitation); this is what is done with what it hears.
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import type { Calibration, Head } from '../../src/listen/feedback.ts';
+import type { Swap, Word } from '../../src/listen/follower.ts';
+import { judge } from '../../src/listen/judge.ts';
+import { type Event, Listener, type Session, type Sound, silence } from '../../src/listen/listener.ts';
+import { spoken } from '../../src/listen/spoken.ts';
+
+const FRAME = 640;
+const vectors = JSON.parse(readFileSync('tests/fixtures/engine-vectors-v4.0.0.json', 'utf8'));
+const calibration: Calibration = JSON.parse(vectors.calibration);
+
+const A = 31;
+const I = 32;
+/** two letters with their vowels; the last vowel goes at a stop */
+const word = (x: number, y: number, a = false, v = A): Word => {
+	const mid = [x, v, y, A];
+	return { a, say: { mid, start: mid, end: mid.slice(0, 3), alone: mid.slice(0, 3) } };
+};
+// two ayat, of five words and of four
+const words = [
+	word(2, 3, true),
+	word(4, 5),
+	word(6, 7),
+	word(8, 9),
+	word(10, 11),
+	word(12, 13, true),
+	word(14, 15),
+	word(16, 17),
+	word(18, 19),
+];
+const page = words.map((w, i) => ({ t: `${i}`, a: w.a, k: i < 5 ? '2:1' : '2:2' }));
+
+const quiet = (frames: number) => new Array<number>(frames).fill(0);
+const units = (us: number[]) => us.flatMap((u) => [u, u, u, 0]);
+const say = (...is: number[]) =>
+	is.flatMap((i) => units(words[i + 1] && !words[i + 1].a ? words[i].say.mid : words[i].say.end));
+const sound = (frames: number[]) => {
+	const x = new Float32Array(frames.length * FRAME);
+	frames.forEach((u, t) => {
+		if (u) for (let j = 0; j < FRAME; j++) x[t * FRAME + j] = (j % 2 ? 1 : -1) * (0.5 + u / 1000);
+	});
+	return x;
+};
+const hear = (x: Float32Array): Head => {
+	const frames = Math.floor(x.length / FRAME);
+	const values = new Float32Array(frames * 38).fill(Math.log(0.0005));
+	for (let t = 0; t < frames; t++) {
+		const v = Math.abs(x[t * FRAME + FRAME / 2]);
+		values[t * 38 + (v ? Math.round((v - 0.5) * 1000) : 0)] = Math.log(0.98);
+	}
+	return { frames, classes: 38, values };
+};
+
+function begin(swaps: Swap[] = [], pos = 0) {
+	const log = {
+		live: [] as Event[],
+		judged: [] as Event[],
+		sounds: [] as Sound[],
+		told: [] as number[][],
+		open: 0,
+		most: 0,
+	};
+	const open = (): Session => {
+		log.most = Math.max(log.most, ++log.open);
+		let audio = new Float32Array();
+		let read = 0;
+		let done = false;
+		let wake = () => {};
+		const end = () => {
+			if (!done) log.open--;
+			done = true;
+			wake();
+		};
+		const out = (h: Head) => ({ get: () => h });
+		return {
+			push(x) {
+				if (done) throw Error('pushed to a take that is over');
+				const all = new Float32Array(audio.length + x.length);
+				all.set(audio);
+				all.set(x, audio.length);
+				audio = all;
+				wake();
+			},
+			chunks: {
+				async *[Symbol.asyncIterator]() {
+					while (!done) {
+						const to = Math.floor(audio.length / FRAME / 8) * 8;
+						if (to > read) {
+							const x = audio.slice(read * FRAME, to * FRAME);
+							read = to;
+							yield { heads: out(hear(x)) };
+						} else await new Promise<void>((ok) => (wake = ok));
+					}
+				},
+			},
+			async finish() {
+				await new Promise((ok) => setTimeout(ok, 5));
+				end();
+				return out(hear(audio));
+			},
+			async cancel() {
+				end();
+			},
+			reportRecited: (...x) => log.told.push(x),
+		};
+	};
+	const errors: unknown[] = [];
+	const listener = new Listener({
+		rate: 16000,
+		open,
+		judge: async (take) => judge({ ...take, calibration, context: 'c16_l64' }),
+		onHeard: (e) => log.live.push(...e),
+		onJudged: (e) => log.judged.push(...e),
+		onSounds: (s) => log.sounds.push(...s),
+		onLate: () => errors.push('late'),
+		onError: (e) => errors.push(e),
+	});
+	listener.text({ words, swaps, page }, pos, 1);
+	const recite = async (frames: number[], lag: (at: number) => number = () => 0) => {
+		const x = sound(frames);
+		for (let o = 0; o < x.length; o += 8 * FRAME) {
+			listener.push(x.slice(o, o + 8 * FRAME), lag(o / FRAME));
+			await new Promise((ok) => setTimeout(ok, 1));
+		}
+		await new Promise((ok) => setTimeout(ok, 30));
+	};
+	return { log, listener, recite, errors, live: () => log.live.map((e) => e.i) };
+}
+
+test('words appear as they are said, across the stop between two ayat, and nothing is flagged', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0, 1, 2), ...quiet(12)]);
+	expect(x.live()).toEqual([0, 1, 2]);
+	expect(x.log.told, 'a pause inside an ayah does not end the take').toEqual([]);
+	await x.recite([...say(3, 4), ...quiet(20), ...say(5, 6, 7, 8), ...quiet(20)]);
+	await x.listener.stop();
+	expect(x.live()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+	expect(x.log.told).toEqual([
+		[2, 1, 1],
+		[2, 2, 2],
+	]);
+	expect([x.log.judged, x.log.sounds, x.errors]).toEqual([[], [], []]);
+	expect([x.log.most, x.log.open], 'one take open at a time, and none left').toEqual([1, 0]);
+});
+
+test('a word left out is pointed out once the ayah is over, not before', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0, 1, 3)]);
+	expect(x.log.judged).toEqual([]);
+	await x.recite([...say(4), ...quiet(20)]);
+	expect(x.live()).toEqual([0, 1, 3, 4]);
+	expect(x.log.judged).toEqual([{ type: 'skip', i: 2 }]);
+});
+
+test('the first word of the next ayah left out', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0, 1, 2, 3, 4), ...quiet(20), ...say(6, 7, 8), ...quiet(20)]);
+	expect(x.log.judged).toEqual([{ type: 'skip', i: 5 }]);
+});
+
+test('starting late is no slip', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(1, 2, 3, 4), ...quiet(20)]);
+	expect([x.live(), x.log.judged]).toEqual([[1, 2, 3, 4], []]);
+});
+
+test('a changed vowel, a dropped letter and an ending said wrongly before a stop', async () => {
+	const x = begin();
+	const changed = units([6, I, 7, A]);
+	const dropped = units([8, A, A]);
+	await x.recite([...quiet(10), ...say(0, 1), ...changed, ...dropped, ...say(4), ...quiet(20)]);
+	expect(x.log.sounds.map((s) => [s.k, s.w, s.cls])).toEqual([
+		['2:1', 2, 'vowel_sub'],
+		['2:1', 3, 'cons_del'],
+	]);
+	const wrong = units([14, A, 15, I]);
+	const right = units(words[7].say.mid); // read on, then a pause: no slip
+	await x.recite([...say(5), ...wrong, ...quiet(8), ...right, ...quiet(8), ...say(8), ...quiet(20)]);
+	expect(x.log.sounds.slice(2)).toEqual([{ k: '2:2', w: 1, cls: 'vowel_sub', was: [15, A], heard: [15, I] }]);
+});
+
+test('another ayah’s wording, also as the last word', async () => {
+	const alt = (i: number, ...x: [number, number]): Swap => ({
+		i,
+		n: 1,
+		alts: [{ text: 'other', say: [word(...x).say] }],
+	});
+	const x = begin([alt(2, 20, 7), alt(4, 21, 22)]);
+	await x.recite([
+		...quiet(10),
+		...say(0, 1),
+		...units([20, A, 7, A]),
+		...say(3),
+		...units([21, A, 22]),
+		...quiet(30),
+	]);
+	expect(x.live(), 'it is not shown as said').toEqual([0, 1, 3]);
+	expect(x.log.judged).toEqual([
+		{ type: 'swap', i: 2, n: 1, alt: 'other' },
+		{ type: 'swap', i: 4, n: 1, alt: 'other' },
+	]);
+});
+
+test('moved on by hand: what was being said no longer counts', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0, 1, 3)]);
+	x.listener.seek(5, 2);
+	await x.recite([...quiet(10), ...say(5, 6, 7, 8), ...quiet(20)]);
+	expect([x.log.judged, x.log.sounds, x.errors]).toEqual([[], [], []]);
+	expect(x.live().slice(-4)).toEqual([5, 6, 7, 8]);
+});
+
+test('turning the listening off still looks at what was said', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0, 1, 3)]);
+	await x.listener.stop();
+	expect(x.log.judged).toEqual([{ type: 'skip', i: 2 }]);
+	expect(x.log.open).toBe(0);
+});
+
+test('a take with sound missing is followed but not judged; a block that only comes late is no loss', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0, 1, 3, 4), ...quiet(40)], (at) => (at > 20 ? 200 : 0));
+	expect(x.live()).toEqual([0, 1, 3, 4]);
+	expect([x.log.judged, x.errors]).toEqual([[], ['late']]);
+	const y = begin();
+	await y.recite([...quiet(10), ...say(0, 1, 3, 4), ...quiet(40)], (at) => (at === 24 ? 200 : 0));
+	expect([y.log.judged, y.errors]).toEqual([[{ type: 'skip', i: 2 }], []]);
+});
+
+test('a stop is a silence long enough, after the word', () => {
+	const at = (frames: number[], from = 0) => silence([sound(frames)], 16000, from, 1e9);
+	expect(at([...say(0), ...quiet(4), ...say(1)])).toBeNull();
+	expect(at([...say(0), ...quiet(10), ...say(1)])).toBe((say(0).length - 1) * FRAME);
+	expect(at([...quiet(10), ...say(1)], 10 * FRAME)).toBeNull();
+});
+
+test('the page’s words meet the reference’s', () => {
+	const w = (n: number, stoppableAfter = true) => ({
+		units: [n, A],
+		stoppableAfter,
+		forms: [
+			{ start: 'wasl', end: 'wasl', mode: 'plain', units: [n, A] },
+			{ start: 'wasl', end: 'waqf', mode: 'sukun', units: [n] },
+		],
+	});
+	expect(spoken([w(2), w(3)], ['۞ وَإِذِ', 'قَالَ'])!.map((x) => [x.mid, x.end])).toEqual([
+		[[2, A], [2]],
+		[[3, A], [3]],
+	]);
+	expect(spoken([w(2, false), w(3), w(4)], ['حمٓ', 'قَالَ'])!.map((x) => x.end)).toEqual([[2, A, 3], [4]]);
+	expect(spoken([w(2)], ['قَالَ', 'رَبِّ'])).toBeNull();
+});

@@ -1,6 +1,36 @@
 # Can a local model check recitation? (measured 2026-12-25)
 
-This was measured on the prototype. The scripts and the paths below are as they were then: see the [`prototype` branch](https://github.com/bilalbox/itqaan/tree/prototype). The same engines are now in `src/listen/`.
+## Now: one model, TajweedFormer 4.0.0
+The app listens with Quran Lab's model alone. `src/listen/follower.ts` follows its live output. When the reader stops at the end of an ayah, `src/listen/judge.ts` looks at the whole take: Quran Lab's documented engine at its strict set, plus two additions of our own that use the same likelihoods (a word left out, a look-alike wording said). Scripts: `v4/`, written for a scratch folder.
+
+**Following.** 16 recordings of 2:58-2:62 (three reciters, and four spliced test files): every word followed, about 0.4 s after it ends plus the model's own delay. Ordinary readers (RetaSy, 61 clips labelled correct, 220 words): 96.8%.
+
+**Wrong flags on recitation accepted as correct**
+
+| Shown | Three reciters, 12 ayat, 270 words | Ordinary readers, 220 words |
+|---|---|---|
+| vowel changed | 1 word | 2.7% of words |
+| letter left out | 0 | 1.8% |
+| vowel left out | 0 | 0.9% |
+| vowel added | 0 | 0.5% |
+| word left out | 0 | 0.5% (1 word) |
+| another word said (every word offered the nearest other word) | 0 | 0 |
+| *letter changed (not shown)* | 2 | 6.8% |
+
+The flags depend a little on where the model's chunks fall. With 90 and 210 ms of silence put first, six of the recordings still had none of the flags that are shown. In `slips.wav` the h of 2:60/9 and the th of 2:60/10, both said by the reciter, are flagged in some runs and not in others.
+
+A busy device loses sound: with this laptop overloaded, 5 s of 40. A take that has lost more than 80 ms is followed but not judged, and the reader is told.
+
+**Planted, caught.** The expected text was changed under real audio, which is easier than a real mistake. Ordinary readers: word left out 146 of 181, letter left out 195 of 208, vowel changed 180 of 191, another word said 204 of 220. Reciters: another word said 268 of 270.
+
+**Limits.** About 15 minutes of audio, mostly short suras. The margins for our two additions (6 and 3, in nats) were looked at on this same set, though the wrong flags hardly moved between 3 and 12. An ayah joined to the next is judged only once the reader stops, and its last word is not judged. **Not run on a phone**, and not measured on people making real mistakes on purpose.
+
+**Cost.** The model takes about 12% of one core on this laptop (Core Ultra 9 285H), following under 0.5%, judging 0.1 to 0.4 s an ayah.
+
+---
+What follows is the earlier work, with a second, letters-only model that is no longer in the app.
+
+This was measured on the prototype. The scripts and the paths below are as they were then: see the [`prototype` branch](https://github.com/bilalbox/itqaan/tree/prototype). The letters-only engine was removed from the app the same day.
 
 **Short answer:** yes for skipped words and look-alike swaps; no for vowels or tajwid with any openly licensed small model found. Quran Lab's TajweedFormer (free, through its SDK only) does hear changed vowels: see the end.
 

@@ -90,17 +90,6 @@ test.describe('on a phone', () => {
 		expect(await app.pageNumber()).toBe(9);
 	});
 
-	test('card: stays on the screen when it grows', async ({ app, page }) => {
-		await app.open({ notes: 'card' });
-		const finger = await Finger.on(app);
-		await finger.hold('2:61', 51);
-		await page.locator('#surface summary').first().tap();
-		await app.wait(500);
-		const r = (await app.surface().boundingBox())!;
-		expect(r.y).toBeGreaterThanOrEqual(0);
-		expect(r.y + r.height).toBeLessThanOrEqual(844);
-	});
-
 	test('fold: opens in the page and closes without a trace', async ({ app, page }) => {
 		await app.open({ notes: 'fold' });
 		const finger = await Finger.on(app);
@@ -155,7 +144,7 @@ test.describe('on a phone', () => {
 test.describe('on a computer', () => {
 	test.use(desk);
 	test('right-click raises the notes, arrows turn to the first page', async ({ app, page }) => {
-		await app.open({ notes: 'card' });
+		await app.open();
 		await page.locator('.w[data-k="2:62"][data-w="6"]').click({ button: 'right' });
 		await app.wait(500);
 		expect(await app.top()).not.toBeNull();

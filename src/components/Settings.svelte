@@ -2,7 +2,6 @@
 import { tick } from 'svelte';
 import { els, outside } from '../lib/dom.ts';
 import { by, t, words } from '../lib/i18n.ts';
-import { takes } from '../lib/listen.svelte.ts';
 import { offline } from '../lib/offline.svelte.ts';
 import { redraw } from '../lib/pager.ts';
 import { repaint } from '../lib/paint.ts';
@@ -14,14 +13,13 @@ import { canShade, setTheme } from '../lib/theme.ts';
 import type { Lang } from '../lib/types.ts';
 import { ui } from '../lib/ui.svelte.ts';
 import { weak } from '../lib/weak.svelte.ts';
-import { hasLab, lab, useLab } from '../listen/lab.svelte.ts';
+import { lab } from '../listen/model.svelte.ts';
 import Icon from './Icon.svelte';
 
 // the page, and where the notes land on it
 const mini = {
 	sheet:
 		'<path d="M9 9h22M9 15h22M9 21h22"/><path class="n" d="M3 30a4 4 0 0 1 4-4h26a4 4 0 0 1 4 4v19H3z"/>',
-	card: '<path d="M9 9h22M9 15h22M9 39h22M9 45h22"/><rect class="n" x="13" y="19" width="20" height="15" rx="3"/>',
 	fold: '<path d="M9 9h22M9 15h22M9 39h22M9 45h22"/><path class="n" d="M3 20h34v14H3z"/>',
 };
 const themes = [
@@ -35,15 +33,6 @@ const langs: [Lang, string][] = [
 ];
 let sure = $state(false); // clearing cannot be undone, so it takes two taps
 
-const vowelNote = $derived(
-	lab.state === 'loading'
-		? t().vowelsGet(Math.round(lab.part * 100))
-		: lab.state === 'slow'
-			? t().vowelsSlow
-			: lab.state === 'failed'
-				? t().vowelsFail
-				: t().vowelsHint,
-);
 const awayNote = $derived(
 	offline.saved === PAGES
 		? t().awayAll
@@ -72,12 +61,6 @@ function mark(on: boolean) {
 	prefs.marks = on;
 	save();
 	void repaint();
-}
-function check(on: boolean) {
-	prefs.vowels = on;
-	save();
-	if (on) void useLab();
-	takes();
 }
 function clear() {
 	if (!sure) {
@@ -153,13 +136,8 @@ function clear() {
 			<span>{weak.count ? words(weak.count) : t().none}</span>
 			{#if weak.count}<button type="button" data-clear onclick={clear}>{sure ? t().sure : t().clear}</button>{/if}
 		</p>
-		{#if hasLab}
-			<label class="row"
-				><span>{t().vowels}<small class="hint" id="vowels-note" role="status">{vowelNote}</small></span>{@render toggle('vowels', prefs.vowels, check)}</label
-			>
-			<!-- the reader's own switch over sharing recordings with Quran Lab -->
-			{#if lab.client?.sharing.isAvailable}<quranlab-sharing-settings client={lab.client}></quranlab-sharing-settings>{/if}
-		{/if}
+		<!-- the reader's own switch over sharing recordings with Quran Lab -->
+		{#if lab.client?.sharing.isAvailable}<quranlab-sharing-settings client={lab.client}></quranlab-sharing-settings>{/if}
 		{#if offline.able}
 			<div class="row" id="away">
 				<span>{t().away}<small class="hint" role="status">{awayNote}</small></span>

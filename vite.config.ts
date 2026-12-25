@@ -40,6 +40,7 @@ export default defineConfig({
 					'privacy/*.html',
 					'assets/*',
 					'icons/*',
+					'listen/*.js',
 					'data/{index,text}.json',
 					'fonts/{hafs,naskh,literata}.woff2',
 				],
@@ -57,7 +58,8 @@ export default defineConfig({
 						options: { cacheName: CACHE.fonts },
 					},
 					{
-						urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/listen/'),
+						// Quran Lab's loader, so that listening can also start without a connection
+						urlPattern: ({ url }) => /^https:\/\/web2?\.quranlab\.ai\/4\/loader\.js$/.test(url.href),
 						handler: 'StaleWhileRevalidate',
 						options: { cacheName: CACHE.listen },
 					},

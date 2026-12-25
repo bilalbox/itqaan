@@ -1,4 +1,4 @@
-// Raises the notes from the page, and puts them away again, in one of three styles.
+// Raises the notes from the page, and puts them away again, in one of two styles.
 import { flushSync } from 'svelte';
 import { $, $$, clear, els } from './dom.ts';
 import { dismiss } from './menu.svelte.ts';
@@ -127,69 +127,6 @@ class Sheet implements View {
 	}
 }
 
-/** Card: one thing at a time beside the word, the rest of the page steps back. */
-class Card implements View {
-	#up = false;
-
-	open(s: Selection, fresh: boolean) {
-		if (fresh || !els.surface.classList.contains('v-card')) reset('v-card');
-		clear('ayah');
-		s.page.classList.add('spot');
-		for (const e of $$(`.w[data-k="${s.k}"]`, s.page)) e.classList.add('ayah');
-		this.#place(s, fresh);
-	}
-	#place(s: Selection, fresh: boolean) {
-		const { surface } = els;
-		const before = surface.style.height;
-		surface.style.height = '';
-		const r = s.el.getBoundingClientRect();
-		const line = lineOf(s.el).getBoundingClientRect();
-		const width = surface.offsetWidth;
-		const below = innerHeight - line.bottom - 14;
-		const above = line.top - 44;
-		const want = Math.min(surface.scrollHeight, innerHeight * 0.58);
-		this.#up = below < want && above > below;
-		const h = Math.min(want, this.#up ? above : below);
-		const x = Math.max(10, Math.min(innerWidth - width - 10, r.left + r.width / 2 - width / 2));
-		px('--x', `${x}px`);
-		px('--ox', `${r.left + r.width / 2 - x}px`);
-		px('--oy', this.#up ? '100%' : '0%');
-		if (!fresh && before) {
-			surface.style.height = before;
-			settle(surface);
-		}
-		surface.style.top = `${this.#up ? line.top - 6 - h : line.bottom + 6}px`;
-		surface.style.height = `${h}px`;
-		settle(surface);
-		surface.classList.add('in');
-	}
-	facet() {
-		if (notes.sel) this.#place(notes.sel, false);
-	}
-	refit(s: Selection) {
-		this.#place(s, false);
-	}
-	grew(item: HTMLElement, opened: boolean) {
-		if (!notes.sel) return;
-		const { surface } = els;
-		surface.style.height = '';
-		const want = Math.min(surface.scrollHeight, innerHeight * 0.58);
-		const line = lineOf(notes.sel.el).getBoundingClientRect();
-		const h = Math.min(
-			want,
-			this.#up ? line.top - 44 : innerHeight - Number.parseFloat(surface.style.top) - 14,
-		);
-		surface.style.height = `${h}px`;
-		if (this.#up) surface.style.top = `${line.top - 6 - h}px`;
-		if (opened) $('.scroll', surface)!.scrollTo({ top: item.offsetTop - 12, behavior: 'smooth' });
-	}
-	close(s: Selection) {
-		s.page.classList.remove('spot');
-		els.surface.classList.remove('in');
-		hideAfter(180);
-	}
-}
-
 /** Fold: the page parts at the pressed line and everything about the word is written in the gap, scrolled to what was last read. */
 class Fold implements View {
 	#at = 0;
@@ -268,9 +205,8 @@ class Fold implements View {
 }
 
 const sheet = new Sheet();
-const card = new Card();
 const fold = new Fold();
-const VIEW: Record<NotesStyle, View> = { sheet, card, fold };
+const VIEW: Record<NotesStyle, View> = { sheet, fold };
 const view = () => VIEW[prefs.notes];
 
 // ---------------------------------------------------------------- open and close
@@ -288,7 +224,6 @@ export async function open(el: HTMLElement, facet?: Facet) {
 	notes.facet = facetFor(s, prefs.facet);
 	notes.sel = notes.view = s;
 	els.surface.setAttribute('aria-label', s.w.t);
-	if (before && before.page !== s.page) before.page.classList.remove('spot');
 	flushSync();
 	view().open(s, fresh);
 }
@@ -433,10 +368,7 @@ export function handle(surface: HTMLElement) {
 	on(
 		'toggle',
 		(e) => {
-			const item = e.target as HTMLDetailsElement;
-			if (!notes.sel) return;
-			if (prefs.notes === 'sheet') sheet.grew(item.open);
-			if (prefs.notes === 'card') card.grew(item, item.open);
+			if (notes.sel && prefs.notes === 'sheet') sheet.grew((e.target as HTMLDetailsElement).open);
 		},
 		{ capture: true, signal },
 	);

@@ -1,4 +1,4 @@
-export type NotesStyle = 'sheet' | 'card' | 'fold';
+export type NotesStyle = 'sheet' | 'fold';
 export type Facet = 'word' | 'ayah' | 'similar';
 export type Lang = 'ar' | 'en';
 /** An ayah: "2:58". */

@@ -97,12 +97,11 @@ test('a right answer in the test is kept and the menu goes away', async ({ app, 
 	expect((await app.marks())['2:60/8'][0]).toBe(1);
 });
 
-test('the card shrinks to what is left after unmarking', async ({ app, page }) => {
-	await app.open({ notes: 'card' }, { '2:58/5': [3, 4, '2026-12-20'] });
+test('the sheet shrinks to what is left after unmarking', async ({ app, page }) => {
+	await app.open({ notes: 'sheet' }, { '2:58/5': [3, 4, '2026-12-20'] });
 	await app.hold('2:58', 5);
-	const height = async () => (await app.surface().boundingBox())!.height;
-	const before = await height();
+	const before = (await app.top())!;
 	await page.click('[data-unmark]');
 	await app.wait(700);
-	expect(await height()).toBeLessThan(before - 20);
+	expect(await app.top()).toBeGreaterThan(before + 20);
 });

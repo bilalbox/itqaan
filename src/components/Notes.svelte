@@ -49,9 +49,6 @@ import Word from './Word.svelte';
 					<div class="panes">
 						{#each facetsOf(s) as f}<div class="pane" data-f={f}><div>{@render facet(f, s)}</div></div>{/each}
 					</div>
-				{:else if prefs.notes === 'card'}
-					{#key notes.facet}<div class="scroll">{@render facet(notes.facet, s)}</div>{/key}
-					{@render tabs(s)}
 				{:else}
 					<section data-f="word"><Word {s} brief /></section>
 					<section data-f="ayah"><h3>{t().meaning}</h3><Tafsir {s} /></section>

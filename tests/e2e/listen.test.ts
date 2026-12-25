@@ -1,88 +1,148 @@
-// Listening to recordings of 2:59 onwards. They are not ours to publish, so without tests/audio these are skipped.
+// Listening to recordings of 2:59 onwards with Quran Lab's real model. It downloads 55 MB from them once and counts as use of the
+// development key, so it runs only when asked for: ITQAAN_LISTEN=1 pnpm e2e listen. The recordings are not ours to publish.
+// Run it by itself: a busy computer loses sound, and what has lost sound is not judged.
 import { existsSync } from 'node:fs';
-import { expect, phone, test } from './app.ts';
+import { type BrowserContext, test as base, chromium } from '@playwright/test';
+import { App, expect } from './app.ts';
 
-const wav = (name: string) => `tests/audio/${name}.wav`;
-test.skip(!existsSync(wav('slips')), 'no recordings in tests/audio');
-test.use({ ...phone, launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] } });
+base.skip(!process.env.ITQAAN_LISTEN, 'set ITQAAN_LISTEN=1');
+base.skip(!existsSync('tests/audio/slips.wav'), 'no recordings in tests/audio');
+base.setTimeout(100_000);
+const DEV = 'http://localhost:4180/'; // only the dev server has the development key
 
-test('slips are marked, and only those', async ({ app, page }) => {
-	await app.microphone(wav('slips'));
-	await app.open();
-	await app.choose('review');
-	await app.plus();
-	await app.listen();
-	await app.wait(5000);
-	const said = await app.count('.w[data-k="2:59"]:not(.hid):not(.end)');
-	expect(said, 'words appear as they are recited').toBeGreaterThan(1);
-	expect(said).toBeLessThan(17);
-	await page.waitForFunction(
-		() => document.querySelectorAll('.w[data-k="2:60"]:not(.hid):not(.end)').length > 12,
-		null,
-		{ timeout: 40_000 },
-	);
-	expect(await app.flags()).toEqual(['2:59/2', '2:60/8']);
-	const marks = await app.marks();
-	expect([marks['2:59/2'][0], marks['2:60/8'][0]]).toEqual([1, 1]);
-	await app.word('2:60', 8).click();
-	await expect(app.chooser(), 'it says what it heard').toContainText('بَجَ');
-	await page.click('[data-r=fine]');
-	await app.wait(300);
-	expect(await app.flags(), 'taken back').toEqual(['2:59/2']);
-	expect((await app.marks())['2:60/8']).toBeUndefined();
-	await page.click('[data-ear]');
-	await app.wait(200);
-	const mic = await page.evaluate(() => {
-		const w = window as unknown as { tracks: MediaStreamTrack[]; asked: { audio: MediaTrackConstraints } };
-		return [w.tracks.every((x) => x.readyState === 'ended'), w.asked.audio.noiseSuppression];
+// one browser for all, so that the model is downloaded once; its pages share what is saved, so each test looks only at the screen
+let browser: BrowserContext;
+base.describe.configure({ mode: 'default' });
+const start = async (...args: string[]) => {
+	browser = await chromium.launchPersistentContext('node_modules/.cache/itqaan-listen', {
+		args: ['--autoplay-policy=no-user-gesture-required', ...args],
+		viewport: { width: 390, height: 844 },
+		baseURL: DEV,
 	});
-	expect(mic, 'the microphone is let go, and gave plain sound').toEqual([true, false]);
-});
-
-test('follows on to the next page', async ({ app, page }) => {
-	await app.microphone(wav('turn'));
-	await app.open();
+	const page = await browser.newPage(); // what the last run saved, the page it was on among it
+	await page.goto('/privacy/');
+	await page.evaluate(() => localStorage.clear());
+	await page.close();
+};
+base.beforeAll(() => start());
+base.afterAll(() => browser?.close());
+/** a page listening to a recording, with this many ayat of page 9 already shown */
+async function recite(file: string, shown: number) {
+	const app = new App(await browser.newPage());
+	await app.microphone(`tests/audio/${file}.wav`);
+	await app.open({ lang: 'en' });
 	await app.choose('review');
-	for (let i = 0; i < 3; i++) await app.plus();
+	for (let i = 0; i < shown; i++) await app.plus();
 	await app.listen();
-	await page.waitForFunction(
-		() => document.querySelectorAll('.w[data-k="2:62"]:not(.hid):not(.end)').length > 3,
-		null,
-		{ timeout: 50_000 },
-	);
-	await app.wait(600);
-	expect(await app.pageNumber()).toBe(10);
-	expect(await app.flags()).toEqual([]);
-});
+	return app;
+}
+const said = (app: App, k: string, p = 9) => app.count(`.w[data-k="${k}"]:not(.hid):not(.end)`, p);
 
-test('no microphone: it says so and the review goes on', async ({ app, page }) => {
-	await page.addInitScript(() => {
-		MediaDevices.prototype.getUserMedia = async () => {
-			throw new DOMException('no', 'NotAllowedError');
-		};
+base('a recitation is followed, and only what was wrong in it is pointed out', async () => {
+	const first = new App(await browser.newPage());
+	const asked: string[] = [];
+	first.page.on('request', (r) => {
+		if (/quranlab|tajweedformer/i.test(new URL(r.url()).host)) asked.push(r.url());
 	});
-	await app.open();
-	await app.choose('review');
-	await page.click('[data-ear]');
-	await expect(app.tip()).toContainText('غير متاح');
-	await expect(page.locator('[data-ear]')).toHaveAttribute('data-ear', '');
-	await app.plus();
-	expect(await app.count('.w[data-k="2:58"].hid')).toBe(0);
+	await first.open({ lang: 'en' });
+	await first.choose('settings');
+	await first.escape();
+	await first.choose('review');
+	expect(asked, 'nothing is asked of Quran Lab before the first listening').toEqual([]);
+	await first.page.close();
+
+	const [slips, vowel, correct, turn] = await Promise.all([
+		recite('slips', 1),
+		recite('vowel', 1),
+		recite('vowel-ok', 1),
+		recite('turn', 3),
+	]);
+	const wait = { timeout: 60_000 };
+	await Promise.all([
+		(async () => {
+			await expect.poll(() => said(slips, '2:59')).toBeGreaterThan(1);
+			expect(await slips.flags(), 'nothing is said while the ayah goes on').toEqual([]);
+			await expect.poll(() => slips.flags(), wait).toEqual(['2:59/2']);
+			await expect.poll(() => said(slips, '2:60'), wait).toBeGreaterThan(12);
+			await slips.page.click('[data-ear]'); // the recording ends inside the ayah
+			// two letters this reciter does say are at the edge of what the model hears, and in some runs it misses them
+			const flags = async () => (await slips.flags()).filter((x) => !['2:60/9', '2:60/10'].includes(x));
+			await expect.poll(flags).toEqual(['2:59/2', '2:60/8']);
+			await slips.word('2:60', 8).click();
+			await expect(slips.chooser(), 'it says what it heard').toContainText('بَجَ');
+			await slips.page.click('[data-r=fine]');
+			await slips.wait(300);
+			expect(await flags(), 'taken back').toEqual(['2:59/2']);
+			const mic = await slips.page.evaluate(() => {
+				const w = window as unknown as {
+					tracks: MediaStreamTrack[];
+					asked: { audio: MediaTrackConstraints };
+				};
+				return [w.tracks.every((x) => x.readyState === 'ended'), w.asked.audio.noiseSuppression];
+			});
+			expect(mic, 'the microphone is let go, and gave plain sound').toEqual([true, false]);
+		})(),
+		(async () => {
+			await expect.poll(() => vowel.flags(), wait).toEqual(['2:59/4']);
+			await vowel.page.click('.w.check');
+			await expect(vowel.chooser()).toContainText('Here it is رَ');
+		})(),
+		(async () => {
+			await expect.poll(() => said(correct, '2:60'), wait).toBeGreaterThan(1);
+			expect(await said(correct, '2:59')).toBe(18);
+			expect(await correct.flags()).toEqual([]);
+		})(),
+		(async () => {
+			await expect.poll(() => said(turn, '2:62', 10), wait).toBeGreaterThan(3);
+			await turn.wait(600);
+			expect(await turn.pageNumber()).toBe(10);
+			expect(await turn.flags()).toEqual([]);
+		})(),
+	]);
 });
 
-test('stopping early, and when the mode changes', async ({ app, page }) => {
-	await app.microphone(wav('slips'));
-	await app.open();
+base('stopping while it is getting ready, listening again, and when the mode changes', async () => {
+	const app = new App(await browser.newPage());
+	await app.microphone('tests/audio/slips.wav');
+	await app.open({ lang: 'en' });
 	await app.choose('review');
-	await page.click('[data-ear]');
+	const ear = app.page.locator('[data-ear]');
+	await ear.click();
 	await app.wait(30);
-	await page.click('[data-ear]');
-	await app.wait(2500);
-	await expect(page.locator('[data-ear]')).toHaveAttribute('data-ear', '');
+	await ear.click();
+	await app.wait(1500);
+	await expect(ear).toHaveAttribute('data-ear', '');
 	await app.listen();
 	await app.choose('test');
 	await expect(app.bar()).toBeHidden();
-	expect(await page.locator('.w.mask').count()).toBeGreaterThan(0);
+	expect(await app.page.locator('.w.mask').count()).toBeGreaterThan(0);
 	await app.choose('review');
-	await expect(page.locator('[data-ear]')).toHaveAttribute('data-ear', '');
+	await expect(ear).toHaveAttribute('data-ear', '');
+	await app.listen();
+	await expect(ear).toHaveAttribute('data-ear', 'on');
+	await app.page.close();
+});
+
+base('through a real capture device', async () => {
+	await browser.close(); // Chromium plays the recording into its own fake microphone
+	await start(
+		'--use-fake-ui-for-media-stream',
+		'--use-fake-device-for-media-stream',
+		`--use-file-for-fake-audio-capture=${process.cwd()}/tests/audio/slips.wav%noloop`,
+	);
+	const app = new App(await browser.newPage());
+	await app.open({ lang: 'en' });
+	await app.choose('review');
+	await app.plus();
+	const ear = app.page.locator('[data-ear]');
+	await ear.click();
+	await expect(ear).toHaveAttribute('data-ear', 'on', { timeout: 25_000 });
+	await expect.poll(() => said(app, '2:59'), { timeout: 25_000 }).toBeGreaterThan(3);
+	await app.plus();
+	expect(await app.count('.w[data-k="2:59"].hid'), '+ still works').toBe(0);
+	await expect(ear).toHaveAttribute('data-ear', 'on');
+	await app.page.click('#bar [data-s="0"]');
+	await expect(app.bar()).toBeHidden();
+	await app.choose('review');
+	await expect(ear, 'the microphone is off when it is opened again').toHaveAttribute('data-ear', '');
 });

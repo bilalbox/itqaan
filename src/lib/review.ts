@@ -1,10 +1,9 @@
 // The two ways to be tested: murajaʿah hides every word and gives them back one ayah at a time (after muhaffidh.app); the
 // look-alike test hides only the words that are easy to swap.
 
-import { rest, useLab } from '../listen/lab.svelte.ts';
 import { $, clear, wait } from './dom.ts';
 import { t } from './i18n.ts';
-import { quiet } from './listen.svelte.ts';
+import { quiet, ready } from './listen.svelte.ts';
 import { plain, questions } from './lookalikes.ts';
 import { chooser, dismiss, raiseMenu } from './menu.svelte.ts';
 import { select } from './notes.svelte.ts';
@@ -23,7 +22,6 @@ export function setMode(mode: typeof ui.mode) {
 	close();
 	quiet();
 	dismiss();
-	rest();
 	ui.mode = mode;
 	ui.strip = false;
 	hideTip();
@@ -32,7 +30,7 @@ export function setMode(mode: typeof ui.mode) {
 		wrong.clear();
 	}
 	if (mode === 'review') {
-		void useLab();
+		ready();
 		if (!tipped) showTip(t().tip, 6000);
 		tipped = true;
 	}

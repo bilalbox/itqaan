@@ -106,7 +106,7 @@ test('a slip about words already out proves nothing', () => {
 	expect(x.level('2:1/1')).toBe(0);
 });
 
-test('the vowel check speaks only of a revealed ayah, once for each word', () => {
+test('letters and vowels are questioned only in words already said, once for each word', () => {
 	const x = begin();
 	const said = [{ word: 1, heard: 'a', was: 'i' }];
 	expect(x.r.doubted('2:1', said).slips).toBe(0);

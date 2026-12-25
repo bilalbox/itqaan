@@ -1,4 +1,3 @@
-import { hasLab } from '../listen/lab.svelte.ts';
 import { prefs } from './prefs.svelte.ts';
 
 // Where everything on the page comes from, with the credit each source asks for. Fixed text of ours: safe to write as HTML.
@@ -41,16 +40,8 @@ export const sources = (): [string, string][] => [
 	],
 	[
 		by('الاستماع إلى التلاوة', 'Listening to recitation'),
-		`${link('https://huggingface.co/Abdou/quran-asr-tiny', 'quran-asr-tiny', 'quran-asr-tiny')} ${by('(رخصة MIT) على', '(MIT), run on your device by')} ${link('https://onnxruntime.ai', 'ONNX Runtime Web', 'ONNX Runtime Web')} ${by('(رخصة MIT)، ويعمل كلّه في جهازك. يسمع الحروف دون الحركات، فلا يكشف خطأ التشكيل ولا التجويد.', '(MIT). It hears letters, not vowels, so it can’t catch vowel or tajwīd mistakes.')}`,
+		`${link('https://sdk.quranlab.ai', 'TajweedFormer', 'TajweedFormer')} ${by('من Quran Lab، وهو وقف (رخصة NPL-1.3، مجاني دائمًا). يعمل النموذج في جهازك. ينبّهك إلى كلمة أو حرف سقط، وحركة تغيّرت أو سقطت أو زيدت، ولفظٍ من موضع متشابه، وقد يخطئ، ولا يفحص التجويد.', 'by Quran Lab, a waqf (NPL-1.3, always free). The model runs on your device. It points out a word or letter left out, a vowel changed, dropped or added, and the wording of a look-alike ayah said instead. It can be wrong, and it does not check tajwīd.')}`,
 	],
-	...(hasLab
-		? ([
-				[
-					by('تدقيق الحركات', 'Vowel check'),
-					`${link('https://sdk.quranlab.ai', 'TajweedFormer', 'TajweedFormer')} ${by('من Quran Lab، وهو وقف (رخصة NPL-1.3، مجاني دائمًا). يعمل النموذج في جهازك.', 'by Quran Lab, a waqf (NPL-1.3, always free). The model runs on your device.')}`,
-				],
-			] as [string, string][])
-		: []),
 	[
 		by('خطوط النصوص', 'Text typefaces'),
 		by(

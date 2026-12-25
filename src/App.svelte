@@ -8,7 +8,7 @@ import Notes from './components/Notes.svelte';
 import Settings from './components/Settings.svelte';
 import { els, $ as find } from './lib/dom.ts';
 import { by, refOf, t } from './lib/i18n.ts';
-import { quiet, takes } from './lib/listen.svelte.ts';
+import { quiet } from './lib/listen.svelte.ts';
 import { chooser, dismiss } from './lib/menu.svelte.ts';
 import { notes } from './lib/notes.svelte.ts';
 import { offline } from './lib/offline.svelte.ts';
@@ -21,7 +21,7 @@ import { applyTheme, onNight } from './lib/theme.ts';
 import { goBack, onRest, onScroll, turn } from './lib/turn.ts';
 import { ui } from './lib/ui.svelte.ts';
 import { refresh } from './lib/view.ts';
-import { onLab } from './listen/lab.svelte.ts';
+import { connect } from './listen/model.svelte.ts';
 
 /** Runs once. Untracked, or every setting read in here would build the mushaf again when it changes. */
 const mushaf = (main: HTMLElement) => untrack(() => begin(main));
@@ -36,7 +36,6 @@ function begin(main: HTMLElement) {
 	onRest(() => {
 		if (ui.mode === 'review') refresh();
 	});
-	onLab(takes);
 	goPage(prefs.page);
 	if (!prefs.held)
 		void fill(prefs.page).then(() => {
@@ -57,6 +56,7 @@ function settings() {
 	ui.strip = false;
 	els.settings.showModal();
 	void offline.count();
+	if (prefs.listened) connect().catch(() => {}); // for the choice about sharing recordings
 	els.settings.scrollTop = 0;
 }
 function search() {

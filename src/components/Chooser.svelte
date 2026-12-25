@@ -26,8 +26,10 @@ import { answer, hideFrom, revealTo, showRule, takeBack } from '../lib/review.ts
 		{:else}
 			{const c = $derived(m.check)}
 			<p class="ask">
-				{#if c.vowel}
-					{t().heardAs} <b lang="ar">{c.vowel.heard}</b>{t().here} <b lang="ar">{c.vowel.was}</b>
+				{#if c.sound?.heard}
+					{t().heardAs} <b lang="ar">{c.sound.heard}</b>{t().here} <b lang="ar">{c.sound.was}</b>
+				{:else if c.sound}
+					{t().noLetter} <b lang="ar">{c.sound.was}</b>
 				{:else if c.alt}
 					{t().heardAs} <b lang="ar">{noWaqf(c.alt)}</b>
 				{:else}

@@ -3,7 +3,7 @@
 # Itqaan · إتقان
 
 A quiet virtual muṣḥaf for strengthening what you have memorised of the Qurʾān, and for catching subtle mistakes.
-Hold a word for its meaning, the ayah's tafsīr and iʿrāb, and the ayat it is easily confused with. In murājaʿah the page is hidden and appears as you recite.
+Hold a word for its meaning, the ayah's tafsīr and iʿrāb, and the ayat it is easily confused with. In murājaʿah the page is hidden and appears as you recite, and when you stop at the end of an ayah, what may have been a slip is pointed out: a word or letter left out, a vowel changed, or a look-alike wording. It does not check tajwīd.
 
 Itqaan helps you review. It does not replace learning and reviewing with a certified teacher, and its automatic checks can be wrong.
 
@@ -18,9 +18,9 @@ Needs Node 24 and pnpm.
     pnpm check      # formatting, types and unit tests, including every page's data
     pnpm e2e        # browser tests; first: pnpm exec playwright install chromium firefox webkit
 
-The listening tests need recordings that are not ours to publish. Without them in `tests/audio/`, they are skipped.
+Listening needs a free key from [Quran Lab](https://sdk.quranlab.ai), as `VITE_QURANLAB_KEY` in `.env.development.local` and `.env.production.local`. Both files are git-ignored. Without a key, the microphone button is hidden and everything else works.
 
-The optional vowel check needs a free key from [Quran Lab](https://sdk.quranlab.ai), as `VITE_QURANLAB_KEY` in `.env.development.local` and `.env.production.local`. Both files are git-ignored. Without a key, its switch is hidden and everything else works.
+The tests that listen use the real model, and recordings that are not ours to publish. With those in `tests/audio/`, run them with `ITQAAN_LISTEN=1 pnpm e2e listen`. Otherwise they are skipped.
 
 ## Where things are
 
@@ -28,7 +28,7 @@ The optional vowel check needs a free key from [Quran Lab](https://sdk.quranlab.
 |---|---|
 | `src/lib/` | the muṣḥaf itself: pages, gestures, review, missed words. `layout.ts` decides how a page is set |
 | `src/components/` | the notes, menus and settings, in Svelte |
-| `src/listen/` | following a recitation, and the vowel check. How it was measured: [research/recitation](research/recitation/README.md) |
+| `src/listen/` | following a recitation and pointing out possible slips. How it was measured: [research/recitation](research/recitation/README.md) |
 | `public/data/`, `public/fonts/` | what the pages are made of. `tools/` builds and fetches them |
 
 The design prototype this grew from is on the [`prototype` branch](https://github.com/bilalbox/itqaan/tree/prototype).
@@ -47,11 +47,10 @@ The code is [MIT](LICENSE). These parts are not ours to put under it:
 
 | Part | Terms |
 |---|---|
-| `src/listen/feedback.ts`, `src/listen/feedback-worker.ts`, `tests/unit/feedback.test.ts`, `tests/fixtures/`, `.claude/skills/quranlab-sdk/` | Quran Lab's [NPL-1.3](LICENSES/NPL-1.3.txt): never for sale, no ads or payment on what it powers |
-| TajweedFormer, the vowel check's model | NPL-1.3 and Quran Lab's [access terms](https://sdk.quranlab.ai/licences/access-terms-3.txt). Loaded from Quran Lab, not included |
+| `src/listen/feedback.ts`, `src/listen/judge.ts`, `src/listen/judge-worker.ts`, `tests/unit/feedback.test.ts`, `tests/fixtures/`, `.claude/skills/quranlab-sdk/` | Quran Lab's [NPL-1.3](LICENSES/NPL-1.3.txt): never for sale, no ads or payment on what it powers |
+| TajweedFormer, the model that listens | NPL-1.3 and Quran Lab's [access terms](https://sdk.quranlab.ai/licences/access-terms-3.txt). Loaded from Quran Lab, not included |
 | `public/data/` | Several sources, some non-commercial: [NOTICES.txt](public/data/NOTICES.txt) |
 | The muṣḥaf fonts | King Fahd Glorious Quran Printing Complex: free to use, never sold or changed. The tajwīd colour fonts are for non-commercial use only. Terms and credits: [NOTICES.txt](public/fonts/NOTICES.txt) |
 | `literata.woff2`, `naskh.woff2`, letter shapes in the icon | [OFL 1.1](LICENSES/OFL-1.1.txt) |
-| `public/listen/` model and ONNX Runtime | MIT, [LICENSES.txt](public/listen/LICENSES.txt) |
 
 So the app as a whole must stay free. Privacy: [privacy](privacy/index.html).

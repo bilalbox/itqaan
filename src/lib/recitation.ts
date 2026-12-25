@@ -8,7 +8,8 @@ import { type Mark, type Weak, weak } from './weak.svelte.ts';
 export interface Check {
 	/** a look-alike wording that was heard instead */
 	alt?: string;
-	vowel?: { heard: string; was: string };
+	/** how it sounded, and how the ayah has it; heard is empty for a letter that was not heard */
+	sound?: { heard: string; was: string };
 	prev: { id: WordId; mark: Mark | undefined; tried: boolean }[];
 }
 /** What a miss did to the weak words: nothing, something, or the very first mark. */
@@ -174,11 +175,11 @@ export class Recitation {
 		this.#changed();
 		return out;
 	}
-	/** The vowel check's answer about a revealed ayah, which comes a moment after it was recited. */
+	/** Letters and vowels that sounded otherwise, in words already said: known once the ayah is over. */
 	doubted(k: AyahKey, words: { word: number; heard: string; was: string }[]): Heard {
-		const fresh = this.isShown(k) ? words.filter((x) => !this.check(k, x.word)) : [];
+		const fresh = words.filter((x) => !this.isHidden(k, x.word) && !this.check(k, x.word));
 		if (!fresh.length) return { slips: 0, first: false };
-		for (const x of fresh) if (!this.check(k, x.word)) this.#question({ k, w: x.word }, { vowel: x });
+		for (const x of fresh) if (!this.check(k, x.word)) this.#question({ k, w: x.word }, { sound: x });
 		const what = this.#miss(
 			k,
 			fresh.map((x) => x.word),

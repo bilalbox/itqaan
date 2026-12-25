@@ -1,5 +1,5 @@
 // Reading without a connection: the service worker keeps every page that was opened, and the settings can fetch all the rest.
-import { CACHE } from './caches.ts';
+import { CACHE, OLD_CACHES } from './caches.ts';
 import { asked, asset } from './data.ts';
 import { PAGES, prefs } from './prefs.svelte.ts';
 
@@ -70,6 +70,7 @@ export const offline = new Offline();
 export function keepOffline() {
 	if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
 	offline.able = 'caches' in window;
+	if (offline.able) for (const name of OLD_CACHES) void caches.delete(name);
 	const first = !navigator.serviceWorker.controller;
 	navigator.serviceWorker.addEventListener('controllerchange', () => {
 		// on the first visit the page was drawn before anything was being kept: ask again for what it used

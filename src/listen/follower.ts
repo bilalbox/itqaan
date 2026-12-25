@@ -1,0 +1,300 @@
+// Follows a recitation of known text, from what the model hears in each 40 ms (the probability of every sound). It finds the best
+// path through the expected words. It says where the reader is and never whether they were right: that is judge.ts, once the ayah
+// has ended. No DOM here: the tests use it in Node.
+import type { Spoken } from './spoken.ts';
+
+export const FRAME = 640; // samples of 16 kHz audio in a frame of the model
+const V = 38,
+	BAR = 1;
+
+/** A word expected: how it sounds, and whether it opens an ayah. */
+export interface Word {
+	say: Spoken;
+	a: boolean;
+}
+/** A look-alike wording worth listening for: at word i, in place of n words. */
+export interface Swap {
+	i: number;
+	n: number;
+	alts: { text: string; say: Spoken[] }[];
+}
+/** What was heard. Frames are counted from the start of the listening. */
+export type Heard =
+	| { type: 'word'; i: number; t0: number; t1: number; units: number[] }
+	| {
+			type: 'swap';
+			i: number;
+			n: number;
+			alt: number;
+			swap: number;
+			t0: number;
+			t1: number;
+			units: number[];
+	  };
+
+// In the model's own log units: how much better the sound must fit something else than the words in order.
+export const COST = {
+	skip: 7,
+	more: 2,
+	swap: 3,
+	again: 7,
+	ayah: 14,
+	leap: 18,
+	other: 5,
+	frame: 1,
+};
+const LAG = 6, // frames before a word counts as finished
+	BACK = 14,
+	AHEAD = 80, // words in reach: a reader may start well into an ayah
+	REST = 12, // frames of silence that settle an ayah's last word
+	MAX = 300; // the longest window, in frames
+
+interface Unit {
+	from: number;
+	to: number;
+	k: number[];
+	cost: number;
+	alt: number;
+	swap: number;
+	s: number;
+}
+
+export class Follower {
+	pos = 0;
+	#words: Word[];
+	#swaps: Swap[];
+	#c: typeof COST;
+	#rows: Float32Array[] = [];
+	/** the frame the first row is */
+	#at = 0;
+
+	constructor(words: Word[], swaps: Swap[], cost: Partial<typeof COST> = {}) {
+		this.#words = [...words];
+		this.#swaps = [...swaps];
+		this.#c = { ...COST, ...cost };
+	}
+	extend(words: Word[], swaps: Swap[]) {
+		const at = this.#words.length;
+		this.#words.push(...words);
+		this.#swaps.push(...swaps.map((s) => ({ ...s, i: s.i + at })));
+	}
+	/** Points at word i: what follows, from frame at on, is new. */
+	seek(i: number, at: number) {
+		this.pos = i;
+		this.#rows = [];
+		this.#at = at;
+	}
+	#graph() {
+		const a = Math.max(0, this.pos - BACK);
+		const z = Math.min(this.#words.length, this.pos + AHEAD);
+		const units: Unit[] = [];
+		const add = (from: number, to: number, ks: number[][], cost: number, swap = -1, alt = -1) => {
+			const seen = new Set<string>();
+			for (const k of ks) {
+				if (!k.length || seen.has(k.join())) continue;
+				seen.add(k.join());
+				units.push({ from, to, k, cost, swap, alt, s: 0 });
+			}
+		};
+		for (let i = a; i < z; i++) {
+			const { mid, end, start, alone } = this.#words[i].say;
+			add(i - a, i - a + 1, [mid, end, start, alone], 0);
+		}
+		this.#swaps.forEach((s, j) => {
+			if (s.i < a || s.i + s.n > z) return;
+			s.alts.forEach(({ say }, m) => {
+				const all = (first: 'mid' | 'start', last: 'mid' | 'end') =>
+					say.flatMap((w, n) =>
+						n === say.length - 1 ? (n ? w[last] : w[first === 'start' ? first : last]) : n ? w.mid : w[first],
+					);
+				add(
+					s.i - a,
+					s.i - a + s.n,
+					[all('mid', 'mid'), all('mid', 'end'), all('start', 'mid')],
+					this.#c.swap,
+					j,
+					m,
+				);
+			});
+		});
+		return { a, n: z - a + 1, units };
+	}
+	/** values: rows of 38 log-probabilities, one a frame. Returns what is now certain. */
+	push(values: Float32Array): Heard[] {
+		for (let o = 0; o < values.length; o += V) {
+			const r = values.slice(o, o + V);
+			// a word break is no sound: it counts as silence
+			r[0] = Math.log(Math.exp(r[0]) + Math.exp(r[BAR]));
+			r[BAR] = -Infinity;
+			this.#rows.push(r);
+		}
+		return this.#decode();
+	}
+	#decode(): Heard[] {
+		const F = this.#rows.length;
+		if (F < 4) return [];
+		const { a, n, units } = this.#graph();
+		const c = this.#c;
+		let S = 2 * n; // states: a silence after each word, something else said after it, then each word's sounds and the gaps in it
+		for (const u of units) {
+			u.s = S;
+			S += u.k.length * 2 - 1;
+		}
+		const owner = new Int32Array(S).fill(-1);
+		units.forEach((u, i) => {
+			owner.fill(i, u.s, u.s + u.k.length * 2 - 1);
+		});
+		let cur = new Float64Array(S).fill(-Infinity);
+		let nxt = new Float64Array(S);
+		const bp = new Int32Array(F * S).fill(-1);
+		const via = new Int32Array(F * n);
+		const end = new Float64Array(n);
+		const src = new Int32Array(n);
+		// the best way to have just finished everything up to word i, and the state it came from
+		const nodes = (t: number) => {
+			if (t < 0) {
+				end.fill(-Infinity);
+				end[this.pos - a] = 0;
+				src.fill(-1);
+			} else {
+				for (let i = 0; i < n; i++) {
+					const other = cur[n + i] > cur[i];
+					end[i] = other ? cur[n + i] : cur[i];
+					src[i] = other ? n + i : i;
+				}
+				for (const u of units) {
+					const e = u.s + u.k.length * 2 - 2;
+					if (cur[e] > end[u.to]) {
+						end[u.to] = cur[e];
+						src[u.to] = e;
+					}
+				}
+			}
+			const e0 = end.slice();
+			const s0 = src.slice();
+			let best = 0;
+			for (let i = 1; i < n; i++) if (e0[i] > e0[best]) best = i;
+			for (let i = 0; i < n; i++) {
+				const from = (j: number, cost: number) => {
+					if (e0[j] - cost <= end[i]) return;
+					end[i] = e0[j] - cost;
+					src[i] = s0[j];
+				};
+				for (let d = 1; d <= 3 && d <= i; d++) from(i - d, c.skip + c.more * (d - 1));
+				for (let d = 1; d < 12 && i + d < n; d++) from(i + d, c.again);
+				from(best, this.#words[a + i]?.a ? c.ayah : c.leap); // lost: pick the reader up wherever they are
+			}
+			if (t >= 0) via.set(src, t * n);
+		};
+		nodes(-1);
+		for (let t = 0; t < F; t++) {
+			const row = this.#rows[t];
+			const B = t * S;
+			const quiet = row[0];
+			let top = quiet;
+			for (let j = 2; j < V; j++) if (row[j] > top) top = row[j];
+			nxt.fill(-Infinity);
+			for (let i = 0; i < n; i++) {
+				// in silence: stay, or just finished
+				const stay = cur[i];
+				if (end[i] > stay) {
+					nxt[i] = end[i] + quiet;
+					bp[B + i] = -2 - i;
+				} else if (stay > -1e30) {
+					nxt[i] = stay + quiet;
+					bp[B + i] = i;
+				}
+				const more = cur[n + i];
+				const begin = end[i] - c.other;
+				if (Math.max(more, begin) > -1e30) {
+					nxt[n + i] = Math.max(more, begin) + top - c.frame;
+					bp[B + n + i] = more > begin ? n + i : -2 - i;
+				}
+			}
+			for (const u of units) {
+				const enter = end[u.from] - u.cost;
+				for (let q = 0; q < u.k.length * 2 - 1; q++) {
+					const s = u.s + q;
+					let v = cur[s];
+					let b = s;
+					if (q && cur[s - 1] > v) {
+						v = cur[s - 1];
+						b = s - 1;
+					}
+					if (q > 1 && !(q & 1) && u.k[q >> 1] !== u.k[(q >> 1) - 1] && cur[s - 2] > v) {
+						v = cur[s - 2];
+						b = s - 2;
+					}
+					if (!q && enter > v) {
+						v = enter;
+						b = -2 - u.from;
+					}
+					if (v > -1e30) {
+						nxt[s] = v + (q & 1 ? quiet : row[u.k[q >> 1]]);
+						bp[B + s] = b;
+					}
+				}
+			}
+			[cur, nxt] = [nxt, cur];
+			nodes(t);
+		}
+		let s = 0;
+		for (let i = 1; i < S; i++) if (cur[i] > cur[s]) s = i;
+		// walk back: the words along the best path, with the frames they cover
+		const path: { u: Unit; t0: number; t1: number; open: boolean }[] = [];
+		let u = s >= 2 * n ? units[owner[s]] : null;
+		let last = F - 1;
+		let open = u !== null; // the last word may still be going on
+		for (let t = F - 1; t >= 0; t--) {
+			const b = bp[t * S + s];
+			if (b > -2) {
+				s = b;
+				continue;
+			}
+			if (u) path.push({ u, t0: t, t1: last, open });
+			open = false;
+			if (!t) break;
+			s = via[(t - 1) * n + (-2 - b)];
+			last = t - 1;
+			u = s >= 2 * n ? units[owner[s]] : null;
+		}
+		path.reverse();
+		// certain: finished a little while ago; and after anything out of order, only once more words agree with it
+		const done = path.filter((p) => !p.open && p.t1 <= F - 1 - LAG);
+		let keep = done.length;
+		for (let i = 0, x = this.pos; i < done.length; i++) {
+			const far = a + done[i].u.from - x;
+			const jump = far > 3 || far < 0;
+			// another wording may be the last thing said: then a silence settles it
+			const rest = !jump && i === path.length - 1 && F - 1 - done[i].t1 >= REST;
+			let run = 1; // words in a row from here
+			while (i + run < done.length && done[i + run].u.from === done[i + run - 1].u.to) run++;
+			if ((far || done[i].u.swap >= 0) && !rest && run < (jump ? 3 : 2)) {
+				keep = i;
+				break;
+			}
+			x = a + done[i].u.to;
+		}
+		const out: Heard[] = [];
+		let cut = 0;
+		for (const { u, t0, t1 } of done.slice(0, keep)) {
+			const at = { t0: this.#at + t0, t1: this.#at + t1 + 1, units: u.k };
+			if (u.swap < 0) out.push({ type: 'word', i: a + u.from, ...at });
+			else out.push({ type: 'swap', i: a + u.from, n: u.to - u.from, swap: u.swap, alt: u.alt, ...at });
+			this.pos = a + u.to;
+			cut = t1 + 1;
+		}
+		if (!cut && F > MAX)
+			cut = F - 200; // nothing of the text in all that
+		else if (!cut && !path.length) cut = Math.max(0, F - 50);
+		this.#rows = this.#rows.slice(cut);
+		this.#at += cut;
+		return out;
+	}
+	/** Listening is over: takes the last words as they stand. */
+	end(): Heard[] {
+		const quiet = new Float32Array(V * (REST + 2)).fill(-20);
+		for (let o = 0; o < quiet.length; o += V) quiet[o] = 0;
+		return this.push(quiet);
+	}
+}

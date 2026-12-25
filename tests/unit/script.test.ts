@@ -6,7 +6,7 @@ import { Recitation } from '../../src/lib/recitation.ts';
 import { Script } from '../../src/lib/script.ts';
 import type { PageData } from '../../src/lib/types.ts';
 import { Weak } from '../../src/lib/weak.svelte.ts';
-import type { Heard } from '../../src/listen/messages.ts';
+import type { Event } from '../../src/listen/listener.ts';
 
 const pages = new Map(
 	[9, 10, 11, 12, 13].map((p) => [p, JSON.parse(readFileSync(`public/data/p${p}.json`, 'utf8')) as PageData]),
@@ -14,8 +14,8 @@ const pages = new Map(
 const ayahs = (p: number) => Object.keys(pages.get(p)!.v);
 const count = (p: number) => Object.values(pages.get(p)!.v).reduce((n, v) => n + v.w.length, 0);
 /** words i up to j, heard as written */
-const words = (i: number, j: number): Heard[] =>
-	Array.from({ length: j - i }, (_, n) => ({ type: 'word', i: i + n, t0: 0, t1: 0 }));
+const words = (i: number, j: number): Event[] =>
+	Array.from({ length: j - i }, (_, n) => ({ type: 'word', i: i + n }));
 
 function begin() {
 	const off = new Set<number>();

@@ -1,7 +1,7 @@
 // The script of a listening: the words expected, in order, over the pages being followed and the one after them; and when the
 // page is recited and should turn. No microphone, worker or screen here: listen.svelte.ts has those.
-import { swapsOf } from '../listen/engine.ts';
-import type { Expected, Heard, Swap } from '../listen/messages.ts';
+import type { Event } from '../listen/listener.ts';
+import { type Expected, type Rival, rivals } from '../listen/swaps.ts';
 import { PAGES } from './prefs.svelte.ts';
 import { before, type Recitation, type Report, type Heard as Slips } from './recitation.ts';
 import type { AyahKey, PageData } from './types.ts';
@@ -14,7 +14,7 @@ interface Item {
 /** what the follower is to be given */
 export interface Text {
 	words: Expected[];
-	swaps: Swap[];
+	swaps: Rival[];
 }
 /** turn when the reader has had a moment, or at once because they are already on the next page */
 export type Turn = 'soon' | 'now' | null;
@@ -42,12 +42,12 @@ export class Script {
 	async #read(ps: number[]) {
 		const items: Item[] = [];
 		const words: Expected[] = [];
-		const swaps: Swap[] = [];
+		const swaps: Rival[] = [];
 		for (const p of ps) {
 			if (p > PAGES) break;
 			const d = await this.#page(p);
 			for (const k of Object.keys(d.v).sort(before)) {
-				swaps.push(...swapsOf(d.v[k], words.length));
+				swaps.push(...rivals(d.v[k], words.length));
 				d.v[k].w.forEach((w, i) => {
 					items.push({ k, w: i, p });
 					words.push({ t: w.t, a: i === 0, k });
@@ -59,6 +59,11 @@ export class Script {
 
 	/** is any of these pages one being followed? */
 	follows = (open: number[]) => open.some((p) => this.#pages.includes(p));
+	/** has any word of this one's ayah been said or shown? Not once it is hidden to be tried again. */
+	begun(i: number): boolean {
+		const { k } = this.#items[i];
+		return this.#items.some((x) => x.k === k && !this.#recitation.isHidden(k, x.w));
+	}
 	/** where the first word still hidden stands */
 	next(): number {
 		const i = this.#items.findIndex((x) => this.#recitation.isHidden(x.k, x.w));
@@ -76,7 +81,7 @@ export class Script {
 		return { words: x.words, swaps: x.swaps };
 	}
 	/** Passes what was heard to the recitation, and says whether to turn. onScreen: the ayat there now. */
-	heard(events: Heard[], onScreen: () => AyahKey[]): Slips & { turn: Turn } {
+	heard(events: Event[], onScreen: () => AyahKey[]): Slips & { turn: Turn } {
 		const items = this.#items;
 		const spot = (i: number) => ({ k: items[i].k, w: items[i].w });
 		const reports: Report[] = [];

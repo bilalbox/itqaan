@@ -1,4 +1,4 @@
-// Before a deploy: the build must have been given the production Quran Lab key, or the site goes out without its vowel check
+// Before a deploy: the build must have been given the production Quran Lab key, or the site goes out unable to listen
 // (or with the development key, which only works on localhost). Says nothing of the key itself.
 import { loadEnv } from 'vite';
 

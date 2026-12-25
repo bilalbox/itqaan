@@ -1,21 +1,25 @@
-// Listening: words appear as they are recited. The model runs in this browser and nothing leaves the device (with the vowel
-// check on, only what a reader agrees to share with Quran Lab).
+// Listening: words appear as they are recited, and once an ayah is over, what may have been a slip is pointed out. The model
+// runs in this browser; Quran Lab gets only what a reader agrees to share with them, and anonymous counts.
 
-import { lab, listenTo, type Vowel } from '../listen/lab.svelte.ts';
-import type { FromWorker, Heard, ToWorker } from '../listen/messages.ts';
+import { type Event, Listener, type Sound } from '../listen/listener.ts';
+import { canListen, judgeTake, openModel, openSession, voice, write } from '../listen/model.svelte.ts';
 import { asset, pageData } from './data.ts';
 import { wait } from './dom.ts';
 import { refOf, t } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
 import { open } from './pager.ts';
-import { prefs } from './prefs.svelte.ts';
+import { prefs, save } from './prefs.svelte.ts';
 import { recitation, type Heard as Slips } from './recitation.ts';
-import { Script } from './script.ts';
+import { Script, type Text } from './script.ts';
 import { onRest, turn } from './turn.ts';
-import type { AyahKey } from './types.ts';
 import { hideTip, showTip, ui } from './ui.svelte.ts';
 import { ayat, explain } from './view.ts';
 
+/** a tenth of a second from the microphone, and how far the sound is behind the clock */
+interface Block {
+	x: Float32Array<ArrayBuffer>;
+	lag: number;
+}
 class Ear {
 	/** wait: for permission, or the model */
 	on = $state<'' | 'wait' | 'on'>('');
@@ -25,28 +29,52 @@ class Ear {
 export const ear = new Ear();
 
 const script = new Script(pageData, recitation, wait);
+let aimed = 0; // only the text asked for last counts
+let aiming = false; // the script has moved on and the listener has not been given its text yet
+let textRound = 0;
 let round = 0; // answers from before the follower was last pointed somewhere do not count
 let go: object | null = null; // this time of listening; another one, or none, once it is over
 let stop: (() => void) | null = null;
+let last: Promise<unknown> = Promise.resolve(); // the end of the listening before this one
 let lock: WakeLockSentinel | null = null;
 
-let worker: Worker | null = null;
-let warm = false; // the model is loaded
-const tell = (m: ToWorker, move: Transferable[] = []) => worker?.postMessage(m, move);
+let listener: Listener | null = null;
+/** the script as it sounds */
+const spokenText = (x: Text) =>
+	voice(x.words, x.swaps, async (k, p) => (await pageData(p)).v[k].w.map((w) => w.t));
+
+/** Makes the model ready before it is asked for, for a reader who has used it. */
+export function ready() {
+	if (canListen && prefs.listened) openModel(() => {}).catch((e) => console.warn('listen: model', e));
+}
 
 /** Points the follower at the first word still hidden, after a reveal or a hide. */
 export function seek() {
-	if (ear.on === 'on') tell({ type: 'seek', pos: script.next(), turn: ++round });
+	if (ear.on === 'on' && !aiming) listener?.seek(script.next(), ++round);
 }
 /** Gives the follower the text of the pages on screen. */
 async function aim() {
 	if (ear.on !== 'on') return;
 	const x = await script.aim(open());
-	if (x && ear.on === 'on') tell({ type: 'text', ...x, pos: script.next(), turn: ++round });
+	if (!x) return;
+	const mine = ++aimed;
+	aiming = true;
+	const text = await spokenText(x);
+	if (mine !== aimed) return;
+	aiming = false;
+	if (ear.on !== 'on') return;
+	textRound = ++round;
+	listener?.text(text, script.next(), round);
 }
 onRest(() => {
-	if (ear.on === 'on' && !script.follows(open())) void aim().catch((e) => console.warn('listen: pages', e));
+	if (ear.on === 'on' && !script.follows(open())) void aim().catch(lost);
 });
+/** The follower can no longer be given the text of the script: listening cannot go on. */
+function lost(e: unknown) {
+	console.warn('listen: pages', e);
+	quiet();
+	showTip(t().noEar, 4000);
+}
 recitation.onMove(seek);
 
 export async function listen() {
@@ -83,51 +111,58 @@ export async function listen() {
 	stop = letGo;
 	stream.getAudioTracks()[0].onended = () => off(t().noMic);
 	try {
-		worker ??= new Worker(new URL('../listen/worker.ts', import.meta.url), { type: 'module' });
-		const w = worker;
-		let early: Float32Array<ArrayBuffer>[] | null = []; // what is said while the model loads is kept, then followed
+		let early: Block[] | null = []; // what is said while the model loads is kept, then followed
 		const mic = async () => {
-			await ctx.audioWorklet.addModule(asset('listen/mic.js'));
+			await ctx.audioWorklet.addModule(asset('listen/recorder.js'));
 			if (over()) return;
 			const node = new AudioWorkletNode(ctx, 'mic', { numberOfOutputs: 0 });
-			node.port.onmessage = ({ data: x }: MessageEvent<Float32Array<ArrayBuffer>>) => {
+			node.port.onmessage = ({ data }: MessageEvent<Block>) => {
 				if (over()) return;
+				const { x, lag } = data;
 				let sum = 0;
 				for (const v of x) sum += v * v;
 				ear.level = Math.max(ear.level * 0.7, Math.min(1, Math.sqrt(sum / x.length) * 9));
-				if (early) early.push(x);
-				else tell({ type: 'audio', x }, [x.buffer]);
+				if (early) early.push(data);
+				else listener?.push(x, lag);
 			};
 			ctx.createMediaStreamSource(stream).connect(node);
 		};
-		const model = new Promise<void>((ok, no) => {
-			w.onerror = () => no(Error('worker'));
-			w.onmessage = ({ data: m }: MessageEvent<FromWorker>) => {
-				if (m.type === 'load' && ear.on === 'wait' && !warm)
-					showTip(t().getting(Math.round(m.part * 100)), 20000);
-				if (m.type === 'ready') {
-					warm = true;
-					ok();
-				}
-				if (m.type === 'error') {
-					no(Error(m.message));
-					off(t().noEar);
-				}
-				if (m.type === 'heard' && ear.on === 'on' && m.turn === round) heard(m.ev);
-				if (m.type === 'take') void listenTo(m).then((xs) => vowels(m.k, xs));
-			};
+		const model = openModel((part) => {
+			if (ear.on === 'wait' && !over() && part < 1) showTip(t().getting(Math.floor(part * 100)), 20000);
 		});
-		tell({ type: 'start', rate: ctx.sampleRate, base: new URL(asset('listen/'), location.href).href });
 		await Promise.all([mic(), model]);
 		if (over()) return;
 		ear.on = 'on';
+		if (!prefs.listened) {
+			prefs.listened = true;
+			save();
+		}
+		await last; // the SDK has one take open at a time
+		// before there is a listener: pointing it again after aim() would drop the take that holds what was said while loading
+		recitation.restart();
+		listener = new Listener({
+			rate: ctx.sampleRate,
+			open: () => openSession(ctx.sampleRate),
+			judge: judgeTake,
+			onHeard: (events, turn) => {
+				if (turn === round && !aiming && ui.mode === 'review') heard(events);
+			},
+			onJudged: (events, turn) => {
+				if (turn === textRound && !aiming && ui.mode === 'review')
+					heard(events.filter((e) => script.begun(e.i)));
+			},
+			onSounds: sounds,
+			onLate: () => showTip(t().late, 5000),
+			onError: (e) => {
+				console.warn('listen:', e);
+				off(t().noEar);
+			},
+		});
 		await aim();
 		if (over()) return;
-		takes();
-		recitation.restart();
-		for (const x of early.slice(-120)) tell({ type: 'audio', x });
+		for (const { x, lag } of early.slice(-120)) listener.push(x, lag);
 		early = null;
-		showTip(prefs.vowels && lab.state === 'ready' ? t().listenTipV : t().listenTip, 4500);
+		showTip(t().listenTip, 4500);
 		navigator.wakeLock
 			?.request('screen')
 			.then((l) => {
@@ -138,34 +173,30 @@ export async function listen() {
 	} catch (e) {
 		console.warn('listen:', e);
 		if (over()) return;
-		worker?.terminate();
-		worker = null;
-		warm = false;
 		off(t().noEar);
 	}
 }
 export function quiet() {
 	if (!ear.on) return;
-	tell({ type: 'stop' });
+	const done = listener;
+	listener = null;
+	if (done) last = done.stop().catch((e) => console.warn('listen: stop', e));
 	ear.on = '';
 	ear.level = 0;
 	go = null;
-	round++;
 	stop?.();
 	stop = null;
 	lock?.release().catch(() => {});
 	lock = null;
 	hideTip();
 }
-/** The follower cuts out finished ayat only while the vowel check wants them. */
-export const takes = () => tell({ type: 'takes', on: prefs.vowels && lab.state === 'ready' });
-
 /** Says that something may have been a slip. */
 function mind(o: Slips) {
 	if (o.slips) navigator.vibrate?.(12);
 	explain(o.first);
 }
-function heard(events: Heard[]) {
+function heard(events: Event[]) {
+	if (!events.length) return;
 	hideTip();
 	const out = script.heard(events, ayat);
 	mind(out);
@@ -177,13 +208,32 @@ async function onward(when: 'soon' | 'now') {
 	const mine = go;
 	const x = await script.onward(when, from, () => go === mine && from.includes(prefs.page));
 	if (!x) return;
-	tell({ type: 'more', ...x });
-	turn(1);
+	const asked = aimed;
+	let text: Awaited<ReturnType<typeof spokenText>>;
+	try {
+		text = await spokenText(x);
+	} catch (e) {
+		if (go === mine) lost(e); // the script has these pages and the listener would not
+		return;
+	}
+	if (go !== mine || asked !== aimed) return;
+	listener?.more(text); // even if the reader has turned by hand meanwhile: the script counts these words
+	if (from.includes(prefs.page)) turn(1);
 }
-/** One ayah's answer from the vowel check, a moment after it was recited. */
-function vowels(k: AyahKey, xs: Vowel[]) {
+/** Letters and vowels that sounded otherwise, a moment after the ayah was recited. */
+function sounds(xs: Sound[]) {
 	if (ui.mode !== 'review') return;
-	const o = recitation.doubted(k, xs);
-	mind(o);
-	if (o.slips && !ayat().includes(k)) showTip(t().vowelAt(refOf(k)), 4000);
+	const by = Map.groupBy(xs, (x) => x.k);
+	for (const [k, of] of by) {
+		const o = recitation.doubted(
+			k,
+			of.map((x) => ({
+				word: x.w,
+				was: x.cls === 'cons_del' ? write(x.was.slice(0, 1)).replace('\u0652', '') : write(x.was),
+				heard: x.cls === 'cons_del' ? '' : write(x.heard),
+			})),
+		);
+		mind(o);
+		if (o.slips && !ayat().includes(k)) showTip(t().soundAt(refOf(k)), 4000);
+	}
 }

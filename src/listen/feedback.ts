@@ -10,6 +10,8 @@ const BAR = 1,
 const isLetter = (u: number) => u >= 2 && u <= 29,
 	isVowel = (u: number) => u >= 31 && u <= 36,
 	isConsonant = (u: number) => u >= 2 && u <= 30; // 30: the ikhfa nasal
+/** how far below the take's own likelihood a path may fall before it is left out, in nats */
+const WIDE = 120;
 const add = (a: number, b: number) =>
 	a === INF ? b : b === INF ? a : a > b ? a + Math.log1p(Math.exp(b - a)) : b + Math.log1p(Math.exp(a - b));
 
@@ -48,6 +50,8 @@ export interface Site {
 /** A word of the model's own reference (model.reference.words). */
 export interface ReferenceWord {
 	units: number[];
+	/** false between the letter names that open some suras */
+	stoppableAfter?: boolean;
 	forms: { start: string; end: string; mode: string; crossAyah?: unknown; wajh?: unknown; units: number[] }[];
 }
 
@@ -99,20 +103,53 @@ function scorer({ values, frames: T, classes }: Head, P: number[], foldBar: bool
 						: add(add(bL[u][n], bB[u + 1][n]), u + 1 < U && P[u + 1] !== P[u] ? bL[u + 1][n] : INF));
 		}
 	}
+	const whole = add(aL[U - 1][T - 1], aB[U][T - 1]);
+	// A change matters only near where its place is heard. before[i][t]: the most that paths leaving the part before i by frame t
+	// can carry; after[j][t]: the same for paths entering the part from j on at frame t or later. Their sum bounds what a band of
+	// frames leaves out.
+	const before = grid(U + 1),
+		after = grid(U + 1);
+	for (let u = 0; u <= U; u++) {
+		let x = u ? INF : 0;
+		for (let t = 0; t < T; t++) before[u][t] = x = add(x, u ? add(aB[u][t], aL[u - 1][t]) : aB[0][t]);
+		x = u === U ? 0 : INF;
+		for (let t = T - 1; t >= 0; t--) after[u][t] = x = u === U ? 0 : add(x, bL[u][t]);
+	}
+	const bands = new Map<number, [number, number]>();
+	const band = (i: number, j: number): [number, number] => {
+		const key = i * (U + 1) + j,
+			had = bands.get(key);
+		if (had) return had;
+		const under = whole - WIDE;
+		let lo = 0,
+			hi = T;
+		if (i) while (lo < T - 1 && before[i][lo] + after[j][0] < under) lo++;
+		if (j < U) while (hi > lo + 1 && before[i][T - 1] + after[j][hi - 1] < under) hi--;
+		bands.set(key, [lo, hi]);
+		return [lo, hi];
+	};
 	const ll = (i: number, j: number, W: number[]): number => {
+		const [lo, hi] = band(i, j);
+		if (lo || hi < T) {
+			const v = over(i, j, W, lo, hi);
+			if (v > whole - WIDE + 41) return v; // what was left out is more than 40 nats below it
+		}
+		return over(i, j, W, 0, T);
+	};
+	const over = (i: number, j: number, W: number[], lo: number, hi: number): number => {
 		const m = W.length,
 			l = new Float64Array(m).fill(INF),
 			b = new Float64Array(m).fill(INF),
 			next = j < U ? P[j] : -1,
 			from = i ? P[i - 1] : -1;
 		let sum = INF;
-		for (let t = 0; t <= T; t++) {
+		for (let t = lo; t <= hi; t++) {
 			const p = t - 1,
 				o = t * V;
 			// everything before the window has just ended at frame p: how it may enter a unit x at frame t
 			const enter = (x: number) => (t ? add(aB[i][p], i && x !== from ? aL[i - 1][p] : INF) : i ? INF : 0);
 			const left = m ? add(b[m - 1], W[m - 1] !== next ? l[m - 1] : INF) : enter(next);
-			if (t === T) return next < 0 ? left : sum;
+			if (t === hi) return next < 0 ? left : t < T && left !== INF ? add(sum, left + bL[j][t]) : sum;
 			if (next >= 0 && left !== INF) sum = add(sum, left + bL[j][t]);
 			for (let q = m - 1; q >= 0; q--) {
 				// from the last unit back, so l[q - 1] and b[q - 1] are still last frame's
@@ -123,7 +160,7 @@ function scorer({ values, frames: T, classes }: Head, P: number[], foldBar: bool
 		}
 		return sum;
 	};
-	return { whole: add(aL[U - 1][T - 1], aB[U][T - 1]), ll };
+	return { whole, ll };
 }
 
 /** Steps 4 to 6: the places checked, and every change tried there. */
@@ -210,55 +247,5 @@ export function check({
 	return { path: P, pathWord, sites };
 }
 
-/**
- * The correct reading closest to what was heard, for an ayah with stops inside it: at each stop the word takes its waqf form
- * and the next one its starting form, both from the model's own reference (model.reference.words), wherever that makes the
- * take likelier. words: the reference's words; stops: words after which a silence was heard. Returns { units, words }.
- */
-export function reading(head: Head, words: ReferenceWord[], stops: number[]) {
-	const form = (w: number, start: string, end: string) =>
-		words[w].forms.find(
-			(f) =>
-				f.start === start &&
-				f.end === end &&
-				!f.crossAyah &&
-				!f.wajh &&
-				f.mode === (end === 'waqf' ? 'sukun' : 'plain'),
-		)?.units;
-	const build = (at: number[]) => {
-		const units: number[] = [],
-			of: number[] = [];
-		words.forEach((w, i) => {
-			if (i) {
-				units.push(BAR);
-				of.push(i - 1);
-			}
-			const opens = !i || at.includes(i - 1),
-				closes = i === words.length - 1 || at.includes(i),
-				u =
-					opens === !i && closes === (i === words.length - 1)
-						? w.units
-						: (form(i, opens ? 'ibtida' : 'wasl', closes ? 'waqf' : 'wasl') ?? w.units);
-			units.push(...u);
-			for (const _ of u) of.push(i);
-		});
-		return { units, words: of };
-	};
-	const fits = (at: number[]) =>
-		scorer(
-			head,
-			build(at).units.filter((u) => u !== BAR),
-			false,
-			true,
-		).whole;
-	let kept: number[] = [],
-		best = stops.length ? fits([]) : 0;
-	for (const s of stops) {
-		const v = fits([...kept, s]);
-		if (v > best) {
-			best = v;
-			kept = [...kept, s];
-		}
-	}
-	return { ...build(kept), stops: kept };
-}
+/** How likely a whole take is under these units (no word bars), on one head. */
+export const likelihood = (head: Head, units: number[]): number => scorer(head, units, false, true).whole;

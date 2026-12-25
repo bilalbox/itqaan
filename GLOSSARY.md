@@ -15,7 +15,10 @@ One try at one ayah within a recitation. Hiding the ayah again begins a new one.
 The words expected to be recited, in order, over the pages being followed.
 
 **Follower**:
-What places recited audio against the script.
+What places recited audio against the script. It says where the reciter is, never whether they were right.
+
+**Take**:
+What is recited from one stop to the next, looked at as a whole once it has ended.
 
 **Possible slip**:
 Something the app heard that may be a mistake, put to the reciter as a question.
