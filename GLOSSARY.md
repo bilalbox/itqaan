@@ -1,0 +1,33 @@
+# Itqaan
+
+A muṣḥaf for strengthening Quran memorisation, especially for catching subtle mistakes.
+
+## Language
+
+**Recitation**:
+Everything from entering murājaʿah to leaving it: the ayāt revealed, the words recited and the possible slips.
+_Avoid_: session
+
+**Attempt**:
+One try at one ayah within a recitation. Hiding the ayah again begins a new one.
+
+**Script**:
+The words expected to be recited, in order, over the pages being followed.
+
+**Follower**:
+What places recited audio against the script.
+
+**Possible slip**:
+Something the app heard that may be a mistake, put to the reciter as a question.
+_Avoid_: error, mistake, check, flag
+
+**Miss**:
+Evidence that the reciter does not yet know a word: a peek, a possible slip not taken back, or a wrong answer in the look-alike test.
+_Avoid_: slip
+
+**Weak word**:
+A word that misses have built up against, kept across recitations.
+
+**Wrong answer**:
+Choosing the wrong wording in the look-alike test.
+_Avoid_: slip

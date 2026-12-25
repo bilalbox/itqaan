@@ -20,6 +20,10 @@ const settling = new Set<() => void>();
 /** Told when a swipe or a turn has come to rest. */
 export const onRest = (f: () => void) => settling.add(f);
 
+const jumps = new Set<() => void>();
+/** Told when following a look-alike has revealed an ayah. */
+export const onJumped = (f: () => void) => jumps.add(f);
+
 let jumping = false;
 let timer: ReturnType<typeof setTimeout>;
 export function onScroll() {
@@ -51,6 +55,7 @@ export async function jump(r: Place) {
 	if (ui.mode === 'review') {
 		shown.add(k);
 		refresh();
+		for (const f of jumps) f();
 	}
 	ui.trail = from;
 }

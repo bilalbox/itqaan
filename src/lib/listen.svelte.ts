@@ -11,7 +11,7 @@ import { dismiss } from './menu.svelte.ts';
 import { open } from './pager.ts';
 import { PAGES, prefs } from './prefs.svelte.ts';
 import { ayat, before, gotRight, missed, refresh, restart } from './session.ts';
-import { onRest, turn } from './turn.ts';
+import { onJumped, onRest, turn } from './turn.ts';
 import type { AyahKey, WordId } from './types.ts';
 import { checks, hideTip, said, shown, showTip, ui } from './ui.svelte.ts';
 import { weak } from './weak.svelte.ts';
@@ -84,6 +84,8 @@ async function aim() {
 onRest(() => {
 	if (ear.on === 'on' && !open().some((p) => pages.includes(p))) void aim();
 });
+
+onJumped(() => seek());
 
 export async function listen() {
 	if (ear.on) return;
@@ -242,9 +244,16 @@ async function onward(now: boolean) {
 	const mine = go;
 	const next = from.at(-1)! + 1;
 	const add = from.length > 1 ? [next + 1, next + 2] : [next + 1];
-	const x = await lines(add.filter((p) => p > last));
-	await wait(now ? 0 : 700);
-	turning = false;
+	let x: Awaited<ReturnType<typeof lines>>;
+	try {
+		x = await lines(add.filter((p) => p > last));
+		await wait(now ? 0 : 700);
+	} catch (e) {
+		console.warn('listen: next page', e); // the next word heard tries again
+		return;
+	} finally {
+		turning = false;
+	}
 	if (go !== mine || !from.includes(prefs.page)) return;
 	pages = from.length > 1 ? [next, next + 1] : [next];
 	script.push(...x.items);

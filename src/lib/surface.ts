@@ -31,6 +31,8 @@ interface View {
 	open(s: Selection, fresh: boolean): void;
 	/** another facet was chosen */
 	facet(): void;
+	/** what is written changed its height */
+	refit(s: Selection): void;
 	close(s: Selection): void;
 }
 
@@ -62,6 +64,9 @@ class Sheet implements View {
 	}
 	facet() {
 		this.#show('smooth');
+		if (!this.full) this.rest();
+	}
+	refit() {
 		if (!this.full) this.rest();
 	}
 	/** the panes were swiped, and came to rest */
@@ -160,6 +165,9 @@ class Card implements View {
 	facet() {
 		if (notes.sel) this.#place(notes.sel, false);
 	}
+	refit(s: Selection) {
+		this.#place(s, false);
+	}
 	grew(item: HTMLElement, opened: boolean) {
 		if (!notes.sel) return;
 		const { surface } = els;
@@ -187,13 +195,25 @@ class Fold implements View {
 
 	open(s: Selection) {
 		const { surface } = els;
-		const paper = $('.paper', s.page)!;
 		reset('v-fold');
-		paper.append(surface);
+		$('.paper', s.page)!.append(surface);
+		this.#part(s);
+		settle(surface);
+		surface.classList.add('in');
+		// the line above stays in view: there is more up there
+		surface.scrollTop =
+			notes.facet === 'word' ? 0 : $(`section[data-f=${notes.facet}]`, surface)!.offsetTop - 26;
+		this.#at = surface.scrollTop;
+	}
+	/** Makes the gap as tall as what is written asks, and moves the lines apart to fit it. */
+	#part(s: Selection) {
+		const { surface } = els;
+		const paper = $('.paper', s.page)!;
 		const line = lineOf(s.el);
 		const P = paper.getBoundingClientRect();
 		const l = line.getBoundingClientRect();
-		const y = l.bottom - P.top;
+		// where the line stands when the page is not parted
+		const y = l.bottom - new DOMMatrix(getComputedStyle(line).transform).m42 - P.top;
 		surface.style.height = 'auto';
 		const h = Math.min(surface.offsetHeight, P.height * 0.54);
 		surface.style.height = '';
@@ -202,12 +222,6 @@ class Fold implements View {
 		px('--y', `${y - up}px`);
 		px('--fh', `${h}px`);
 		px('--cut', `${h ? (up / h) * 100 : 0}%`);
-		settle(surface);
-		surface.classList.add('in');
-		// the line above stays in view: there is more up there
-		surface.scrollTop =
-			notes.facet === 'word' ? 0 : $(`section[data-f=${notes.facet}]`, surface)!.offsetTop - 26;
-		this.#at = surface.scrollTop;
 		const rows = $$('.l,.sura', s.page);
 		const at = rows.indexOf(line);
 		rows.forEach((e, i) => {
@@ -217,6 +231,11 @@ class Fold implements View {
 		$('.foot', s.page)!.style.opacity = '0';
 	}
 	facet() {}
+	refit(s: Selection) {
+		const top = els.surface.scrollTop;
+		this.#part(s);
+		els.surface.scrollTop = top;
+	}
 	/** Whichever section the scroll position points at is what is being read. */
 	read() {
 		const { surface: el } = els;
@@ -286,7 +305,7 @@ export function showFacet(f: Facet) {
 /** what is written changed its height */
 export function refit() {
 	flushSync();
-	if (prefs.notes === 'sheet' && !sheet.full) sheet.rest();
+	if (notes.sel) view().refit(notes.sel);
 }
 export function setStyle(style: NotesStyle) {
 	const s = notes.sel;
