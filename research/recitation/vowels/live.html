@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>live</title><script src="https://web.quranlab.ai/4/loader.js" crossorigin="anonymous"></script>
+<script type=module>
+import { check } from './app/feedback.js';
+window.go=async key=>{const c=await QuranLab.TajweedClient.create({key}),model=await c.model();await model.reference.fetch();const V=await(await fetch('v.json')).json(),tol=V.tolerance.llr,clip=x=>Math.min(30,Math.max(-30,x));if(V.calibration!==model.calibration.text)return 'calibration text differs';
+ const res={ok:0,bad:[],text:null},H={};for(const k of model.sampleClips)for(const x of model.contexts){const s=await model.listen({from:k,context:x,heads:['log_probs','inter1_log_probs','timing_log_probs','attr_qalqalah','gem'],backend:'cpu',pace:'fast'});let last;for await(const y of s.chunks)last=y.decoded;const h=await s.finish();res.text??=[k.name,h.decoded().text,last.isFinal];H[x+'/'+k.name]=h}
+ for(const w of V.cases){const h=H[w.context+'/'+w.clip];if(!h)continue;const cal=JSON.parse(model.calibration.text);for(const[p,v]of Object.entries(w.calibration_changes)){const a=p.split('.'),l=a.pop();let o=cal;for(const q of a)o=o[q];o[l]=v}
+  let r=await model.reference.units(...w.ayah),units=[...r.units],words=[...r.words];if(w.mutation){let n=-1;units=units.map(u=>u===1?u:(++n===w.mutation.unit?w.mutation.to:u))}if(w.kind==='probe')({units,words}=w.input);
+  let good=true;for(const preset of V.presets.sites){const g=check({heads:{log_probs:h.get('log_probs'),inter1_log_probs:h.get('inter1_log_probs')},calibration:cal,context:w.context,units,words,preset,optIn:w.opt_in});good&&=g.sites.length===w.sites.length&&g.sites.every((s,i)=>{const e=w.sites[i];return (s.flag?.cls??null)===e.flagged[preset].site_class&&Object.entries(e.classes).every(([k,v])=>Math.abs(s.classes[k].value-v.fused)<=tol&&Math.abs(clip(s.classes[k].a)-v.llr_log_probs)<=tol&&Math.abs(clip(s.classes[k].b)-v.llr_inter1)<=tol)})}
+  good?res.ok++:res.bad.push(w.id)}return res};
+</script>

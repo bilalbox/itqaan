@@ -1,0 +1,9 @@
+import fs from 'fs'; import { check } from '/home/bilal/mycode/itqaan/prototype/listen/feedback.js';
+const { out, refs } = JSON.parse(fs.readFileSync(`heads_ama.json`)), calibration = JSON.parse(JSON.parse(fs.readFileSync('vec/v.json')).calibration), tk = JSON.parse(fs.readFileSync('meta.json')).tokens, N = u => u.map(x => tk[x]).join('');
+const head = h => { const b = Buffer.from(h.b64, 'base64'); return { frames: h.frames, classes: h.classes, values: new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }; };
+const greedy = h => { let p = -1, o = []; for (let t = 0; t < h.frames; t++) { let m = 0; for (let j = 1; j < 38; j++) if (h.values[t * 38 + j] > h.values[t * 38 + m]) m = j; if (m !== p && m) o.push(m); p = m; } return N(o); };
+const cls = {}, hist = {}, who = {}, rows = [];
+for (const o of out.filter(o => o.l === 'correct')) { const r = refs[o.k], heads = { log_probs: head(o.h.log_probs), inter1_log_probs: head(o.h.inter1_log_probs) }, c = check({ heads, calibration, context: 'c16_l64', units: r.units, words: r.words }), f = c.sites.filter(s => s.flag);
+  for (const s of f) cls[s.flag.cls] = (cls[s.flag.cls] ?? 0) + 1; hist[f.length] = (hist[f.length] ?? 0) + 1; (who[o.who] ??= [0, 0]); who[o.who][0]++; who[o.who][1] += f.length;
+  if (f.length) rows.push([f.length, `${o.id} ${o.k} ${o.h.sec.toFixed(1)}s ${f.map(s => `w${s.word}/${r.wordCount - 1} ${N(s.window)}→${N(s.flag.alternative)}(${s.flag.value.toFixed(1)})`).join(' ')}\n      heard ${greedy(heads.log_probs)}\n      ayah  ${N(r.units)}`]); }
+console.log(cls, 'flags per clip', hist, 'speakers', Object.keys(who).length, Object.values(who).sort((a, b) => b[1] - a[1]).slice(0, 8)); rows.sort((a, b) => b[0] - a[0]); console.log(rows.slice(0, 9).concat(rows.slice(-14)).map(r => r[1]).join('\n'));

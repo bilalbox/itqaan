@@ -1,0 +1,68 @@
+# Can a local model check recitation? (measured 2026-12-25)
+
+**Short answer:** yes for skipped words and look-alike swaps; no for vowels or tajwid with any openly licensed small model found. Quran Lab's TajweedFormer (free, through its SDK only) does hear changed vowels: see the end.
+
+## Models
+| Model | Size | Licence | Writes | Notes |
+|---|---|---|---|---|
+| Quran-Lab `zipformer_p-arabic-v3` (phonemes, streaming) | 73 MB int8 | NPL: free, never for sale; download needs approval | phonemes, so vowels too | Not tested here. Authors report 1.4% phoneme error (studio), 3.7% (phone), 9.1% (unseen reciter) |
+| Abdou `quran-asr-tiny` | 19 MB int8 | MIT | letters only | Tested below |
+| Khatma / Tilawa FastConformer | 89 MB | CC BY 4.0 / MIT | card says no harakat check | Not tested |
+
+## quran-asr-tiny: speed in the browser (onnxruntime-web 1.24.3, one thread, random input)
+About 52 ms for 2 s of audio and 200 ms for 8 s on this laptop, near identical in Chromium, WebKit and Firefox. With Chromium slowed 4x: 210 ms and 830 ms.
+Runtime download adds about 12 MB before compression. No real phone was tried.
+
+## quran-asr-tiny: accuracy (native onnxruntime, same model file)
+Score = how much better the audio fits "the mistake" than the true text; flag when it beats a margin.
+
+| | margin 0 | margin 5 | margin 10 |
+|---|---|---|---|
+| Skipped word caught (204, cut out of studio audio) | 95.6% | 95.6% | 95.6% |
+| Look-alike swap caught (184, spliced studio audio) | 95.1% | 91.8% | 85.3% |
+| of which one letter apart (40) | 92.5% | 77.5% | 50.0% |
+| False "skipped", ordinary readers (485 words, 119 clips labelled correct) | 5.8% | 1.9% | 1.2% |
+
+Comparing the plain transcript with the ayah instead flags 9.3% of ordinary readers' words (535 words, 145 clips), against 0 to 0.25% for two studio reciters. So score specific mistakes; do not diff transcripts.
+
+**Limits:** mistakes were made by splicing studio reciters, not by real people slipping. False alarms for look-alike swaps were not measured on ordinary readers.
+The ordinary readers are RetaSy's clips (CC BY 4.0), mostly short surahs. Letters only: vowel mistakes are invisible to this model.
+
+## The app's follower, streaming (what is actually built)
+Costs were tuned on Hani ar-Rifai; al-Minshawi was held out.
+
+| | tuning reciter | held-out reciter |
+|---|---|---|
+| Look-alike swap caught (92 each) | 92% | 88% |
+| of which one letter apart (20 each) | 70% | 65% |
+| Skipped word caught (102 each) | 89% | 83% |
+| Flags elsewhere in those spliced passages | 0.8% of words | 1.2% of words |
+
+- Ten correct full pages (2:58-61 and 2:89-93, five reciters): every word followed, no false flags. Al-Husary, Alafasy and as-Sudais were not used for tuning.
+- Ordinary readers (145 clips labelled correct, 535 words): 95% of words followed, 1.9% flagged. Clips labelled incorrect: 6.0% flagged. No look-alike swaps were listened for here, so their false alarms are unmeasured.
+- Words appear about 0.5 to 0.8 s after they end (one passage, this laptop).
+- Known misses: short words (ma, min, bihi, lahu) skipped, and one-letter changes such as wa- added or -hum for -hu.
+- Browser tests (`ear.mjs`, `ear2.mjs`) play a recitation with two planted slips: both caught, nothing else flagged, in Chromium, Firefox and WebKit. WebKit's own capture was simulated.
+
+## Rerun
+Scripts expect to run from one working folder with the model in `m/`, audio in `aud/` and `ama/`, and onnxruntime-web beside `t.html`. Order: `pairs.py`, `dec.py`, `score.py`, `splice.py`, `ama.py`, `ama2.py`; `time.mjs` for speed. For the follower: `mk.py`, `mist.mjs` + `sum.py`, `lab.py`, `amas.mjs` + `asum.py`, `long.mjs`; `e2e.py` then `ear.mjs`, `ear2.mjs`.
+Audio came from everyayah.com (Hani ar-Rifai, al-Minshawi) and is not kept here.
+
+## Vowels, with Quran Lab's TajweedFormer 4.0.0 (SDK 4.1.2 web, context c16_l64, strict set)
+Engine: `prototype/listen/feedback.js`. Quran Lab's vectors: 29 of 29 cases offline, 77 of 77 live in Chromium (letters, vowels, lengths; the other checks are not built). Scripts in `vowels/`, written for a scratch folder.
+
+Wrong flags on recitation accepted as correct, and planted vowel changes caught (the expected vowel changed under real audio, which is easier than a real mistake):
+
+| Shown | 5 reciters, 27 ayat, 617 words | Ordinary readers, 115 clips, 402 words | Caught: reciters / ordinary |
+|---|---|---|---|
+| **vowel changed (what the app shows)** | 0% of words | 1.5% of words, 0.45% of places | 134 of 135 / 220 of 230 |
+| all vowel checks | 0% | 2.2% | 135 of 135 / 226 of 230 |
+| vowels and lengths | 0% | 4.5% | 135 of 135 / 226 of 230 |
+| letters | 0.8% | 10.4% | not measured |
+
+- The ordinary readers are mostly on al-Fatihah and short surahs, one of them read 63 of the 115 clips, and many letter flags are real accent (ح as ه, ص as س). The class to show was chosen on this same set, so 1.5% is a little hopeful.
+- Quran Lab's own figures on real learners at strict are lower: about a third of vowel mistakes caught.
+- 27 of 45 ayat gave a take: these recordings run almost straight on from one ayah to the next. Ayat without a clear stop are skipped.
+- A real spoken change (Husary's ghayri from 1:7 put into 2:59) was flagged in the app, on that word only; the unchanged ayah was not.
+
+**Speed.** On this laptop (Core Ultra 9 285H): the SDK about 15% of one core alone, 31 to 37% with four copies running. A 27 s ayah was answered about 10 s after it ended with two tests running. Galaxy A53, estimated from Geekbench 6 single-core scores (about 850 against 2,700, so 3.2 to 4 times slower), **not run on a phone**: the letters-only follower keeps one of its two fast cores busy with words 0.3 to 0.5 s later, and the SDK needs about half of the other.

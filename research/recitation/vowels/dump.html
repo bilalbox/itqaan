@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf-8><title>dump</title><script src="https://web.quranlab.ai/4/loader.js" crossorigin="anonymous"></script>
+<script type=module>
+let model; const b64=f=>{const u=new Uint8Array(f.buffer,f.byteOffset,f.byteLength);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
+window.boot=async key=>{const c=await QuranLab.TajweedClient.create({key});model=window.M=await c.model();await model.reference.fetch();return {cal:model.calibration.sha256,ctx:model.defaultContext,tokens:Array.from({length:38},(_,i)=>model.tokens.name(i))}};
+window.refs=async ks=>{const o={};for(const k of ks){const [s,a]=k.split(':').map(Number);o[k]={...await model.reference.units(s,a),full:await model.reference.words(s,a)}}return JSON.stringify(o)};
+window.take=async url=>{const r=await fetch(url);let pcm;if(url.endsWith('.f32'))pcm=new Float32Array(await r.arrayBuffer());else{pcm=(await new OfflineAudioContext(1,16000,16000).decodeAudioData(await r.arrayBuffer())).getChannelData(0).slice()}
+ const t=performance.now(),s=await model.listen({from:pcm,pace:'fast',backend:'cpu',heads:['log_probs','inter1_log_probs']});for await(const _ of s.chunks);const h=await s.finish(),o={sec:pcm.length/16000,ms:performance.now()-t};for(const n of ['log_probs','inter1_log_probs']){const x=h.get(n);o[n]={frames:x.frames,classes:x.classes,b64:b64(x.values)}}return o};
+</script>

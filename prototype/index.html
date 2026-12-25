@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Itqaan mushaf prototype</title>
+<meta name="claude:search" content="Itqaan is a prototype virtual mushaf for strengthening Quran memorization. It shows Madani mushaf pages; long-press any word to raise its meaning, the ayah's tafsir and i'rab, and similar ayat (mutashabihat) with the rule that tells them apart. A review mode hides the whole page and reveals it by tapping or as you recite aloud, and a test mode asks for easily confused words. Settings choose the language, where the notes appear and tajwid colours, and list every source.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fffdf6">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- PROTOTYPE, throwaway. Question: how should word, ayah and look-alike help rise from a bare mushaf page? -->
+<main id="mushaf" aria-label="المصحف"></main>
+<button class="turn next" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button class="turn prev" aria-label="Previous page"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+<div id="surface" role="dialog" hidden></div>
+<div id="chooser" role="dialog" hidden></div>
+<div id="strip" hidden></div>
+<div id="bar" hidden></div>
+<div id="tip" role="status" hidden></div>
+<button id="back" hidden></button>
+<dialog id="settings" closedby="any" aria-labelledby="settings-title"></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

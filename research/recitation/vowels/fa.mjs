@@ -1,0 +1,10 @@
+import fs from 'fs'; import { check, reading } from '/home/bilal/mycode/itqaan/prototype/listen/feedback.js';
+const [set, mode] = process.argv.slice(2), { out, refs } = JSON.parse(fs.readFileSync(`heads_${set}.json`)), V = JSON.parse(fs.readFileSync('vec/v.json')), calibration = JSON.parse(V.calibration), tk = JSON.parse(fs.readFileSync('meta.json')).tokens, N = u => u.map(x => tk[x]).join('');
+const head = h => { const b = Buffer.from(h.b64, 'base64'); return { frames: h.frames, classes: h.classes, values: new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }; };
+const G = {}; let ms = 0, sec = 0; const show = [];
+for (const o of out) { const r = refs[o.k], heads = { log_probs: head(o.h.log_probs), inter1_log_probs: head(o.h.inter1_log_probs) }, t = performance.now();
+  if (!show.length && !r.full.every((w, i) => w.units.join() === r.units.filter((_, j) => r.words[j] === i && r.units[j] !== 1).join())) console.log('canonical units differ from words()', o.k);
+  const x = mode === 'stops' && o.stops?.length ? reading(heads.log_probs, r.full, o.stops) : r, c = check({ heads, calibration, context: 'c16_l64', units: x.units, words: x.words }); ms += performance.now() - t; sec += o.h.sec;
+  const g = G[o.l ?? o.who] ??= { takes: 0, sites: 0, flags: 0, words: 0, badWords: 0, cleanTakes: 0 }, f = c.sites.filter(s => s.flag); g.takes++; g.sites += c.sites.length; g.flags += f.length; g.words += r.wordCount; const bw = new Set(f.map(s => s.word)); g.badWords += bw.size; g.cleanTakes += !f.length;
+  if (set === 'pages') show.push(`${o.who} ${o.k} stops ${o.stops}${x.stops ? '→' + x.stops : ''}: ` + f.map(s => `w${s.word} ${N(s.window)}→${N(s.flag.alternative)} ${s.flag.cls} ${s.flag.value.toFixed(1)}`).join(', ')); }
+for (const [k, g] of Object.entries(G)) console.log(set, mode, k, JSON.stringify(g), 'flags/site', (100 * g.flags / g.sites).toFixed(2) + '%', 'words', (100 * g.badWords / g.words).toFixed(1) + '%'); console.log('cost ms per s of audio', (ms / sec).toFixed(1)); if (process.argv[4]) console.log(show.join('\n'));

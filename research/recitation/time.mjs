@@ -1,0 +1,7 @@
+import { createRequire } from 'module'; const pw = createRequire('/home/bilal/mycode/abataku-web/')('playwright-core');
+const run = async (eng, threads, throttle) => { const b = await pw[eng].launch(), p = await b.newPage(); try { await p.goto('http://127.0.0.1:4188/t.html'); await p.waitForFunction('window.ready');
+  if (throttle) { const c = await p.context().newCDPSession(p); await c.send('Emulation.setCPUThrottlingRate', { rate: throttle }); }
+  console.log(eng, 'threads', threads, 'slowdown', throttle || 1, JSON.stringify(await p.evaluate(async th => { ort.env.wasm.numThreads = th; const t0 = performance.now(), s = await ort.InferenceSession.create('/model.int8.onnx'), load = performance.now() - t0, out = { load: Math.round(load), in: s.inputNames, out: s.outputNames };
+    for (const sec of [2, 4, 8]) { const T = sec * 100, x = new ort.Tensor('float32', Float32Array.from({ length: T * 80 }, () => Math.random() * 4 - 8), [1, T, 80]), l = new ort.Tensor('int64', BigInt64Array.from([BigInt(T)]), [1]), ts = []; for (let i = 0; i < 4; i++) { const t = performance.now(); await s.run({ [s.inputNames[0]]: x, [s.inputNames[1]]: l }); ts.push(performance.now() - t); } out[sec + 's'] = Math.round(ts.sort((a, b) => a - b)[1]) + 'ms'; }
+    return out; }, threads))); } catch (e) { console.log(eng, threads, 'ERR', e.message.slice(0, 300)); } await b.close(); };
+await run('chromium', 1); await run('chromium', 4); await run('chromium', 1, 4); await run('webkit', 1); await run('firefox', 1);

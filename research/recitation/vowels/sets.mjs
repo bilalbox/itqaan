@@ -1,0 +1,10 @@
+import fs from 'fs'; import { check, reading } from '/home/bilal/mycode/itqaan/prototype/listen/feedback.js';
+const set = process.argv[2], part = +process.argv[3], { out, refs } = JSON.parse(fs.readFileSync(`heads_${set}.json`)), calibration = JSON.parse(JSON.parse(fs.readFileSync('vec/v.json')).calibration);
+const head = h => { const b = Buffer.from(h.b64, 'base64'); return { frames: h.frames, classes: h.classes, values: new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }; };
+const S = { 'vowel changed': ['vowel_sub'], 'vowels': ['vowel_sub', 'vowel_del', 'vowel_ins'], 'vowels+length': ['vowel_sub', 'vowel_del', 'vowel_ins', 'short_to_long', 'long_to_short'], 'letters only': ['cons_sub', 'cons_del'], all: calibration.classes };
+const R = {}; let seed = 7 + part; const rnd = n => (seed = seed * 16807 % 2147483647) % n;
+for (const o of out.filter((o, i) => o.l !== 'in_correct' && i % 4 === part)) { const r = refs[o.k], heads = { log_probs: head(o.h.log_probs), inter1_log_probs: head(o.h.inter1_log_probs) }, x = o.stops?.length ? reading(heads.log_probs, r.full, o.stops) : r, ask = u => check({ heads, calibration, context: 'c16_l64', units: u, words: x.words });
+  const base = ask(x.units), last = x.words.at(-1), vs = x.units.map((u, i) => i).filter(i => x.units[i] >= 31 && x.units[i] <= 33 && x.units[i - 1] <= 29 && x.units[i - 1] > 1), trials = [];
+  for (let n = 0; n < (set === 'pages' ? 5 : 2) && vs.length; n++) { const i = vs.splice(rnd(vs.length), 1)[0], u = [...x.units]; u[i] = 31 + (u[i] - 31 + 1 + rnd(2)) % 3; const c = ask(u), site = x.units.slice(0, i - 1).filter(q => q !== 1).length; trials.push(c.sites.find(s => s.i === site)?.flag?.cls ?? null); }
+  for (const [k, cl] of Object.entries(S)) { const g = R[k] ??= { words: 0, bad: 0, sites: 0, flags: 0, tried: 0, caught: 0 }, f = base.sites.filter(s => s.flag && cl.includes(s.flag.cls)); g.words += last + 1; g.bad += new Set(f.map(s => s.word)).size; g.sites += base.sites.length; g.flags += f.length; g.tried += trials.length; g.caught += trials.filter(t => cl.includes(t)).length; } }
+console.log(JSON.stringify(R));
