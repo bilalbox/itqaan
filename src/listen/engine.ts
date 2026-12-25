@@ -239,6 +239,7 @@ export class Follower {
 		this.w.push(...words.map((x) => ({ k: toks(x.t), a: x.a })));
 		this.swaps.push(...swaps.map((s) => ({ ...s, i: s.i + at })));
 	}
+	/** points at word i, and throws away the audio held: what follows is new */
 	seek(i: number) {
 		this.begun = false;
 		this.pos = i;
@@ -275,6 +276,18 @@ export class Follower {
 				});
 		});
 		return { a, n, units };
+	}
+	/** decode, when the model was given only the first n samples: what arrived meanwhile waits for the next round */
+	decodeFirst(n: number, lp: Float32Array, T: number): Heard[] {
+		const late = this.buf.slice(n);
+		this.buf = this.buf.slice(0, n);
+		const ev = this.decode(lp, T);
+		if (late.length) {
+			const fresh = this.fresh;
+			this.push(late);
+			this.fresh = fresh;
+		}
+		return ev;
 	}
 	/** lp: letter log-probabilities for this.buf, T frames. Returns the events that are now certain. */
 	decode(lp: Float32Array, T: number, final = false): Heard[] {
