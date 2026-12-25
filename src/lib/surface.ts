@@ -6,6 +6,7 @@ import { facetFor, notes, type Selection, seen, select } from './notes.svelte.ts
 import { prefs, save } from './prefs.svelte.ts';
 import type { Facet, NotesStyle } from './types.ts';
 import { ui } from './ui.svelte.ts';
+import { point } from './view.ts';
 
 const px = (name: string, value: string) => els.surface.style.setProperty(name, value);
 const lineOf = (el: HTMLElement) => el.closest<HTMLElement>('.l')!;
@@ -280,7 +281,8 @@ export async function open(el: HTMLElement, facet?: Facet) {
 	const fresh = !before;
 	ui.strip = false;
 	dismiss();
-	clear('arrive', 'on', 'pressing');
+	point(null);
+	clear('on', 'pressing');
 	for (const e of s.end ? $$(`.w[data-k="${s.k}"]`, s.page) : [el]) e.classList.add('on');
 	if (facet) seen(facet);
 	notes.facet = facetFor(s, prefs.facet);

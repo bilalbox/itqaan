@@ -6,7 +6,7 @@ import { repaint } from './paint.ts';
 import { prefs } from './prefs.svelte.ts';
 import { recitation } from './recitation.ts';
 import type { AyahKey } from './types.ts';
-import { showTip, ui } from './ui.svelte.ts';
+import { type Arrival, pointed, showTip, ui } from './ui.svelte.ts';
 
 /** the ayat on screen, in reading order */
 export const ayat = (): AyahKey[] => [
@@ -21,6 +21,13 @@ export function refresh() {
 	ui.canHide = ui.mode === 'review' && ayat().some(recitation.isShown);
 }
 recitation.onChange(refresh);
+
+/** Points out words until something else is pointed out, or nothing (null). */
+export function point(at: Arrival | null) {
+	if (!at && !pointed.at) return;
+	pointed.at = at;
+	void repaint();
+}
 
 /** The first word ever marked is explained. */
 export function explain(first: boolean) {

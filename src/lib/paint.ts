@@ -5,7 +5,7 @@ import { questions } from './lookalikes.ts';
 import { prefs } from './prefs.svelte.ts';
 import { recitation } from './recitation.ts';
 import type { PageData } from './types.ts';
-import { results, ui } from './ui.svelte.ts';
+import { pointed, results, ui } from './ui.svelte.ts';
 import { weak } from './weak.svelte.ts';
 
 export function paint(page: HTMLElement, d: PageData) {
@@ -17,6 +17,10 @@ export function paint(page: HTMLElement, d: PageData) {
 		w.classList.remove('mask', 'cont', 'slip', 'kept');
 		w.classList.toggle('hid', review && !w.matches('.end,.deco') && recitation.isHidden(k, n));
 		w.classList.toggle('check', review && !!recitation.check(k, n));
+		const at = pointed.at;
+		const here = !!at && at.k === k && n >= at.from && n < at.to;
+		w.classList.toggle('arrive', here);
+		w.classList.toggle('found', here && !!at.found);
 		const mark = prefs.marks && weak.marks[id];
 		if (mark) w.dataset.weak = String(mark[0]);
 		else delete w.dataset.weak;

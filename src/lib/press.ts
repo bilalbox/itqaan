@@ -1,11 +1,12 @@
 // A finger on the mushaf: a long press raises something, a tap answers, reveals or puts away.
-import { $, clear } from './dom.ts';
+import { $ } from './dom.ts';
 import { chooser, dismiss } from './menu.svelte.ts';
 import { notes } from './notes.svelte.ts';
 import { prefs, save } from './prefs.svelte.ts';
 import { ask, checkMenu, peek, revealMenu, toggleAyah } from './review.ts';
 import { close, open } from './surface.ts';
 import { ui } from './ui.svelte.ts';
+import { point } from './view.ts';
 
 const HOLD = 340; // ms
 const SLOP = 9; // px a finger may wander and still be holding
@@ -133,7 +134,7 @@ export function handlePresses(mushaf: HTMLElement) {
 				if (el.classList.contains('check')) return checkMenu(el);
 				if (el.classList.contains('hid')) return peek(el);
 			}
-			clear('arrive');
+			point(null);
 			ui.strip = !ui.strip;
 		},
 		{ signal },

@@ -60,8 +60,8 @@ async function load() {
 function go(x: Found | undefined) {
 	if (!x) return;
 	els.find.close();
-	if (x.kind === 'words') void visit(x.p, x.k, x.i, x.n);
-	else void visit(x.p, 'k' in x ? x.k : undefined);
+	if (x.kind === 'words') visit(x.p, x.k, x.i, x.n);
+	else visit(x.p, 'k' in x ? x.k : undefined);
 }
 /** the part of the screen the keyboard leaves free */
 function fit(dialog: HTMLElement) {

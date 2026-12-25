@@ -25,7 +25,7 @@ test.describe('on a phone', () => {
 	});
 
 	test('words of an ayah lead to it, and a tap clears the mark', async ({ app, page }) => {
-		await app.open();
+		await app.open({ tajwid: true });
 		await app.choose('find');
 		await page.fill('#find input', 'سيقول السفهاء من الناس');
 		await expect(page.locator('#find .go')).toHaveCount(1);
@@ -34,6 +34,12 @@ test.describe('on a phone', () => {
 		await page.waitForSelector('.w.found');
 		expect(await app.pageNumber()).toBe(22);
 		expect(await found(app)).toEqual(['2:142/0', '2:142/1', '2:142/2', '2:142/3']);
+		// at night the colours need another font: the page is drawn again, and the words are still pointed out
+		const ink = () => page.locator('.page[data-p="22"] .l').first().getAttribute('style');
+		const before = await ink();
+		await page.emulateMedia({ colorScheme: 'dark' });
+		await expect.poll(ink).not.toBe(before);
+		await expect.poll(() => found(app)).toHaveLength(4);
 		await page.mouse.click(195, 822);
 		await expect(page.locator('.w.arrive')).toHaveCount(0);
 	});

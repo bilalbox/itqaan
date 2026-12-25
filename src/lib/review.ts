@@ -15,7 +15,7 @@ import { close, open } from './surface.ts';
 import { turn } from './turn.ts';
 import type { Place } from './types.ts';
 import { hideTip, results, showTip, ui } from './ui.svelte.ts';
-import { ayat, explain } from './view.ts';
+import { ayat, explain, point } from './view.ts';
 import { weak } from './weak.svelte.ts';
 
 let tipped = false;
@@ -124,7 +124,7 @@ export async function ask(el: HTMLElement) {
 	close();
 	dismiss();
 	ui.strip = false;
-	clear('arrive');
+	point(null);
 	const s = await select(el);
 	const q = questions(s.v).find((x) => x.span.includes(s.wi));
 	if (!q) return;
