@@ -1,3 +1,0 @@
-Listening parts. `engine.js` (features, follower) and `worker.js`, `mic.js` are ours.
-`model.int8.onnx`: Abdou/quran-asr-tiny (MIT), https://huggingface.co/Abdou/quran-asr-tiny, sha256 58de6db034bb4f65…
-`ort.js`, `ort-wasm.js`, `ort-wasm.wasm`: onnxruntime-web 1.24.3 (MIT), renamed from `ort.wasm.min.mjs` and `ort-wasm-simd-threaded.*`.

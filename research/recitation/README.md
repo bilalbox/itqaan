@@ -1,5 +1,7 @@
 # Can a local model check recitation? (measured 2026-12-25)
 
+This was measured on the prototype. The scripts and the paths below are as they were then: see the [`prototype` branch](https://github.com/bilalbox/itqaan/tree/prototype). The same engines are now in `src/listen/`.
+
 **Short answer:** yes for skipped words and look-alike swaps; no for vowels or tajwid with any openly licensed small model found. Quran Lab's TajweedFormer (free, through its SDK only) does hear changed vowels: see the end.
 
 ## Models

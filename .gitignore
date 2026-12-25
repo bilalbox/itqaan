@@ -1,9 +1,7 @@
-# Quran Lab keys: never committed. prototype/listen/quranlab-key.js is written from these by prototype/tools/quranlab-key.mjs
+# Quran Lab keys: never committed
 .env*.local
-prototype/listen/quranlab-key.js
 .claude/skills/quranlab-sdk/quranlab-sdk.checked
 __pycache__/
-prototype/tools/cache/
 tools/cache/
 dist/
 test-results/

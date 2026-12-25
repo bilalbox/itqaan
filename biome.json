@@ -4,12 +4,10 @@
 	"files": {
 		"includes": [
 			"**",
-			"!!prototype",
 			"!!research",
 			"!!public",
 			"!!**/*.md",
 			"!!tests/fixtures",
-			"!!tests/feedback.test.mjs",
 			"!!tools",
 			"!!.claude",
 			"!!pnpm-lock.yaml"

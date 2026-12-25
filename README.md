@@ -30,7 +30,8 @@ The optional vowel check needs a free key from [Quran Lab](https://sdk.quranlab.
 | `src/components/` | the notes, menus and settings, in Svelte |
 | `src/listen/` | following a recitation, and the vowel check. How it was measured: [research/recitation](research/recitation/README.md) |
 | `public/data/`, `public/fonts/` | what the pages are made of. `tools/` builds and fetches them |
-| `prototype/` | the design prototype this grew from. It will leave once the app has replaced it. Its page 575 lacks ayah 74:18, so read from the app |
+
+The design prototype this grew from is on the [`prototype` branch](https://github.com/bilalbox/itqaan/tree/prototype).
 
 To rebuild the data (it reads the Lenses project beside this one): `python3 tools/fetch_layout.py`, `python3 tools/fetch_fonts.py`, `uv run tools/build_data.py`, then `pnpm test`.
 
@@ -46,7 +47,7 @@ The code is [MIT](LICENSE). These parts are not ours to put under it:
 
 | Part | Terms |
 |---|---|
-| `src/listen/feedback.ts`, `src/listen/feedback-worker.ts`, `tests/unit/feedback.test.ts`, `tests/fixtures/`, and their originals in `prototype/listen/` and `tests/`, `.claude/skills/quranlab-sdk/` | Quran Lab's [NPL-1.3](LICENSES/NPL-1.3.txt): never for sale, no ads or payment on what it powers |
+| `src/listen/feedback.ts`, `src/listen/feedback-worker.ts`, `tests/unit/feedback.test.ts`, `tests/fixtures/`, `.claude/skills/quranlab-sdk/` | Quran Lab's [NPL-1.3](LICENSES/NPL-1.3.txt): never for sale, no ads or payment on what it powers |
 | TajweedFormer, the vowel check's model | NPL-1.3 and Quran Lab's [access terms](https://sdk.quranlab.ai/licences/access-terms-3.txt). Loaded from Quran Lab, not included |
 | `public/data/` | Several sources, some non-commercial: [NOTICES.txt](public/data/NOTICES.txt) |
 | The muṣḥaf fonts | King Fahd Glorious Quran Printing Complex: free to use, never sold or changed. The tajwīd colour fonts are for non-commercial use only. Terms and credits: [NOTICES.txt](public/fonts/NOTICES.txt) |

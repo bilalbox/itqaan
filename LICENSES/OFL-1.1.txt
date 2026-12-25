@@ -1,6 +1,6 @@
 Literata: Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)
 Noto Naskh Arabic: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic)
-Letter outlines in prototype/icons, from Amiri Bold: Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri).
+Letter outlines in public/icons, from Amiri Bold: Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri).
 
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
