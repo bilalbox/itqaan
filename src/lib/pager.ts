@@ -19,6 +19,8 @@ const changed = () => {
 };
 
 export const pageEl = (p: number): HTMLElement | undefined => pages[p - 1];
+/** are its words there? Not while it loads, nor if it could not be loaded */
+export const isDrawn = (p: number) => !!pageEl(p)?.dataset.full;
 /** the pages on screen */
 export function open(): number[] {
 	const p = prefs.page;

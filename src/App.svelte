@@ -20,7 +20,7 @@ import { player, stop } from './lib/qari.svelte.ts';
 import { setMode, step } from './lib/review.ts';
 import { close } from './lib/surface.ts';
 import { applyTheme, onNight } from './lib/theme.ts';
-import { goBack, onRest, onScroll, turn } from './lib/turn.ts';
+import { goBack, onScroll, turn } from './lib/turn.ts';
 import { ui } from './lib/ui.svelte.ts';
 import { refresh } from './lib/view.ts';
 import { connect } from './listen/model.svelte.ts';
@@ -33,9 +33,6 @@ function begin(main: HTMLElement) {
 	applyTheme();
 	onNight(applyTheme);
 	onPages(() => {
-		if (ui.mode === 'review') refresh();
-	});
-	onRest(() => {
 		if (ui.mode === 'review') refresh();
 	});
 	goPage(prefs.page);

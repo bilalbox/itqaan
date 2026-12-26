@@ -16,7 +16,7 @@ import { close, open } from './surface.ts';
 import { turn } from './turn.ts';
 import type { Place } from './types.ts';
 import { hideTip, results, showTip, ui } from './ui.svelte.ts';
-import { ayat, explain, point } from './view.ts';
+import { ayat, explain, inSight, point } from './view.ts';
 import { weak } from './weak.svelte.ts';
 
 let tipped = false;
@@ -54,15 +54,19 @@ export function peek(el: HTMLElement) {
 		setTimeout(() => el.classList.remove('peek'), 2000),
 	);
 }
-/** + reveals the next ayah, or goes on to the next page when this one is done; − hides the last one. */
+/**
+ * + reveals the next ayah, or goes on to the next page when this one is done; − hides the last one. Both only what can be seen: a
+ * page that is not drawn yet is waited for, not passed over.
+ */
 export function step(by: 1 | -1) {
 	close();
 	dismiss();
 	hideTip();
-	const ks = ayat();
+	const ks = inSight();
 	if (by > 0) {
 		const k = ks.find((x) => !recitation.isShown(x));
 		if (k) return recitation.recited(k);
+		if (ks.length < ayat().length) return;
 		turn(1);
 		recitation.restart();
 	} else {

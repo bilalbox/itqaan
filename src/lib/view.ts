@@ -1,24 +1,22 @@
 // What the screen does about a recitation: which ayat are on it, drawing what changed, and saying so.
-import { $$, els } from './dom.ts';
+import { ayatOf } from './data.ts';
 import { t } from './i18n.ts';
-import { open } from './pager.ts';
+import { isDrawn, open } from './pager.ts';
 import { repaint } from './paint.ts';
 import { prefs } from './prefs.svelte.ts';
 import { recitation } from './recitation.ts';
 import type { AyahKey } from './types.ts';
 import { type Arrival, pointed, showTip, ui } from './ui.svelte.ts';
 
-/** the ayat on screen, in reading order */
-export const ayat = (): AyahKey[] => [
-	...new Set(
-		open().flatMap((p) => $$(`.page[data-p="${p}"] .w[data-k]`, els.mushaf).map((w) => w.dataset.k!)),
-	),
-];
+/** the ayat of the pages on screen, in reading order, also of one that is not drawn yet */
+export const ayat = (): AyahKey[] => open().flatMap(ayatOf);
+/** those of them that can be seen */
+export const inSight = (): AyahKey[] => open().filter(isDrawn).flatMap(ayatOf);
 
 /** Draws what changed. */
 export function refresh() {
 	void repaint();
-	ui.canHide = ui.mode === 'review' && ayat().some(recitation.isShown);
+	ui.canHide = ui.mode === 'review' && inSight().some(recitation.isShown);
 }
 recitation.onChange(refresh);
 

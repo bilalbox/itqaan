@@ -98,3 +98,50 @@ test.describe('murājaʿah on a wide screen', () => {
 		expect(await app.count('.hid', 10)).toBeGreaterThan(0);
 	});
 });
+
+test.describe('a page that has not been drawn', () => {
+	test.use({ serviceWorkers: 'block' });
+	const PAGE = (p: number) => `**/data/p${p}.json`;
+
+	test.describe('alone', () => {
+		test.use(phone);
+		test('+ and − wait for it, and the arrows still turn', async ({ app, page }) => {
+			await page.route(PAGE(10), (r) => r.abort());
+			await app.open();
+			await app.choose('review');
+			await page.keyboard.press('ArrowLeft');
+			await app.wait(900);
+			expect(await app.pageNumber()).toBe(10);
+			expect(await app.count('.w', 10)).toBe(0);
+			await app.plus();
+			await app.wait(900);
+			expect(await app.pageNumber(), 'it is not passed over').toBe(10);
+			await page.keyboard.press('ArrowRight');
+			await app.wait(900);
+			expect(await app.pageNumber()).toBe(9);
+			await page.unroute(PAGE(10));
+			await page.keyboard.press('ArrowLeft');
+			await page.waitForSelector('.page[data-p="10"][data-full]');
+			await app.wait(900);
+			expect(await app.count('.w:not(.hid):not(.end)', 10), 'nothing was given away').toBe(0);
+			await app.plus();
+			expect(await app.count('.w.hid[data-k="2:62"]', 10)).toBe(0);
+		});
+	});
+	test.describe('beside one that has', () => {
+		test.use(desk);
+		test('+ gives back what can be seen, then waits', async ({ app, page }) => {
+			await page.route(PAGE(9), (r) => r.abort());
+			await app.open({}, undefined, '2:62');
+			await app.choose('review');
+			await app.plus();
+			expect(await app.count('.w.hid[data-k="2:62"]', 10)).toBe(0);
+			for (let i = 0; i < 9; i++) await app.plus();
+			expect(await app.count('.w.hid', 10)).toBe(0);
+			await app.wait(600);
+			expect(await app.pageNumber()).toBe(9);
+			for (let i = 0; i < 8; i++) await app.minus();
+			await expect(page.locator('#bar [data-s="-1"]'), 'nothing left to hide').toBeDisabled();
+		});
+	});
+});

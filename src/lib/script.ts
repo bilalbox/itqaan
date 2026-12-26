@@ -107,7 +107,7 @@ export class Script {
 		const word = events.findLast((e) => e.type === 'word');
 		const end = this.#pages.at(-1)!;
 		const ahead = word !== undefined && items[word.i].p > end; // a gap may be left behind: go where the reader is
-		const done = now.length > 0 && now.every(this.#recitation.isShown) && items.some((x) => x.p > end);
+		const done = now.every(this.#recitation.isShown) && items.some((x) => x.p > end);
 		return { ...slips, turn: ahead ? 'now' : done ? 'soon' : null };
 	}
 	/**
