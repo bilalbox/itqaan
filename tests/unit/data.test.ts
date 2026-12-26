@@ -1,9 +1,11 @@
 // Every one of the 604 pages: nothing missing, everything where it should be, every link leading to what it promises.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import type { Times } from '../../src/lib/data.ts';
 import { buildText, letters, pageOf } from '../../src/lib/find.ts';
 import { layout } from '../../src/lib/layout.ts';
 import { questions } from '../../src/lib/lookalikes.ts';
+import { QARIS } from '../../src/lib/qaris.ts';
 import type { Ayah, MushafIndex, PageData } from '../../src/lib/types.ts';
 
 const read = (name: string) => JSON.parse(readFileSync(`public/data/${name}.json`, 'utf8'));
@@ -157,4 +159,19 @@ test('every ayah has its tafsir and meaning, every word its meaning', () => {
 	);
 	expect(bare.length / 77430, `without a meaning: ${bare.slice(0, 10)}`).toBeLessThan(0.02);
 	console.log(`words without an Arabic or English meaning: ${bare.length}`);
+});
+
+test.each(QARIS.map((x) => x.id))('%s: every word of every ayah is timed, in order', (qari) => {
+	const bad: unknown[] = [];
+	for (const d of pages) {
+		const times: Times = read(`${qari}/p${d.p}`);
+		expect(Object.keys(times)).toEqual(Object.keys(d.v));
+		for (const [k, of] of Object.entries(times)) {
+			if (of.length !== 2 * d.v[k].w.length) bad.push([k, of.length / 2, d.v[k].w.length]);
+			for (let i = 0; i < of.length; i += 2)
+				if (!(of[i] < of[i + 1] && (i === 0 || (of[i] > of[i - 2] && of[i] >= of[i - 1]))))
+					bad.push(`${k}/${i / 2}`);
+		}
+	}
+	none(bad);
 });

@@ -10,6 +10,7 @@ import { chooser, dismiss, raiseMenu } from './menu.svelte.ts';
 import { select } from './notes.svelte.ts';
 import { redraw } from './pager.ts';
 import { repaint } from './paint.ts';
+import { stop } from './qari.svelte.ts';
 import { before, recitation } from './recitation.ts';
 import { close, open } from './surface.ts';
 import { turn } from './turn.ts';
@@ -22,6 +23,7 @@ let tipped = false;
 export function setMode(mode: typeof ui.mode) {
 	close();
 	quiet();
+	stop();
 	dismiss();
 	ui.mode = mode;
 	ui.strip = false;

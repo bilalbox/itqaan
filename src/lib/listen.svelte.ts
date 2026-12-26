@@ -10,6 +10,7 @@ import { refOf, t } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
 import { open } from './pager.ts';
 import { prefs, save } from './prefs.svelte.ts';
+import { stop as hush, overheard } from './qari.svelte.ts';
 import { recitation, type Heard as Slips } from './recitation.ts';
 import { Script, type Text } from './script.ts';
 import { onRest, turn } from './turn.ts';
@@ -87,6 +88,7 @@ recitation.onMove(() => pings.forget());
 
 export async function listen() {
 	if (ear.on) return;
+	hush();
 	const mine = {};
 	go = mine;
 	const over = () => go !== mine;
@@ -102,7 +104,7 @@ export async function listen() {
 	const ctx = new AudioContext();
 	void ctx.resume(); // inside the tap, or Safari keeps it asleep
 	if (loud()) wake();
-	const hush = new Quiet();
+	const still = new Quiet();
 	let stream: MediaStream;
 	try {
 		stream = await navigator.mediaDevices.getUserMedia({
@@ -130,11 +132,13 @@ export async function listen() {
 			node.port.onmessage = ({ data }: MessageEvent<Block>) => {
 				if (over()) return;
 				const { x, lag } = data;
+				const qari = overheard();
+				if (qari) x.fill(0); // to the listener he is a pause
 				let sum = 0;
 				for (const v of x) sum += v * v;
 				const rms = Math.sqrt(sum / x.length);
 				ear.level = Math.max(ear.level * 0.7, Math.min(1, rms * 9));
-				if (hush.hears(rms)) pings.quiet();
+				if (still.hears(rms) && !qari) pings.quiet();
 				if (early) early.push(data);
 				else listener?.push(x, lag);
 			};

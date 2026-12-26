@@ -118,3 +118,24 @@ Wrong flags on recitation accepted as correct, and planted vowel changes caught 
 - A real spoken change (Husary's ghayri from 1:7 put into 2:59) was flagged in the app, on that word only; the unchanged ayah was not.
 
 **Speed.** On this laptop (Core Ultra 9 285H): the SDK about 15% of one core alone, 31 to 37% with four copies running. A 27 s ayah was answered about 10 s after it ended with two tests running. Galaxy A53, estimated from Geekbench 6 single-core scores (about 850 against 2,700, so 3.2 to 4 times slower), **not run on a phone**: the letters-only follower keeps one of its two fast cores busy with words 0.3 to 0.5 s later, and the SDK needs about half of the other.
+
+## The recordings that are played
+
+Three from EveryAyah were compared on 2026-12-26: sound on 169 ayat over all 114 suras, word timings against where TajweedFormer hears each word begin (`qaris/starts.mjs`), on a random sample and a few known ones.
+
+| | Ibrahim al-Akhdar, 32 kbps | Mahmoud Khalil al-Husary, 64 kbps | Ayman Suwaid, 64 kbps |
+|---|---|---|---|
+| Files, and ayat timed | 6,236 of 6,236 | 6,236 of 6,236 | 6,236 of 6,236 |
+| Size | about 460 MB | 1.2 GB | 1.2 GB |
+| Loudness, 5th to 95th percentile | -20.7 to -14.2 LUFS | -22.6 to -9.5 | -19.6 to -10.3, loudest -5.3 |
+| Ayat with over 0.1% of samples clipped | 0 | 1 | 13 |
+| Word starts, off from a constant offset: median / 90% / 99% | 22 / 75 / 867 ms (743 words) | 70 / 210 / 760 ms (602 words) | not measured |
+| Flags on this correct recitation | 0 | 0 | not measured |
+
+- **Ayman Suwaid is left out**: clipped and uneven, with noise nearer the voice.
+- **The odd ones were listened to apart**: al-Akhdar's 36 with long gaps, and 30 of al-Husary's that looked wrong. Long gaps are mostly the qari going back to say a phrase again after a breath: the word pointed out then waits.
+- **Corrected**: 21 words, more than a second off, in `tools/build_timings.py`. Only ayat that were listened to are corrected, so a few more like them must remain.
+- **Not corrected**: words beginning with a long nn or mm, and the letters that open a sura. The model hears those late. The last word of 36:12, noted before as 1.5 s off, is one of these.
+- **While a marked word is played with the microphone on**, the listener is given silence. In the browser test, what the page plays is fed to its microphone: nothing is taken as recited, the mark stays, and the reader is followed again afterwards.
+
+Not measured: phones, and a real loudspeaker in a room.

@@ -5,6 +5,8 @@
 A quiet virtual muṣḥaf for strengthening what you have memorised of the Qurʾān, and for catching subtle mistakes.
 Hold a word for its meaning, the ayah's tafsīr and iʿrāb, and the ayat it is easily confused with. In murājaʿah the page is hidden and appears as you recite, and when you pause, or stop at the end of an ayah, what may have been a slip is pointed out: a word or letter left out, a vowel changed, or a look-alike wording. Until the ayah is over, a word left out or swapped is marked but stays hidden, so that you can go back and say it. A tap on a mark says what it is about. If you turn pings on in the settings, you also hear when a word was left out or swapped, and when you have put it right. It does not check tajwīd.
 
+Any ayah can be played on from, recited by Ibrahim al-Akhdar or Mahmoud Khalil al-Husary, with the word being said pointed out. A mark in murājaʿah can be heard as it is recited.
+
 Itqaan helps you review. It does not replace learning and reviewing with a certified teacher, and its automatic checks can be wrong.
 
 All 604 pages of the Madīnah muṣḥaf are here. It opens where you left it, and going back from a page leads home, to the search. Search goes to a sura, a page, an ayah (2:255) or the words of one, typed in today's spelling. The interface is in Arabic, English and Indonesian. Pages you have opened work offline, and the settings can download the rest.
@@ -33,7 +35,7 @@ The tests that listen use the real model, and recordings that are not ours to pu
 
 The design prototype this grew from is on the [`prototype` branch](https://github.com/bilalbox/itqaan/tree/prototype).
 
-To rebuild the data (it reads the Lenses project beside this one): `python3 tools/fetch_layout.py`, `python3 tools/fetch_fonts.py`, `uv run tools/build_data.py`, then `pnpm test`.
+To rebuild the data (it reads the Lenses project beside this one): `python3 tools/fetch_layout.py`, `python3 tools/fetch_fonts.py`, `uv run tools/build_data.py`, `uv run tools/build_timings.py`, then `pnpm test`.
 
 ## Put it online
 
@@ -50,6 +52,7 @@ The code is [MIT](LICENSE). These parts are not ours to put under it:
 | `src/listen/feedback.ts`, `src/listen/judge.ts`, `src/listen/judge-worker.ts`, `tests/unit/feedback.test.ts`, `tests/fixtures/`, `.claude/skills/quranlab-sdk/` | Quran Lab's [NPL-1.3](LICENSES/NPL-1.3.txt): never for sale, no ads or payment on what it powers |
 | TajweedFormer, the model that listens | NPL-1.3 and Quran Lab's [access terms](https://sdk.quranlab.ai/licences/access-terms-3.txt). Loaded from Quran Lab, not included |
 | `public/data/` | Several sources, some non-commercial: [NOTICES.txt](public/data/NOTICES.txt) |
+| The recitations of Ibrahim al-Akhdar and Mahmoud Khalil al-Husary | © the reciter and producer of each. Played from [EveryAyah](https://everyayah.com), not included |
 | The muṣḥaf fonts | King Fahd Glorious Quran Printing Complex: free to use, never sold or changed. The tajwīd colour fonts are for non-commercial use only. Terms and credits: [NOTICES.txt](public/fonts/NOTICES.txt) |
 | `literata.woff2`, `naskh.woff2`, letter shapes in the icon | [OFL 1.1](LICENSES/OFL-1.1.txt) |
 

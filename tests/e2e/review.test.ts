@@ -38,7 +38,7 @@ test.describe('murājaʿah on a phone', () => {
 		await app.choose('review');
 		await app.plus();
 		await app.hold('2:60', 4);
-		await expect(app.chooser().locator('.opt.do')).toHaveCount(2);
+		await expect(app.chooser().locator('.opt.do')).toHaveCount(3);
 		await expect(app.surface(), 'a hidden word raises no notes').toBeHidden();
 		await page.click('[data-r=upTo]');
 		await app.wait(300);

@@ -2,9 +2,16 @@
 import { play } from '../lib/cues.ts';
 import { ref, t } from '../lib/i18n.ts';
 import { noWaqf, plain } from '../lib/lookalikes.ts';
-import { chooser } from '../lib/menu.svelte.ts';
-import { about } from '../lib/recitation.ts';
+import { chooser, dismiss } from '../lib/menu.svelte.ts';
+import { playFrom, playWords } from '../lib/qari.svelte.ts';
+import { about, type Check } from '../lib/recitation.ts';
 import { answer, hideFrom, revealTo, showRule, takeBack } from '../lib/review.ts';
+
+/** the words of a possible slip, as they are recited */
+function hear(c: Check) {
+	const [k, i] = c.prev[0].id.split('/');
+	void playWords(k, Number(i), c.prev.length);
+}
 </script>
 
 {#if chooser.now}
@@ -25,6 +32,7 @@ import { answer, hideFrom, revealTo, showRule, takeBack } from '../lib/review.ts
 		{:else if m.kind === 'reveal'}
 			<button class="opt do" data-r="upTo" onclick={() => revealTo(m.k)}>{t().upTo}</button>
 			<button class="opt do" data-r="from" onclick={() => hideFrom(m.k)}>{t().from}</button>
+			<button class="opt do" data-r="play" onclick={() => { void playFrom(m.k); dismiss(); }}>{t().play}</button>
 		{:else}
 			{const c = $derived(m.check)}
 			{const what = $derived(about(c))}
@@ -39,6 +47,7 @@ import { answer, hideFrom, revealTo, showRule, takeBack } from '../lib/review.ts
 				{/if}
 			</p>
 			<button class="opt do" data-r="fine" onclick={takeBack}>{t().fine}</button>
+			<button class="opt do" data-r="qari" onclick={() => hear(c)}>{t().playWords}</button>
 			{#if c.alt}<button class="opt do" data-r="rule" onclick={showRule}>{t().rule}</button>{/if}
 			{#if what === 'skip' || what === 'swap'}<button class="opt do" data-r="ping" onclick={() => play([what])}>{t().ping}</button>{/if}
 		{/if}

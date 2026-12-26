@@ -3,10 +3,12 @@ import { tick } from 'svelte';
 import { CUES, play } from '../lib/cues.ts';
 import { els, outside } from '../lib/dom.ts';
 import { by, t, words } from '../lib/i18n.ts';
-import { offline } from '../lib/offline.svelte.ts';
+import { mushaf, offline, recitations } from '../lib/offline.svelte.ts';
 import { redraw } from '../lib/pager.ts';
 import { repaint } from '../lib/paint.ts';
 import { type Cues, PAGES, prefs, STYLES, save } from '../lib/prefs.svelte.ts';
+import { stop } from '../lib/qari.svelte.ts';
+import { QARIS, type Qari } from '../lib/qaris.ts';
 import { sources } from '../lib/sources.ts';
 import { setStyle } from '../lib/surface.ts';
 import { LEGEND } from '../lib/tajwid.ts';
@@ -35,22 +37,38 @@ const langs: [Lang, string][] = [
 ];
 let sure = $state(false); // clearing cannot be undone, so it takes two taps
 
-const awayNote = $derived(
-	offline.saved === PAGES
-		? t().awayAll
-		: offline.state === 'getting'
-			? t().awayPart(offline.saved)
-			: offline.state === 'full'
-				? t().awayFull
-				: offline.state === 'failed'
-					? t().awayFail
-					: t().awayHint(prefs.tajwid ? 175 : 125),
+const awayNote = $derived(noteOf(mushaf, t().awayAll, t().awayHint(prefs.tajwid ? 175 : 125)));
+const recitation = $derived(recitations[prefs.qari]);
+const recitedNote = $derived(
+	noteOf(recitation, t().keptAll, t().keptHint(QARIS.find((x) => x.id === prefs.qari)!.mb)),
 );
+let removing = $state(false);
+function noteOf(x: typeof mushaf, all: string, hint: string) {
+	if (x.saved === PAGES) return all;
+	if (x.state === 'getting') return t().awayPart(x.saved);
+	return x.state === 'full' ? t().awayFull : x.state === 'failed' ? t().awayFail : hint;
+}
+function choose(qari: Qari) {
+	stop();
+	removing = false;
+	prefs.qari = qari;
+	save();
+	void recitation.count();
+}
+async function remove() {
+	if (!removing) {
+		removing = true;
+		return;
+	}
+	removing = false;
+	stop();
+	await recitation.remove();
+}
 
 async function speak(lang: Lang) {
 	prefs.lang = lang;
 	save();
-	void offline.count();
+	void mushaf.count();
 	await tick();
 	els.settings.querySelector<HTMLInputElement>(`[name=lang][value=${lang}]`)?.focus();
 }
@@ -58,7 +76,7 @@ function colour(on: boolean) {
 	prefs.tajwid = on;
 	save();
 	redraw();
-	void offline.count();
+	void mushaf.count();
 }
 function mark(on: boolean) {
 	prefs.marks = on;
@@ -83,6 +101,14 @@ function clear() {
 	<input type="checkbox" role="switch" {name} checked={on} aria-checked={on} onchange={(e) => set(e.currentTarget.checked)} />
 {/snippet}
 
+{#snippet get(x: typeof mushaf)}
+	{#if x.state === 'getting'}
+		<button type="button" class="act" onclick={() => x.stop()}>{t().awayStop}</button>
+	{:else if x.saved < PAGES}
+		<button type="button" class="act" onclick={() => x.download()}>{t().awayGet}</button>
+	{/if}
+{/snippet}
+
 <dialog
 	id="settings"
 	closedby="any"
@@ -92,6 +118,7 @@ function clear() {
 	bind:this={els.settings}
 	onclose={() => {
 		sure = false;
+		removing = false;
 	}}
 	{@attach outside}
 >
@@ -143,6 +170,14 @@ function clear() {
 			<span>{weak.count ? words(weak.count) : t().none}</span>
 			{#if weak.count}<button type="button" data-clear onclick={clear}>{sure ? t().sure : t().clear}</button>{/if}
 		</p>
+		<div class="row" role="radiogroup" aria-labelledby="qari-label">
+			<span id="qari-label">{t().qari}</span>
+			<div class="seg">
+				{#each QARIS as { id }}
+					<label><input type="radio" name="qari" value={id} checked={prefs.qari === id} onchange={() => choose(id)} /><span>{t().short[id]}</span></label>
+				{/each}
+			</div>
+		</div>
 		{#if canListen}
 			<div class="row" role="radiogroup" aria-labelledby="cues-label" aria-describedby="cues-hint">
 				<span><span id="cues-label">{t().cues}</span><small class="hint" id="cues-hint">{t().cuesHint}</small></span>
@@ -161,11 +196,14 @@ function clear() {
 		{#if offline.able}
 			<div class="row" id="away">
 				<span>{t().away}<small class="hint" role="status">{awayNote}</small></span>
-				{#if offline.state === 'getting'}
-					<button type="button" class="act" onclick={() => offline.stop()}>{t().awayStop}</button>
-				{:else if offline.saved < PAGES}
-					<button type="button" class="act" onclick={() => offline.download()}>{t().awayGet}</button>
-				{/if}
+				{@render get(mushaf)}
+			</div>
+			<div class="row" id="recited">
+				<span>{t().kept}<small class="hint" role="status">{recitedNote}</small></span>
+				<span class="acts">
+					{@render get(recitation)}
+					{#if recitation.any && recitation.state !== 'getting'}<button type="button" class="act" onclick={remove}>{removing ? t().removeSure : t().remove}</button>{/if}
+				</span>
 			</div>
 		{/if}
 		<section class="sources">

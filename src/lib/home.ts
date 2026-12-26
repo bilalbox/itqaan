@@ -4,6 +4,7 @@ import { els } from './dom.ts';
 import { quiet } from './listen.svelte.ts';
 import { dismiss } from './menu.svelte.ts';
 import { prefs, save } from './prefs.svelte.ts';
+import { stop } from './qari.svelte.ts';
 import { close } from './surface.ts';
 import { hideTip, ui } from './ui.svelte.ts';
 
@@ -16,6 +17,7 @@ function show(home: boolean) {
 		dismiss();
 		hideTip();
 		quiet();
+		stop();
 		els.settings.close();
 	}
 	ui.strip = false;

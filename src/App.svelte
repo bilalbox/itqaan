@@ -12,10 +12,11 @@ import { by, refOf, t } from './lib/i18n.ts';
 import { quiet } from './lib/listen.svelte.ts';
 import { chooser, dismiss } from './lib/menu.svelte.ts';
 import { notes } from './lib/notes.svelte.ts';
-import { offline } from './lib/offline.svelte.ts';
+import { mushaf as kept, recitations } from './lib/offline.svelte.ts';
 import { buildPager, fill, goPage, onPages, pageEl } from './lib/pager.ts';
 import { prefs } from './lib/prefs.svelte.ts';
 import { handlePresses } from './lib/press.ts';
+import { player, stop } from './lib/qari.svelte.ts';
 import { setMode, step } from './lib/review.ts';
 import { close } from './lib/surface.ts';
 import { applyTheme, onNight } from './lib/theme.ts';
@@ -58,7 +59,8 @@ function settings() {
 	close();
 	ui.strip = false;
 	els.settings.showModal();
-	void offline.count();
+	void kept.count();
+	void recitations[prefs.qari].count();
 	if (prefs.listened) connect().catch(() => {}); // for the choice about sharing recordings
 	els.settings.scrollTop = 0;
 }
@@ -75,6 +77,7 @@ function onkeydown(e: KeyboardEvent) {
 	} else if (e.key === 'Escape') {
 		if (chooser.now) dismiss();
 		else if (notes.sel) close();
+		else if (player.k) stop();
 		else ui.strip = false;
 	} else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
 		e.preventDefault();
@@ -114,7 +117,9 @@ function onresize() {
 		</div>
 	{/if}
 	<Bar />
-	{#if ui.trail && !ui.strip}
+	{#if player.k && !ui.strip}
+		<button id="playing" aria-label={t().stopQari} onclick={stop}><Icon name="stop" />{t().qaris[prefs.qari]}</button>
+	{:else if ui.trail && !ui.strip}
 		<button id="back" onclick={goBack}><Icon name="prev" />{refOf(ui.trail.k)}</button>
 	{/if}
 </div>

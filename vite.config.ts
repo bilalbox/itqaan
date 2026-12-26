@@ -49,7 +49,7 @@ export default defineConfig({
 					{
 						// the text may be corrected in a later version: show the saved page, and fetch the new one for next time
 						urlPattern: ({ url, sameOrigin }) =>
-							sameOrigin && /\/data\/(id\/)?p\d+\.json$/.test(url.pathname),
+							sameOrigin && /\/data\/(\w+\/)?p\d+\.json$/.test(url.pathname),
 						handler: 'StaleWhileRevalidate',
 						options: { cacheName: CACHE.data },
 					},

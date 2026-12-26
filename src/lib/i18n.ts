@@ -8,6 +8,12 @@ export const JUZ =
 		',',
 	);
 
+/** "460 MB", "1.2 GB" */
+const size = (mb: number) => {
+	const [n, ar, other] = mb < 1000 ? [mb, 'م.ب', 'MB'] : [Math.round(mb / 100) / 10, 'ج.ب', 'GB'];
+	return prefs.lang === 'ar' ? `${arNum(n)} ${ar}` : `${n.toLocaleString(prefs.lang)} ${other}`;
+};
+
 const ar = {
 	find: 'بحث',
 	findWhat: 'سورة أو صفحة أو كلمات من آية',
@@ -51,6 +57,18 @@ const ar = {
 	ping: 'أسمعني نغمتها',
 	cues: 'الأصوات أثناء الاستماع',
 	cuesHint: 'نغمة حين تسقط كلمة أو تشتبه بغيرها، فلا تحتاج إلى النظر',
+	play: 'أسمعني من هذه الآية',
+	playWords: 'أسمعني القارئ',
+	stopQari: 'أوقف التلاوة',
+	noQari: 'تعذّر تشغيل التلاوة. تحقّق من الاتصال.',
+	qari: 'القارئ',
+	qaris: { akhdar: 'إبراهيم الأخضر', husary: 'محمود خليل الحصري' },
+	short: { akhdar: 'الأخضر', husary: 'الحصري' },
+	kept: 'التلاوة بلا اتصال',
+	keptHint: (mb: number) => `ما سمعته محفوظ. لتنزيل التلاوة كاملة: ${size(mb)} تقريبًا.`,
+	keptAll: 'التلاوة كاملة محفوظة في هذا الجهاز',
+	remove: 'احذف',
+	removeSure: 'اضغط ثانيةً للحذف',
 	silent: 'صامت',
 	pings: 'نغمات',
 	cue: { start: 'بدأ الاستماع', stop: 'توقّف', skip: 'كلمة متروكة', swap: 'كما في آية أخرى', right: 'صُحّحت' },
@@ -143,6 +161,18 @@ const en: typeof ar = {
 	ping: 'Play its sound',
 	cues: 'Sounds while listening',
 	cuesHint: 'A ping for a word left out or swapped, so you needn’t look',
+	play: 'Play from this ayah',
+	playWords: 'Hear the reciter',
+	stopQari: 'Stop the recitation',
+	noQari: 'The recitation couldn’t play. Check your connection.',
+	qari: 'Reciter',
+	qaris: { akhdar: 'Ibrahim al-Akhdar', husary: 'Mahmoud Khalil al-Husary' },
+	short: { akhdar: 'al-Akhdar', husary: 'al-Husary' },
+	kept: 'The recitation offline',
+	keptHint: (mb: number) => `What you’ve heard is saved. All of it is about ${size(mb)} to download.`,
+	keptAll: 'The whole recitation is saved on this device',
+	remove: 'Remove',
+	removeSure: 'Tap again to remove',
 	silent: 'Silent',
 	pings: 'Pings',
 	cue: {
@@ -242,6 +272,19 @@ const id: typeof ar = {
 	ping: 'Putar bunyinya',
 	cues: 'Bunyi saat mendengarkan',
 	cuesHint: 'Bunyi untuk kata yang terlewat atau tertukar, jadi Anda tak perlu melihat',
+	play: 'Putar dari ayat ini',
+	playWords: 'Dengarkan qari',
+	stopQari: 'Hentikan bacaan',
+	noQari: 'Bacaan gagal diputar. Periksa sambungan Anda.',
+	qari: 'Qari',
+	qaris: { akhdar: 'Ibrahim al-Akhdar', husary: 'Mahmud Khalil al-Husary' },
+	short: { akhdar: 'al-Akhdar', husary: 'al-Husary' },
+	kept: 'Bacaan luring',
+	keptHint: (mb: number) =>
+		`Yang pernah didengar sudah tersimpan. Seluruhnya sekitar ${size(mb)} untuk diunduh.`,
+	keptAll: 'Seluruh bacaan tersimpan di perangkat ini',
+	remove: 'Hapus',
+	removeSure: 'Ketuk lagi untuk menghapus',
 	silent: 'Senyap',
 	pings: 'Bunyi',
 	cue: {

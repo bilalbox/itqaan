@@ -1,3 +1,4 @@
+import { QARIS, type Qari } from './qaris.ts';
 import type { Facet, Lang, NotesStyle } from './types.ts';
 
 export type Cues = 'silent' | 'pings';
@@ -15,6 +16,8 @@ export interface Prefs {
 	listened: boolean;
 	/** what is heard while being listened to: nothing, or a ping for a word left out or swapped */
 	cues: Cues;
+	/** whose recording is played */
+	qari: Qari;
 	page: number;
 	/** was last at home, the search, and not in the mushaf */
 	home: boolean;
@@ -38,6 +41,7 @@ export function readPrefs(text: string | null): Prefs {
 		marks: true,
 		listened: false,
 		cues: 'silent',
+		qari: 'akhdar',
 		page: 1,
 		home: true,
 		held: false,
@@ -52,6 +56,7 @@ export function readPrefs(text: string | null): Prefs {
 	if (o.theme === 'light' || o.theme === 'dark') p.theme = o.theme;
 	p.notes = STYLES.find((x) => x === o.notes) ?? p.notes;
 	if (o.cues === 'pings') p.cues = 'pings';
+	p.qari = QARIS.find((x) => x.id === o.qari)?.id ?? p.qari;
 	p.facet = FACETS.find((x) => x === o.facet) ?? p.facet;
 	for (const k of ['tajwid', 'marks', 'listened', 'held'] as const) {
 		const v = o[k];

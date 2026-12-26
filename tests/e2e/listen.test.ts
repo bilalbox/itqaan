@@ -26,6 +26,15 @@ const start = async (...args: string[]) => {
 };
 base.beforeAll(() => start());
 base.afterAll(() => browser?.close());
+// or they go on listening, and take the computer from the next
+base.afterEach(() =>
+	Promise.all(
+		browser
+			.pages()
+			.slice(1)
+			.map((p) => p.close()),
+	),
+);
 /** a page listening to a recording, with this many ayat of page 9 already shown */
 async function recite(file: string, shown: number) {
 	const app = new App(await browser.newPage());
@@ -121,6 +130,85 @@ base('a recitation is followed, and only what was wrong in it is pointed out', a
 			expect(await turn.flags()).toEqual([]);
 		})(),
 	]);
+});
+
+base('the qari is not taken for the reader', async () => {
+	const app = new App(await browser.newPage());
+	const { page } = app;
+	await page.goto('/privacy/');
+	await page.evaluate(() => localStorage.clear()); // the test before went on to another page
+	await page.route('https://everyayah.com/**', (r) =>
+		r.fulfill({
+			path: 'tests/audio/akhdar-059.mp3',
+			contentType: 'audio/mpeg',
+			headers: { 'access-control-allow-origin': '*' },
+		}),
+	);
+	await app.microphone('tests/audio/slips.wav');
+	// what the page plays reaches its own microphone, as it does from a loudspeaker; and the reader stops while it plays
+	await page.addInitScript(() => {
+		const w = window as unknown as { heard: number; from: AudioBufferSourceNode; gate: GainNode };
+		w.heard = 0;
+		const make = AudioContext.prototype.createMediaStreamDestination;
+		AudioContext.prototype.createMediaStreamDestination = function () {
+			const to = make.call(this);
+			const Plain = window.Audio;
+			window.Audio = function (this: unknown) {
+				const a = new Plain();
+				to.context instanceof AudioContext && to.context.createMediaElementSource(a).connect(to);
+				a.addEventListener('playing', () => a.src.startsWith('blob:') && w.heard++);
+				return a;
+			} as unknown as typeof Audio;
+			return to;
+		};
+		const source = AudioContext.prototype.createBufferSource;
+		AudioContext.prototype.createBufferSource = function () {
+			w.from = source.call(this);
+			w.gate = this.createGain();
+			const { from, gate } = w;
+			from.connect = (to: AudioNode | AudioParam) => {
+				(AudioNode.prototype.connect as (to: AudioNode) => AudioNode).call(from, gate);
+				gate.connect(to as AudioNode);
+				return to as AudioNode & undefined;
+			};
+			return from;
+		};
+	});
+	await app.open({ lang: 'en' });
+	await app.choose('review');
+	await app.plus();
+	await app.listen();
+	await expect.poll(() => app.flags(), { timeout: 60_000 }).toEqual(['2:59/2']);
+	const pace = (x: number) =>
+		page.evaluate((x) => {
+			const w = window as unknown as { from: AudioBufferSourceNode; gate: GainNode };
+			w.from.playbackRate.value = x;
+			w.gate.gain.value = x; // stopped, it would hold its last sample, which is not silence
+		}, x);
+	await pace(0);
+	await app.wait(2500);
+	const before = await said(app, '2:60');
+	await app.word('2:59', 2).click();
+	await page.click('[data-r=qari]');
+	await expect.poll(() => page.evaluate(() => (window as unknown as { heard: number }).heard)).toBe(1);
+	await app.wait(700); // what the reader was saying dies away
+	let loudest = 0;
+	for (let i = 0; i < 40; i++) {
+		loudest = Math.max(
+			loudest,
+			Number(await page.locator('[data-ear]').evaluate((e) => e.style.getPropertyValue('--lv'))),
+		);
+		await app.wait(100);
+	}
+	expect(loudest, 'the listener is given silence').toBeLessThan(0.05);
+	expect(await said(app, '2:60'), 'nothing is recited meanwhile').toBe(before);
+	expect(await app.flags(), 'and he does not put it right for the reader').toEqual(['2:59/2']);
+	await expect(page.locator('[data-ear]')).toHaveAttribute('data-ear', 'on');
+	await pace(1);
+	await expect
+		.poll(() => said(app, '2:60'), { message: 'then the reader is followed again', timeout: 30_000 })
+		.toBeGreaterThan(before + 6);
+	await page.close();
 });
 
 base('stopping while it is getting ready, listening again, and when the mode changes', async () => {

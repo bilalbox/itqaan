@@ -46,6 +46,22 @@ export async function loadIndex() {
 }
 export const mushafIndex = () => index!;
 
+/** the ayah after this one, or null after the last */
+export function following(k: AyahKey): AyahKey | null {
+	const [s, a] = k.split(':').map(Number);
+	if (a < index!.surahs[s - 1][2]) return `${s}:${a + 1}`;
+	return s < index!.surahs.length ? `${s + 1}:1` : null;
+}
+/** the ayat of a page: none runs over onto the next */
+export function ayatOf(p: number): AyahKey[] {
+	const { pages } = index!;
+	const next = pages[p] && `${pages[p].s}:${pages[p].a}`;
+	const all: AyahKey[] = [];
+	for (let k: AyahKey | null = `${pages[p - 1].s}:${pages[p - 1].a}`; k && k !== next; k = following(k))
+		all.push(k);
+	return all;
+}
+
 const sizes = new Map<string, number>();
 /** how many words an ayah has, once its page has been asked for */
 export const ayahSize = (k: string) => sizes.get(k) ?? 0;
@@ -59,6 +75,11 @@ const indonesian = recent<Record<AyahKey, string>>(40, async (p) => (await get(i
 export const indonesianFile = (p: number | string) => `data/id/p${p}.json`;
 /** The Mukhtasar in Indonesian, for the ayat of a page: fetched only for those who read it. */
 export const indonesianTafsir = (p: number) => indonesian(String(p));
+/** When each word of an ayah begins and ends, one after the other, in hundredths of a second. */
+export type Times = Record<AyahKey, number[]>;
+export const timesFile = (qari: string, p: number | string) => `data/${qari}/p${p}.json`;
+const times = recent<Times>(12, async (file) => (await get(file)).json());
+export const timesOf = (qari: string, p: number) => times(timesFile(qari, p));
 const text = recent<Text>(1, async (file) => buildText(await (await get(file)).json()));
 /** the whole mushaf, to search in */
 export const mushafText = () => text('data/text.json');
