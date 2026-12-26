@@ -1,6 +1,7 @@
 // Listens to a recitation with one model. While the reader recites, what it hears only places them in the text. When they stop at
-// the end of an ayah the take ends there, judge.ts looks at the whole of it, and the next take begins in that same silence. The
-// model and the judge are handed in, so that tests can stand in for them.
+// the end of an ayah, or pause inside one, the take ends there, judge.ts looks at the whole of it, and the next take begins in that
+// same silence: so a reader who pauses is told, and can go back and put it right. The model and the judge are handed in, so that
+// tests can stand in for them.
 import type { Head } from './feedback.ts';
 import { Follower, FRAME, type Heard, type Swap, type Word } from './follower.ts';
 import type { Slip } from './judge.ts';
@@ -25,6 +26,10 @@ export interface Take {
 	swaps: Swap[];
 	/** the word it should begin with, when the reader is going on from the take before */
 	from?: number;
+	/** the reader stopped by themselves, and was not cut off */
+	paused?: boolean;
+	/** something else was said after the last word heard */
+	stray?: boolean;
 }
 export interface Text {
 	/** how the words sound */
@@ -62,6 +67,8 @@ export interface Listening {
 }
 
 const QUIET = 0.3; // seconds of silence that end an ayah
+const PAUSE = 0.7; // and that end a take inside one
+const SETTLED = 15; // frames into a pause at which the last word is over: less than PAUSE, so nothing said after it
 const LEAD = 12; // frames kept before the first word of a take
 const IDLE = 1500; // frames with nothing of the text in them, after which a take begins again
 const LONG = 15_000; // the longest take, in frames: the SDK allows 20 minutes
@@ -74,6 +81,10 @@ interface Open {
 	samples: number;
 	frames: number;
 	heard: Heard[];
+	/** which take this is, in order */
+	n: number;
+	paused: boolean;
+	stray: boolean;
 	/** the word it should begin with, if it goes on from the take before */
 	from?: number;
 	/** how far the sound was behind the clock when it began */
@@ -95,6 +106,9 @@ export class Listener {
 	#stopped = false;
 	#late = false;
 	#lags: number[] = [];
+	#takes = 0;
+	/** the last take each word was said in */
+	#saidIn = new Map<number, number>();
 
 	constructor(to: Listening) {
 		this.#to = to;
@@ -117,6 +131,7 @@ export class Listener {
 	seek(pos: number, turn: number) {
 		this.#turn = turn;
 		this.#follower.seek(pos, 0);
+		this.#saidIn.clear();
 		const old = this.#take;
 		this.#next(async () => {
 			if (old && !old.over) await this.#drop(old);
@@ -151,6 +166,7 @@ export class Listener {
 				const rest = h.get('log_probs');
 				if (rest) this.#hear(take, this.#follower.push(rest.values.slice(take.frames * rest.classes)));
 				this.#hear(take, this.#follower.end());
+				take.stray = this.#follower.stray;
 				this.#looker(take)(h, rest?.frames ?? 0);
 			} catch (e) {
 				console.warn('listen: the last take', e);
@@ -185,6 +201,9 @@ export class Listener {
 					samples: 0,
 					frames: 0,
 					heard: [],
+					n: ++this.#takes,
+					paused: false,
+					stray: false,
 					from: goesOn ? this.#follower.pos : undefined,
 					lag: this.#lag(),
 					over: false,
@@ -214,14 +233,14 @@ export class Listener {
 	#hear(take: Open, heard: Heard[]) {
 		if (!heard.length) return;
 		take.heard.push(...heard);
+		for (const h of heard) if (h.type === 'word') this.#saidIn.set(h.i, take.n);
 		const events = heard.flatMap((h): Event[] => (h.type === 'word' ? [{ type: 'word', i: h.i }] : []));
 		if (events.length) this.#to.onHeard(events, this.#turn);
 	}
-	/** Has the reader stopped at the end of an ayah? Then the take ends. */
+	/** Has the reader stopped at the end of an ayah, or paused inside one? Then the take ends. */
 	#end(take: Open) {
-		const last = take.heard.at(-1);
 		const perFrame = this.#to.rate / 25;
-		if (!last) {
+		if (!take.heard.length) {
 			if (take.frames < IDLE) return;
 			this.#next(async () => {
 				await this.#drop(take);
@@ -229,13 +248,27 @@ export class Listener {
 			});
 			return;
 		}
-		const next = last.i + (last.type === 'swap' ? last.n : 1);
-		const whole = this.#text.words[next]?.a ?? true;
 		const heardTo = Math.min(take.samples, take.frames * perFrame);
-		const quiet = whole ? silence(take.audio, this.#to.rate, (last.t1 - 2) * perFrame, heardTo) : null;
+		const stop = () => {
+			const last = take.heard.at(-1)!;
+			const next = last.i + (last.type === 'swap' ? last.n : 1);
+			const whole = this.#text.words[next]?.a ?? true;
+			const from = (last.t1 - 2) * perFrame;
+			return { whole, at: silence(take.audio, this.#to.rate, from, heardTo, whole ? QUIET : PAUSE) };
+		};
+		let { whole, at: quiet } = stop();
+		if (quiet !== null && !whole) {
+			const n = take.heard.length;
+			this.#hear(take, this.#follower.settle(Math.floor(quiet / perFrame) + SETTLED));
+			if (this.#follower.unsure)
+				quiet = null; // where they are is not clear yet
+			else if (take.heard.length > n) ({ whole, at: quiet } = stop());
+		}
 		if (quiet === null && take.frames < LONG) return;
 		const at = quiet ?? heardTo;
 		take.over = true;
+		take.paused = quiet !== null;
+		take.stray = this.#follower.stray;
 		const look = this.#looker(take);
 		this.#next(async () => {
 			const h = await take.session.finish().catch(async (e) => {
@@ -295,16 +328,24 @@ export class Listener {
 			words: words.slice(lo, hi + 1),
 			swaps: near.map((n) => ({ ...swaps[n], i: swaps[n].i - lo })),
 			from: take.from === undefined ? undefined : take.from - lo,
+			paused: take.paused,
+			stray: take.stray,
 		};
 		this.#judging = this.#judging.then(async () => {
 			try {
-				const slips = await this.#to.judge(part);
+				const found = await this.#to.judge(part);
+				// said again in a later take, before this answer came: that take tells how it was
+				const since = (i: number) => (this.#saidIn.get(i + lo) ?? 0) > take.n;
+				const slips = found.filter((s) => {
+					const n = s.type === 'swap' ? s.n : 1;
+					return !Array.from({ length: n }, (_, d) => since(s.i + d)).every(Boolean);
+				});
 				const events: Event[] = [];
 				const known = new Set(heard.flatMap((x) => (x.type === 'word' ? [x.i] : [])));
-				for (const s of slips) {
+				for (const s of found) {
 					if (s.type === 'sound') continue;
 					for (let d = 0; d < (s.type === 'swap' ? s.n : 1); d++) known.add(s.i + d);
-					events.push({ ...s, i: s.i + lo });
+					if (slips.includes(s)) events.push({ ...s, i: s.i + lo });
 				}
 				// passed over while following, but the whole take says they were there
 				const passed = (a: number, b: number) => {
@@ -350,7 +391,13 @@ function join(xs: Float32Array[]): Float32Array {
 	return out;
 }
 /** The sample where the first silence from `from` on begins, if it is long enough to be a stop. */
-export function silence(audio: Float32Array[], rate: number, from: number, to: number): number | null {
+export function silence(
+	audio: Float32Array[],
+	rate: number,
+	from: number,
+	to: number,
+	least = QUIET,
+): number | null {
 	const x = join(audio).subarray(0, to);
 	const hop = Math.round(rate / 50);
 	const n = Math.floor(x.length / hop);
@@ -365,7 +412,7 @@ export function silence(audio: Float32Array[], rate: number, from: number, to: n
 	const hush = Math.min(loud * 0.25, Math.max(loud * 0.1, by[Math.floor(n * 0.04)] * 2.2)); // allows for an echoing room
 	for (let i = Math.max(0, Math.floor(from / hop)), run = 0; i < n; i++) {
 		run = rms[i] < hush || !loud ? run + 1 : 0;
-		if (run >= QUIET * 50) return (i - run + 1) * hop;
+		if (run >= least * 50) return (i - run + 1) * hop;
 	}
 	return null;
 }

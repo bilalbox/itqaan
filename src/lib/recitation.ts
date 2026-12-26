@@ -154,12 +154,12 @@ export class Recitation {
 				this.#said.add(x);
 				continue;
 			}
-			if (r.words.every((s) => !this.isHidden(s.k, s.w))) continue; // already out: a repeat proves nothing
+			// already out, or already asked about: a repeat proves nothing
+			if (r.words.every((s) => !this.isHidden(s.k, s.w) || this.check(s.k, s.w))) continue;
 			const prev = r.words.map((s) => this.#asItWas(id(s.k, s.w)));
 			for (const s of r.words) {
 				touched.add(s.k);
-				this.#said.add(id(s.k, s.w));
-				this.#question(s, { alt: r.alt }, prev);
+				this.#question(s, { alt: r.alt }, prev); // still hidden: the reader may yet remember it
 			}
 			const what = this.#miss(
 				r.words[0].k,
@@ -168,12 +168,23 @@ export class Recitation {
 			out.slips++;
 			out.first ||= what === 'first';
 		}
-		for (const k of touched) {
-			const n = this.#size(k);
-			if (n && Array.from({ length: n }, (_, w) => w).every((w) => this.isSaid(k, w))) this.#shown.add(k);
-		}
+		for (const k of touched) this.#settle(k);
 		this.#changed();
 		return out;
+	}
+	/** Once the end of an ayah is reached its marked gaps are shown; once all its words are, it is revealed. */
+	#settle(k: AyahKey) {
+		const ws = Array.from({ length: this.#size(k) }, (_, w) => w);
+		if (!ws.length) return;
+		const out = (w: number) => this.isSaid(k, w) || !!this.check(k, w);
+		if (out(ws.length - 1)) for (const w of ws) if (this.check(k, w)) this.#said.add(id(k, w));
+		if (ws.every((w) => this.isSaid(k, w))) this.#shown.add(k);
+	}
+	/** A marked gap was tapped: the word is shown, and the question stays. */
+	uncover(k: AyahKey, w: number) {
+		this.#said.add(id(k, w));
+		this.#settle(k);
+		this.#changed();
 	}
 	/** Letters and vowels that sounded otherwise, in words already said: known once the ayah is over. */
 	doubted(k: AyahKey, words: { word: number; heard: string; was: string }[]): Heard {
@@ -191,6 +202,7 @@ export class Recitation {
 	takeBack(check: Check) {
 		for (const { id: x, mark, tried } of check.prev) {
 			this.#checks.delete(x);
+			this.#said.add(x);
 			if (tried) continue;
 			this.#weak.set(x, mark);
 			this.#tried.delete(x);

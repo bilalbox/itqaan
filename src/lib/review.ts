@@ -95,6 +95,8 @@ export function hideFrom(k: string) {
 
 // ---------------------------------------------------------------- a possible slip is a question, not a verdict
 export function checkMenu(el: HTMLElement) {
+	// a gap: the first tap shows the word, the next asks about it
+	if (el.classList.contains('hid')) return recitation.uncover(el.dataset.k!, Number(el.dataset.w));
 	const id = `${el.dataset.k}/${el.dataset.w}`;
 	const check = recitation.check(el.dataset.k!, Number(el.dataset.w));
 	if (!check) return;

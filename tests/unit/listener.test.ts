@@ -54,7 +54,7 @@ const hear = (x: Float32Array): Head => {
 	return { frames, classes: 38, values };
 };
 
-function begin(swaps: Swap[] = [], pos = 0) {
+function begin(swaps: Swap[] = [], pos = 0, slow = 0) {
 	const log = {
 		live: [] as Event[],
 		judged: [] as Event[],
@@ -111,7 +111,10 @@ function begin(swaps: Swap[] = [], pos = 0) {
 	const listener = new Listener({
 		rate: 16000,
 		open,
-		judge: async (take) => judge({ ...take, calibration, context: 'c16_l64' }),
+		judge: async (take) => {
+			if (slow) await new Promise((ok) => setTimeout(ok, slow));
+			return judge({ ...take, calibration, context: 'c16_l64' });
+		},
 		onHeard: (e) => log.live.push(...e),
 		onJudged: (e) => log.judged.push(...e),
 		onSounds: (s) => log.sounds.push(...s),
@@ -159,6 +162,94 @@ test('the first word of the next ayah left out', async () => {
 	const x = begin();
 	await x.recite([...quiet(10), ...say(0, 1, 2, 3, 4), ...quiet(20), ...say(6, 7, 8), ...quiet(20)]);
 	expect(x.log.judged).toEqual([{ type: 'skip', i: 5 }]);
+});
+
+test('at a pause inside an ayah, what was left out is pointed out, and going back to it is followed', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0, 1, 3), ...quiet(30)]);
+	expect(x.log.judged).toEqual([{ type: 'skip', i: 2 }]);
+	await x.recite([...say(2, 3, 4), ...quiet(20)]);
+	await x.listener.stop();
+	expect(x.live()).toEqual([0, 1, 3, 2, 3, 4]);
+	expect([x.log.judged.length, x.log.sounds, x.errors]).toEqual([1, [], []]);
+	expect([x.log.most, x.log.open]).toEqual([1, 0]);
+});
+
+test('a correct reader who pauses and goes on, or takes a run at it again, is told nothing', async () => {
+	for (const again of [say(3, 4), say(2, 3, 4), say(1, 2, 3, 4), say(0, 1, 2, 3, 4)]) {
+		const x = begin();
+		await x.recite([...quiet(10), ...say(0, 1, 2), ...quiet(30), ...again, ...quiet(20)]);
+		await x.listener.stop();
+		expect(x.live().slice(-2)).toEqual([3, 4]);
+		expect([x.log.judged, x.log.sounds, x.errors]).toEqual([[], [], []]);
+	}
+});
+
+test('a word left out across a pause', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0, 1), ...quiet(30), ...say(3, 4), ...quiet(20)]);
+	expect(x.log.judged).toEqual([{ type: 'skip', i: 2 }]);
+});
+
+test('going straight back to a word left out, with no pause', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0, 1, 3, 2, 3, 4), ...quiet(20)]);
+	expect(x.live()).toEqual([0, 1, 3, 2, 3, 4]);
+	expect([x.log.judged, x.log.sounds]).toEqual([[], []]);
+});
+
+test('going back one word, or saying only the last again: the last time counts', async () => {
+	const x = begin();
+	const third = units([8, I, 9, A]);
+	await x.recite([...quiet(10), ...say(0, 1, 2), ...third, ...quiet(10), ...say(3, 4), ...quiet(20)]);
+	expect([x.live(), x.log.judged, x.log.sounds]).toEqual([[0, 1, 2, 3, 4], [], []]);
+	const y = begin();
+	await y.recite([
+		...quiet(10),
+		...say(0, 1, 2, 3),
+		...units([10, I, 11]),
+		...quiet(5),
+		...say(4),
+		...quiet(30),
+	]);
+	expect([y.live(), y.log.judged, y.log.sounds]).toEqual([[0, 1, 2, 3, 4], [], []]);
+});
+
+test('the last words of an ayah said again after it has been judged are heard', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0, 1, 2, 4), ...quiet(25)]);
+	expect(x.log.judged).toEqual([{ type: 'skip', i: 3 }]);
+	await x.recite([...say(3, 4), ...quiet(30)]);
+	expect(x.live()).toEqual([0, 1, 2, 4, 3, 4]);
+	expect(x.log.judged).toHaveLength(1);
+});
+
+test('a wrong vowel before a pause is pointed out there; what was no word, or was cut short, is laid to no other', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0), ...units([4, I, 5, A]), ...say(2), ...quiet(30)]);
+	expect(x.log.sounds.map((s) => [s.w, s.cls])).toEqual([[1, 'vowel_sub']]);
+	const y = begin();
+	await y.recite([...quiet(10), ...say(0, 1), ...units([6, I, 7]), ...quiet(30)]);
+	expect([y.live(), y.log.judged, y.log.sounds]).toEqual([[0, 1], [], []]);
+	const z = begin();
+	await z.recite([...quiet(10), ...say(0, 1), ...units([6, A]), ...quiet(30), ...say(2, 3, 4), ...quiet(20)]);
+	expect(z.live().slice(-3)).toEqual([2, 3, 4]);
+	expect([z.log.judged, z.log.sounds]).toEqual([[], []]);
+});
+
+test('put right before the answer comes: nothing is said', async () => {
+	const x = begin([], 0, 400);
+	await x.recite([...quiet(10), ...say(0, 1, 3), ...quiet(30), ...say(2, 3, 4), ...quiet(20)]);
+	await x.listener.stop();
+	expect(x.live()).toEqual([0, 1, 3, 2, 3, 4]);
+	expect(x.log.judged).toEqual([]);
+});
+
+test('a look-alike wording put right in the same breath is not pointed out', async () => {
+	const x = begin([{ i: 2, n: 1, alts: [{ text: 'other', say: [word(20, 7).say] }] }]);
+	const other = units([20, A, 7, A]);
+	await x.recite([...quiet(10), ...say(0, 1), ...other, ...say(3, 2, 3, 4), ...quiet(20)]);
+	expect(x.log.judged).toEqual([]);
 });
 
 test('starting late is no slip', async () => {

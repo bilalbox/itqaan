@@ -96,3 +96,10 @@ test('older text that arrives last does not replace newer', async () => {
 	expect(await old).toBeNull();
 	expect(script.follows([11])).toBe(true);
 });
+
+test('a marked gap is not where the reader is pointed', async () => {
+	const { script } = begin();
+	await script.aim([9]);
+	script.heard([...words(0, 2), { type: 'skip', i: 2 }, ...words(3, 4)], () => ayahs(9));
+	expect(script.next()).toBe(4);
+});

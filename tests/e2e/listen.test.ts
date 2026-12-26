@@ -68,7 +68,11 @@ base('a recitation is followed, and only what was wrong in it is pointed out', a
 			// two letters this reciter does say are at the edge of what the model hears, and in some runs it misses them
 			const flags = async () => (await slips.flags()).filter((x) => !['2:60/9', '2:60/10'].includes(x));
 			await expect.poll(flags).toEqual(['2:59/2', '2:60/8']);
-			await slips.word('2:60', 8).click();
+			const gap = slips.word('2:60', 8);
+			await expect(gap, 'the ayah is not over: the word is marked, and not given away').toHaveClass(/hid/);
+			await gap.click();
+			await expect(gap, 'a tap shows it').not.toHaveClass(/hid/);
+			await gap.click();
 			await expect(slips.chooser(), 'it says what it heard').toContainText('بَجَ');
 			await slips.page.click('[data-r=fine]');
 			await slips.wait(300);

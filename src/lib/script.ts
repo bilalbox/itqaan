@@ -64,9 +64,11 @@ export class Script {
 		const { k } = this.#items[i];
 		return this.#items.some((x) => x.k === k && !this.#recitation.isHidden(k, x.w));
 	}
-	/** where the first word still hidden stands */
+	/** where the first word still hidden stands; a gap already asked about is behind the reader */
 	next(): number {
-		const i = this.#items.findIndex((x) => this.#recitation.isHidden(x.k, x.w));
+		const i = this.#items.findIndex(
+			(x) => this.#recitation.isHidden(x.k, x.w) && !this.#recitation.check(x.k, x.w),
+		);
 		return i < 0 ? this.#items.length : i;
 	}
 	/** Takes the text of the pages on screen. Null when a later aim has replaced this one. */

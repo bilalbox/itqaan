@@ -1,7 +1,7 @@
 # Can a local model check recitation? (measured 2026-12-25)
 
 ## Now: one model, TajweedFormer 4.0.0
-The app listens with Quran Lab's model alone. `src/listen/follower.ts` follows its live output. When the reader stops at the end of an ayah, `src/listen/judge.ts` looks at the whole take: Quran Lab's documented engine at its strict set, plus two additions of our own that use the same likelihoods (a word left out, a look-alike wording said). Scripts: `v4/`, written for a scratch folder.
+The app listens with Quran Lab's model alone. `src/listen/follower.ts` follows its live output. When the reader stops at the end of an ayah, or pauses inside one for 0.7 s, `src/listen/judge.ts` looks at the whole take: Quran Lab's documented engine at its strict set, plus two additions of our own that use the same likelihoods (a word left out, a look-alike wording said). Scripts: `v4/`, written for a scratch folder.
 
 **Following.** 16 recordings of 2:58-2:62 (three reciters, and four spliced test files): every word followed, about 0.4 s after it ends plus the model's own delay. Ordinary readers (RetaSy, 61 clips labelled correct, 220 words): 96.8%.
 
@@ -20,6 +20,22 @@ The app listens with Quran Lab's model alone. `src/listen/follower.ts` follows i
 The flags depend a little on where the model's chunks fall. With 90 and 210 ms of silence put first, six of the recordings still had none of the flags that are shown. In `slips.wav` the h of 2:60/9 and the th of 2:60/10, both said by the reciter, are flagged in some runs and not in others.
 
 A busy device loses sound: with this laptop overloaded, 5 s of 40. A take that has lost more than 80 ms is followed but not judged, and the reader is told.
+
+**Pauses inside an ayah** (2026-12-26, scripts in `pauses/`, the app's own listener with the real model, faster than real time). The engine's thresholds were fitted on whole ayat, so the same recordings were judged both ways. Look-alike wordings were not listened for.
+
+| Correct recitation | Judged at each pause | Judged once, at the end |
+|---|---|---|
+| 2:61, 2:74, 5:3, three reciters, 471 words (looked at while building) | 3 flags | 5 flags |
+| 2:187, 2:255, 24:35, four reciters, 652 words (not looked at before) | 2 flags | 3 flags |
+
+Seven ways of pausing and going back, 10 clips each, cut out of three reciters' 2:187 and 2:255:
+
+- a word left out, then a pause: pointed out in 20 of 20, whether the reader then went back or on;
+- straight back to it with no pause: followed in 10 of 10, and never called left out;
+- a pause, going back two words, or half a word and starting again: every word heard again, none called left out in 40;
+- letters or vowels flagged in 7 of the 70 clips, all of one reciter's, some of it from the cutting.
+
+Not measured: ordinary readers, a phone, and people really correcting themselves. In the word paused on, only a changed vowel is pointed out, as it may have been cut short.
 
 **Planted, caught.** The expected text was changed under real audio, which is easier than a real mistake. Ordinary readers: word left out 146 of 181, letter left out 195 of 208, vowel changed 180 of 191, another word said 204 of 220. Reciters: another word said 268 of 270.
 

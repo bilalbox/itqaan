@@ -20,7 +20,7 @@ export interface Swap {
 }
 /** What was heard. Frames are counted from the start of the listening. */
 export type Heard =
-	| { type: 'word'; i: number; t0: number; t1: number; units: number[] }
+	| { type: 'word'; i: number; t0: number; t1: number; units: number[]; stray?: boolean }
 	| {
 			type: 'swap';
 			i: number;
@@ -30,6 +30,8 @@ export type Heard =
 			t0: number;
 			t1: number;
 			units: number[];
+			/** something else was said just before it: a false start, say */
+			stray?: boolean;
 	  };
 
 // In the model's own log units: how much better the sound must fit something else than the words in order.
@@ -47,6 +49,7 @@ const LAG = 6, // frames before a word counts as finished
 	BACK = 14,
 	AHEAD = 80, // words in reach: a reader may start well into an ayah
 	REST = 12, // frames of silence that settle an ayah's last word
+	NEAR = 3, // words: a reader who puts something right goes back about this far
 	MAX = 300; // the longest window, in frames
 
 interface Unit {
@@ -61,6 +64,10 @@ interface Unit {
 
 export class Follower {
 	pos = 0;
+	/** words were heard that are not certain yet */
+	unsure = false;
+	/** something else was said after the last word heard */
+	stray = false;
 	#words: Word[];
 	#swaps: Swap[];
 	#c: typeof COST;
@@ -81,6 +88,7 @@ export class Follower {
 	/** Points at word i: what follows, from frame at on, is new. */
 	seek(i: number, at: number) {
 		this.pos = i;
+		this.unsure = this.stray = false;
 		this.#rows = [];
 		this.#at = at;
 	}
@@ -130,8 +138,16 @@ export class Follower {
 		}
 		return this.#decode();
 	}
-	#decode(): Heard[] {
-		const F = this.#rows.length;
+	/**
+	 * The reader has paused, and is quiet at this frame: whatever they were saying is over. Without this a word stopped on can stay
+	 * open, as its sounds may also be the beginning of how it sounds when read on.
+	 */
+	settle(frame: number): Heard[] {
+		return this.#decode(Math.min(this.#rows.length, frame - this.#at));
+	}
+	#decode(until?: number): Heard[] {
+		const paused = until !== undefined;
+		const F = until ?? this.#rows.length;
 		if (F < 4) return [];
 		const { a, n, units } = this.#graph();
 		const c = this.#c;
@@ -239,9 +255,17 @@ export class Follower {
 			nodes(t);
 		}
 		let s = 0;
-		for (let i = 1; i < S; i++) if (cur[i] > cur[s]) s = i;
+		for (let i = 1; i < (paused ? 2 * n : S); i++) if (cur[i] > cur[s]) s = i;
 		// walk back: the words along the best path, with the frames they cover
-		const path: { u: Unit; t0: number; t1: number; open: boolean }[] = [];
+		const path: { u: Unit; t0: number; t1: number; open: boolean; stray: boolean }[] = [];
+		let tail = false; // something else was said after the last of them
+		const other = (x: number) => {
+			if (x < n || x >= 2 * n) return;
+			const after = path.at(-1);
+			if (after) after.stray = true;
+			else tail = true;
+		};
+		other(s);
 		let u = s >= 2 * n ? units[owner[s]] : null;
 		let last = F - 1;
 		let open = u !== null; // the last word may still be going on
@@ -251,11 +275,12 @@ export class Follower {
 				s = b;
 				continue;
 			}
-			if (u) path.push({ u, t0: t, t1: last, open });
+			if (u) path.push({ u, t0: t, t1: last, open, stray: false });
 			open = false;
 			if (!t) break;
 			s = via[(t - 1) * n + (-2 - b)];
 			last = t - 1;
+			other(s);
 			u = s >= 2 * n ? units[owner[s]] : null;
 		}
 		path.reverse();
@@ -264,21 +289,28 @@ export class Follower {
 		let keep = done.length;
 		for (let i = 0, x = this.pos; i < done.length; i++) {
 			const far = a + done[i].u.from - x;
-			const jump = far > 3 || far < 0;
-			// another wording may be the last thing said: then a silence settles it
-			const rest = !jump && i === path.length - 1 && F - 1 - done[i].t1 >= REST;
-			let run = 1; // words in a row from here
-			while (i + run < done.length && done[i + run].u.from === done[i + run - 1].u.to) run++;
+			const jump = far > 3 || far < -NEAR;
+			// another wording, or a word said again, may be the last thing said: then a silence settles it
+			const rest = !jump && i === (paused ? done : path).length - 1 && (paused || F - 1 - done[i].t1 >= REST);
+			// words that agree from here: in a row, or with a short way back to put something right
+			let run = 1;
+			while (i + run < done.length) {
+				const step = done[i + run].u.from - done[i + run - 1].u.to;
+				if (step > 0 || step < (jump ? 0 : -NEAR)) break;
+				run++;
+			}
 			if ((far || done[i].u.swap >= 0) && !rest && run < (jump ? 3 : 2)) {
 				keep = i;
 				break;
 			}
 			x = a + done[i].u.to;
 		}
+		this.unsure = keep < done.length;
+		this.stray = tail || keep < path.length;
 		const out: Heard[] = [];
 		let cut = 0;
-		for (const { u, t0, t1 } of done.slice(0, keep)) {
-			const at = { t0: this.#at + t0, t1: this.#at + t1 + 1, units: u.k };
+		for (const { u, t0, t1, stray } of done.slice(0, keep)) {
+			const at = { t0: this.#at + t0, t1: this.#at + t1 + 1, units: u.k, ...(stray ? { stray } : {}) };
 			if (u.swap < 0) out.push({ type: 'word', i: a + u.from, ...at });
 			else out.push({ type: 'swap', i: a + u.from, n: u.to - u.from, swap: u.swap, alt: u.alt, ...at });
 			this.pos = a + u.to;

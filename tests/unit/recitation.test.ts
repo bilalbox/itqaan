@@ -84,6 +84,33 @@ test('a possible slip marks, and taking it back leaves no trace', () => {
 	expect([x.r.check('2:1', 1), x.level('2:1/1')]).toEqual([undefined, 1]);
 });
 
+test('a word left out is marked and stays hidden until it is said', () => {
+	const x = begin();
+	x.r.heard([word(0), slip(1)]);
+	expect([x.r.isHidden('2:1', 1), !!x.r.check('2:1', 1), x.level('2:1/1')]).toEqual([true, true, 1]);
+	expect(x.r.heard([slip(1)]).slips, 'asked once').toBe(0);
+	x.r.heard([word(1)]);
+	expect([x.r.isHidden('2:1', 1), x.r.check('2:1', 1), x.level('2:1/1')]).toEqual([false, undefined, 1]);
+});
+
+test('a marked gap is shown when it is tapped, when it is taken back, or when the ayah is over', () => {
+	const x = begin();
+	x.r.heard([word(0), slip(1)]);
+	x.r.uncover('2:1', 1);
+	expect([x.r.isHidden('2:1', 1), !!x.r.check('2:1', 1), x.moves()]).toEqual([false, true, 0]);
+	const y = begin();
+	y.r.heard([word(0), slip(1)]);
+	y.r.takeBack(y.r.check('2:1', 1)!);
+	expect([y.r.isHidden('2:1', 1), y.level('2:1/1')]).toEqual([false, 0]);
+	const z = begin();
+	z.r.heard([word(0), slip(1)]);
+	z.r.heard([word(2)]);
+	expect([z.r.isShown('2:1'), !!z.r.check('2:1', 1)]).toEqual([true, true]);
+	const late = begin(); // begun at the second word
+	late.r.heard([slip(1), word(2)]);
+	expect([late.r.isHidden('2:1', 0), late.r.isHidden('2:1', 1)]).toEqual([true, false]);
+});
+
 test('taking a slip back keeps what a peek had already marked', () => {
 	const x = begin();
 	x.r.peek('2:1', 1);

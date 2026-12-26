@@ -332,6 +332,9 @@ svg {
 	border-bottom-color: var(--weak);
 	border-bottom-width: 2px;
 }
+.w.hid.check::after {
+	border-bottom: 2px dotted var(--there);
+}
 .stripped .foot {
 	opacity: 0;
 }

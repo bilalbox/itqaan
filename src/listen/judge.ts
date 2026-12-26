@@ -21,10 +21,12 @@ export type Slip =
 
 interface Piece {
 	units: number[];
-	/** the word; -1 for another ayah's wording */
+	/** the word; -1 for another ayah's wording, or a false start */
 	i: number;
 	/** for another ayah's wording: the word it stands in place of */
 	at?: number;
+	/** which of the words heard it is; none for a word the follower passed over */
+	h?: number;
 	/** said as it is at a stop */
 	stop?: boolean;
 }
@@ -35,6 +37,8 @@ export function judge({
 	words,
 	swaps,
 	from,
+	paused,
+	stray,
 	calibration,
 	context,
 	show = SHOW,
@@ -46,6 +50,10 @@ export function judge({
 	swaps: Swap[];
 	/** the word the take should begin with, when the reader is going on from the one before */
 	from?: number;
+	/** the reader stopped by themselves, and was not cut off */
+	paused?: boolean;
+	/** something else was said after the last word heard */
+	stray?: boolean;
 	calibration: Calibration;
 	context: string;
 	show?: string[];
@@ -57,7 +65,7 @@ export function judge({
 	const better = (a: Piece[], b: Piece[]) =>
 		likelihood(heads.log_probs, flat(a)) - likelihood(heads.log_probs, flat(b));
 	let said: Piece[] = heard.map((h, n) => {
-		if (h.type === 'swap') return { units: h.units, i: -1, at: h.i };
+		if (h.type === 'swap') return { units: h.units, i: -1, at: h.i, h: n };
 		// a word sounds as it does at a stop, or after one, only where a pause was heard: otherwise its ending was dropped
 		const { mid, end, start, alone } = words[h.i].say;
 		const opens = !n || h.t0 - heard[n - 1].t1 >= PAUSE;
@@ -69,7 +77,7 @@ export function judge({
 			...(opens && closes ? [alone] : []),
 		];
 		const units = may.find((u) => u.join() === h.units.join()) ?? mid;
-		return { units, i: h.i, stop: units === end || units === alone };
+		return { units, i: h.i, h: n, stop: units === end || units === alone };
 	});
 
 	// another ayah's wording: is it likelier than this one's?
@@ -78,9 +86,9 @@ export function judge({
 		if (h.type !== 'swap') continue;
 		const own = Array.from({ length: h.n }, (_, d) => ({ units: words[h.i + d].say.mid, i: h.i + d }));
 		const text = [...said.slice(0, n), ...own, ...said.slice(n + 1)];
-		if (better(said, text) > margin.swap)
-			out.push({ type: 'swap', i: h.i, n: h.n, alt: swaps[h.swap].alts[h.alt].text });
-		else said = text;
+		if (better(said, text) <= margin.swap) said = text;
+		else if (!own.every((p) => heard.slice(n + 1).some((x) => x.type === 'word' && x.i === p.i)))
+			out.push({ type: 'swap', i: h.i, n: h.n, alt: swaps[h.swap].alts[h.alt].text }); // not put right since
 	}
 	// words passed over
 	const ends = heard.map((h) => h.i + (h.type === 'swap' ? h.n : 1));
@@ -102,6 +110,20 @@ export function judge({
 			else said = text;
 		}
 	}
+	// a false start is part of what was said: without it, its sounds would be laid to the words beside it
+	const tries = heard.flatMap((h, n) => (h.stray ? [n] : []));
+	for (const n of stray ? [...tries, heard.length] : tries) {
+		const at = n < heard.length ? said.findIndex((p) => p.h === n) : said.length;
+		if (at && said[at - 1].h === undefined) continue; // it was the word passed over
+		const next = n ? ends[n - 1] : (from ?? heard[0].i);
+		const begun = words.slice(next, next + 2).flatMap((w) => w.say.mid);
+		let best = said;
+		for (let k = 1; k <= begun.length; k++) {
+			const text = [...said.slice(0, at), { units: begun.slice(0, k), i: -1 }, ...said.slice(at)];
+			if (better(text, best) > 0) best = text;
+		}
+		said = best;
+	}
 	// the words that were said
 	const units = flat(said);
 	const place = said.flatMap((p, n) => p.units.map(() => n));
@@ -111,7 +133,8 @@ export function judge({
 		const p = said[s.word];
 		if (!s.flag || p.i < 0 || last.get(p.i) !== s.word || !show.includes(s.flag.cls)) continue;
 		// the last word of an ayah left unfinished may itself be cut short
-		if (s.word === said.length - 1 && words[p.i + 1] && !words[p.i + 1].a) continue;
+		const unfinished = s.word === said.length - 1 && words[p.i + 1] && !words[p.i + 1].a;
+		if (unfinished && !paused) continue;
 		// an ayah joined to the next: its last word changes, and correctly so
 		if (words[p.i + 1]?.a && s.word < said.length - 1) continue;
 		const slip: Slip = { type: 'sound', i: p.i, cls: s.flag.cls, was: s.window, heard: s.flag.alternative };
@@ -123,6 +146,7 @@ export function judge({
 			slip.cls = 'vowel_sub';
 			slip.was = [...s.window, full];
 		}
+		if (unfinished && slip.cls !== 'vowel_sub') continue; // it lacks sounds, but has no others
 		out.push(slip);
 	}
 	return out;

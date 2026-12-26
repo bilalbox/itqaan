@@ -1,0 +1,4 @@
+import fs from 'node:fs'; const r=JSON.parse(fs.readFileSync(process.argv[2])),by={};
+for(const x of r.sort((a,b)=>a.f<b.f?-1:1)){const [n,,i]=x.f.split('_');const live=x.ev.filter(e=>e.type==='word').map(e=>e.i),fl=x.ev.filter(e=>e.type!=='word').map(e=>e.type==='sound'?`${e.cls}@${e.w}`:`${e.type}@${e.i??e.e}`);
+const o=(by[n]??={n:0,skip:0,clean:0,end:0,back:0,odd:[]});o.n++;if(fl.includes('skip@'+i))o.skip++;if(!fl.length)o.clean++;if(live.includes(+i))o.back++;if(live.at(-1)>=+i+4)o.end++;const extra=fl.filter(f=>f!=='skip@'+i);if(extra.length||live.at(-1)<+i+4||(!live.includes(+i)&&!/^3/.test(n)))o.odd.push(x.f.slice(n.length+1,-4)+' '+live.join()+' '+fl.join(' '))}
+for(const n in by){const o=by[n];console.log(n,'clips',o.n,'| skip flagged',o.skip,'| word i heard',o.back,'| followed to the end',o.end,'| no flags',o.clean);for(const l of o.odd)console.log('     ',l)}
