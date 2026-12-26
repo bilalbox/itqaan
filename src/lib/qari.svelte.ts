@@ -1,6 +1,6 @@
 // A qari's recording: played from an ayah on, with the word being said pointed out, or only for the words of a possible slip.
 import { recited } from './caches.ts';
-import { ayatOf, following, mushafIndex, type Times, timesOf } from './data.ts';
+import { ayatOf, following, mushafIndex, pageData, type Times, timesOf } from './data.ts';
 import { clear, els } from './dom.ts';
 import { pageOf } from './find.ts';
 import { t } from './i18n.ts';
@@ -8,7 +8,7 @@ import { quiet } from './listen.svelte.ts';
 import { notes } from './notes.svelte.ts';
 import { goPage, open } from './pager.ts';
 import { prefs } from './prefs.svelte.ts';
-import { BASMALA, fileOf, opens, type Qari, wordAt } from './qaris.ts';
+import { BASMALA, fileOf, leadIn, opens, type Qari, wordAt } from './qaris.ts';
 import type { AyahKey } from './types.ts';
 import { showTip } from './ui.svelte.ts';
 
@@ -168,18 +168,23 @@ export async function playFrom(first: AyahKey) {
 	}
 }
 
-/** Recites n words of an ayah from word i, with the one before to lead into them. Listening goes on, without hearing it. */
+/** Recites n words of an ayah from word i, with some before to lead into them. Listening goes on, without hearing it. */
 export async function playWords(k: AyahKey, i: number, n: number) {
 	const mine = begin();
 	const { qari } = prefs;
 	try {
-		const [blob, times] = await Promise.all([recording(qari, k), timesOf(qari, pageOfAyah(k))]);
+		const p = pageOfAyah(k);
+		const [blob, times, { v }] = await Promise.all([recording(qari, k), timesOf(qari, p), pageData(p)]);
 		if (mine !== round) return;
 		sounding = true;
 		const of = times[k];
+		const first = leadIn(
+			v[k].w.map((w) => w.t),
+			i,
+		);
 		const last = i + n - 1;
 		const end = Math.min(of[2 * last + 1] + 12, of[2 * last + 2] ?? Infinity);
-		await sound(mine, blob, undefined, Math.max(0, of[2 * Math.max(0, i - 1)] - 5) / 100, end / 100);
+		await sound(mine, blob, undefined, Math.max(0, of[2 * first] - 5) / 100, end / 100);
 		if (mine === round) stop();
 	} catch (e) {
 		failed(mine, e);

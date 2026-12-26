@@ -20,3 +20,15 @@ export function wordAt(times: number[], at: number): number {
 	while (2 * (i + 1) < times.length && times[2 * (i + 1)] <= at) i++;
 	return i;
 }
+
+/** the signs of a place to stop, but not the one that forbids it */
+const WAQF = /[\u06D6\u06D7\u06D8\u06DA\u06DB]/;
+/**
+ * Where to begin reciting so that word i is understood, as whoever corrects a reader does: after the last waqf, or from the
+ * start of the ayah, when that is 2 to 5 words back, and otherwise 3 words back.
+ */
+export function leadIn(words: string[], i: number): number {
+	for (let from = i - 2; from >= Math.max(0, i - 5); from--)
+		if (from === 0 || WAQF.test(words[from - 1])) return from;
+	return Math.max(0, i - 3);
+}
