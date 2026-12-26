@@ -8,8 +8,7 @@ import { quiet } from './listen.svelte.ts';
 import { notes } from './notes.svelte.ts';
 import { goPage, open } from './pager.ts';
 import { prefs } from './prefs.svelte.ts';
-import { phrases, type Span } from './prompts.ts';
-import { BASMALA, fileOf, opens, type Qari, wordAt } from './qaris.ts';
+import { BASMALA, fileOf, opens, phrases, type Qari, type Span, wordAt } from './qaris.ts';
 import type { AyahKey } from './types.ts';
 import { showTip } from './ui.svelte.ts';
 
@@ -74,7 +73,8 @@ export function stop() {
 	keeping++;
 	silence();
 }
-function silence() {
+/** Ends what is playing. */
+export function silence() {
 	round++;
 	player.k = null;
 	player.prompting = false;

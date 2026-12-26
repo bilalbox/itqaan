@@ -31,6 +31,10 @@ _Avoid_: alarm, error sound
 **Correction**:
 A qari saying a word that was left out or swapped, with the words leading into it, once the ayah is over and the reciter is quiet.
 
+**Notice**:
+What the reciter is told by sound about a possible slip: a ping or a correction.
+_Avoid_: prompt, cue
+
 **Qari**:
 Someone whose recording of the Quran can be played. In the interface, "Reciter".
 _Avoid_: reciter, which here is the person using itqaan

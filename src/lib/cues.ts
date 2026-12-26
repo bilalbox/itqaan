@@ -1,6 +1,5 @@
-// What a reader who is not looking is told by sound: that listening began or ended, that a word may have been left out or said as
-// in another ayah, and that it has been put right. Nothing sounds while they recite: it waits for them to be quiet.
-import type { WordId } from './types.ts';
+// The sounds for a reader who is not looking: that listening began or ended, that a word may have been left out or said as in
+// another ayah, and that it has been put right. When those about a slip sound is decided in notices.ts.
 
 export type Cue = 'start' | 'stop' | 'skip' | 'swap' | 'right';
 
@@ -71,56 +70,4 @@ export function play(cues: Cue[]) {
 		t += length(cue) + GAP;
 	}
 	until = t - GAP;
-}
-
-const HUSH = 3; // blocks of a tenth of a second without a voice: a breath, not the gap in a letter
-/** Tells from how loud each block of sound is whether the reader is quiet. */
-export class Quiet {
-	#peak = 0;
-	#run = 0;
-	/** rms: of the latest tenth of a second. Returns whether they are quiet now. */
-	hears(rms: number): boolean {
-		this.#peak = Math.max(rms, this.#peak * 0.995);
-		this.#run = rms < Math.max(0.003, this.#peak * 0.2) ? this.#run + 1 : 0;
-		return this.#run >= HUSH;
-	}
-}
-
-/** The slips to be told of, kept until the reader is quiet. */
-export class Pings {
-	#waiting: { cue: 'skip' | 'swap' | 'right'; words: WordId[] }[] = [];
-	/** told of, and not put right yet */
-	#told = new Map<WordId, WordId[]>();
-	#play: (cues: Cue[]) => void;
-
-	constructor(play: (cues: Cue[]) => void) {
-		this.#play = play;
-	}
-	/** A slip, over the words it is about. */
-	ask(cue: 'skip' | 'swap', words: WordId[]) {
-		this.#waiting.push({ cue, words });
-	}
-	/** These have been said as they are. A slip put right before it was told of is not told of at all. */
-	right(words: WordId[]) {
-		for (const w of words) {
-			const n = this.#waiting.findIndex((x) => x.cue !== 'right' && x.words.includes(w));
-			if (n >= 0) this.#waiting.splice(n, 1);
-			const slip = this.#told.get(w);
-			if (!slip) continue;
-			for (const x of slip) this.#told.delete(x);
-			this.#waiting.push({ cue: 'right', words: slip });
-		}
-	}
-	/** The reader is quiet: tells them. */
-	quiet() {
-		if (!this.#waiting.length) return;
-		const now = this.#waiting.splice(0);
-		for (const { cue, words } of now) if (cue !== 'right') for (const w of words) this.#told.set(w, words);
-		this.#play(now.map((x) => x.cue));
-	}
-	/** The reader moved on by hand. */
-	forget() {
-		this.#waiting = [];
-		this.#told.clear();
-	}
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fileOf, leadIn, opens, wordAt } from '../../src/lib/qaris.ts';
+import { fileOf, leadIn, opens, phrases, wordAt } from '../../src/lib/qaris.ts';
 
 test('the word being said is the last one begun, through the pauses too', () => {
 	const times = [20, 50, 70, 120, 300, 340];
@@ -24,4 +24,19 @@ test('a missed word is led into from the waqf before it, if that is near', () =>
 		[0, 1, 2, 4, 5].map((i) => from('a b c d e f g h', i)),
 		'near the start, from the start',
 	).toEqual([0, 0, 0, 0, 0]);
+});
+test('slips near each other are one phrase, and others are led into apart', () => {
+	const words = Array.from({ length: 30 }, () => 'a');
+	const at = (...x: [number, number][]) =>
+		phrases(
+			x.map(([from, to]) => ({ k: '2:1', from, to })),
+			words,
+		).map((s) => [s.from, s.to]);
+	expect(at([10, 10])).toEqual([[7, 10]]);
+	expect(at([10, 10], [12, 13])).toEqual([[7, 13]]);
+	expect(at([10, 10], [14, 14]), 'one goes on where the other ends').toEqual([[7, 14]]);
+	expect(at([10, 10], [20, 21])).toEqual([
+		[7, 10],
+		[17, 21],
+	]);
 });

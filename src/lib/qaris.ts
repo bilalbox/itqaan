@@ -32,3 +32,22 @@ export function leadIn(words: string[], i: number): number {
 		if (from === 0 || WAQF.test(words[from - 1])) return from;
 	return Math.max(0, i - 3);
 }
+
+/** words of an ayah, from one to another, both counted */
+export interface Span {
+	k: AyahKey;
+	from: number;
+	to: number;
+}
+
+/** What is recited for the slips of one ayah, in order: with words to lead into each, and those that would run together as one. */
+export function phrases(spans: Span[], words: string[]): Span[] {
+	const out: Span[] = [];
+	for (const { k, from, to } of spans) {
+		const lead = leadIn(words, from);
+		const last = out.at(-1);
+		if (last && lead <= last.to + 1) last.to = Math.max(last.to, to);
+		else out.push({ k, from: lead, to });
+	}
+	return out;
+}
