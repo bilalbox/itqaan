@@ -35,6 +35,10 @@ Seven ways of pausing and going back, 10 clips each, cut out of three reciters' 
 - a pause, going back two words, or half a word and starting again: every word heard again, none called left out in 40;
 - letters or vowels flagged in 7 of the 70 clips, all of one reciter's, some of it from the cutting.
 
+**Pings the microphone picks up** (`pauses/ping.mjs`): the two slip sounds mixed into each pause, at 0.3 and 1 times the loudness of the voice. Over 295 words of 2:187 and 2:255 from three reciters, and 30 of the clips above, the flags were the same as with no ping, every word was followed, and all 20 words left out were still found.
+
+**A short stop at the end of an ayah.** In `slips.wav` the breath after 2:59 has a faint sound in it, and after a few seconds of digital silence it was taken for two silences too short to be a stop: 2:59 was then judged only with 2:60. One faint 20 ms sound no longer divides a silence. On the 652 words not looked at before, the flags stayed at 2.
+
 Not measured: ordinary readers, a phone, and people really correcting themselves. In the word paused on, only a changed vowel is pointed out, as it may have been cut short.
 
 **Planted, caught.** The expected text was changed under real audio, which is easier than a real mistake. Ordinary readers: word left out 146 of 181, letter left out 195 of 208, vowel changed 180 of 191, another word said 204 of 220. Reciters: another word said 268 of 270.

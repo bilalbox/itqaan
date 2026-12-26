@@ -24,6 +24,10 @@ What is recited from one stop to the next, looked at as a whole once it has ende
 Something the app heard that may be a mistake, put to the reciter as a question.
 _Avoid_: error, mistake, check, flag
 
+**Ping**:
+A sound that tells of a possible slip over whole words. It waits until the reciter is quiet.
+_Avoid_: alarm, error sound
+
 **Miss**:
 Evidence that the reciter does not yet know a word: a peek, a possible slip not taken back, or a wrong answer in the look-alike test.
 _Avoid_: slip

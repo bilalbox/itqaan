@@ -21,3 +21,9 @@ test('a notes style that is no longer offered falls back to the foot of the page
 	expect(readPrefs('{"notes":"card","page":9}')).toMatchObject({ notes: 'sheet', page: 9 });
 	expect(readPrefs('{"notes":"fold"}').notes).toBe('fold');
 });
+
+test('silent unless pings were asked for', () => {
+	expect(readPrefs(null).cues).toBe('silent');
+	expect(readPrefs('{"cues":"pings"}').cues).toBe('pings');
+	expect(readPrefs('{"cues":"loud"}').cues).toBe('silent');
+});

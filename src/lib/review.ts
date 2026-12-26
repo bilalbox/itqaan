@@ -1,6 +1,7 @@
 // The two ways to be tested: murajaʿah hides every word and gives them back one ayah at a time (after muhaffidh.app); the
 // look-alike test hides only the words that are easy to swap.
 
+import { pageData } from './data.ts';
 import { $, clear, wait } from './dom.ts';
 import { t } from './i18n.ts';
 import { quiet, ready } from './listen.svelte.ts';
@@ -94,14 +95,18 @@ export function hideFrom(k: string) {
 }
 
 // ---------------------------------------------------------------- a possible slip is a question, not a verdict
-export function checkMenu(el: HTMLElement) {
-	// a gap: the first tap shows the word, the next asks about it
-	if (el.classList.contains('hid')) return recitation.uncover(el.dataset.k!, Number(el.dataset.w));
-	const id = `${el.dataset.k}/${el.dataset.w}`;
-	const check = recitation.check(el.dataset.k!, Number(el.dataset.w));
+export async function checkMenu(el: HTMLElement) {
+	const k = el.dataset.k!;
+	const id = `${k}/${el.dataset.w}`;
+	const at = Number(el.dataset.w);
+	const check = recitation.check(k, at);
 	if (!check) return;
+	const { v } = await pageData(Number(el.closest<HTMLElement>('.page')!.dataset.p));
+	if (recitation.check(k, at) !== check || !el.isConnected) return; // put right meanwhile
+	const here = check.prev.map((x) => v[k].w[Number(x.id.split('/')[1])].t).join(' ');
+	if (recitation.isHidden(k, at)) recitation.uncover(k, at); // a gap: tapping it shows the word
 	clearForMenu(el);
-	raiseMenu({ kind: 'check', id, el, check });
+	raiseMenu({ kind: 'check', id, el, check, here });
 }
 /** "I said it right" */
 export function takeBack() {

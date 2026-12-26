@@ -1,6 +1,6 @@
 // A recitation without a screen: what is revealed, what marks a word and what eases it, and taking a slip back.
 import { expect, test } from 'vitest';
-import { before, Recitation, type Report } from '../../src/lib/recitation.ts';
+import { about, before, Recitation, type Report } from '../../src/lib/recitation.ts';
 import { Weak } from '../../src/lib/weak.svelte.ts';
 
 /** a recitation of ayat of three words each, with a clock that only moves when told */
@@ -77,7 +77,7 @@ test('an ayah is revealed once all its words are heard, and hearing does not mov
 test('a possible slip marks, and taking it back leaves no trace', () => {
 	const x = begin();
 	x.marked('2:1/1', 1);
-	expect(x.r.heard([slip(1, 'other')])).toEqual({ slips: 1, first: false });
+	expect(x.r.heard([slip(1, 'other')])).toMatchObject({ slips: 1, first: false });
 	const check = x.r.check('2:1', 1)!;
 	expect([check.alt, x.level('2:1/1')]).toEqual(['other', 2]);
 	x.r.takeBack(check);
@@ -89,7 +89,8 @@ test('a word left out is marked and stays hidden until it is said', () => {
 	x.r.heard([word(0), slip(1)]);
 	expect([x.r.isHidden('2:1', 1), !!x.r.check('2:1', 1), x.level('2:1/1')]).toEqual([true, true, 1]);
 	expect(x.r.heard([slip(1)]).slips, 'asked once').toBe(0);
-	x.r.heard([word(1)]);
+	expect(x.r.heard([word(1)]).right).toEqual(['2:1/1']);
+	expect(x.r.heard([word(1)]).right, 'said once').toEqual([]);
 	expect([x.r.isHidden('2:1', 1), x.r.check('2:1', 1), x.level('2:1/1')]).toEqual([false, undefined, 1]);
 });
 
@@ -109,6 +110,23 @@ test('a marked gap is shown when it is tapped, when it is taken back, or when th
 	const late = begin(); // begun at the second word
 	late.r.heard([slip(1), word(2)]);
 	expect([late.r.isHidden('2:1', 0), late.r.isHidden('2:1', 1)]).toEqual([true, false]);
+});
+
+test('what a slip is about, and a swap over two words shown together', () => {
+	const x = begin();
+	const words = [0, 1].map((w) => ({ k: '2:1', w }));
+	expect(x.r.heard([{ type: 'slip', words, alt: 'other' }]).asked).toEqual([
+		{ about: 'swap', words: ['2:1/0', '2:1/1'] },
+	]);
+	expect(about(x.r.check('2:1', 0)!)).toBe('swap');
+	x.r.uncover('2:1', 1);
+	expect(x.r.isHidden('2:1', 0)).toBe(false);
+	x.r.reveal(['2:2']);
+	x.r.doubted('2:2', [
+		{ word: 0, heard: 'a', was: 'i' },
+		{ word: 1, heard: '', was: 'b' },
+	]);
+	expect([0, 1].map((w) => about(x.r.check('2:2', w)!))).toEqual(['vowel', 'letter']);
 });
 
 test('taking a slip back keeps what a peek had already marked', () => {
@@ -138,7 +156,7 @@ test('letters and vowels are questioned only in words already said, once for eac
 	const said = [{ word: 1, heard: 'a', was: 'i' }];
 	expect(x.r.doubted('2:1', said).slips).toBe(0);
 	x.r.reveal(['2:1']);
-	expect(x.r.doubted('2:1', said)).toEqual({ slips: 1, first: true });
+	expect(x.r.doubted('2:1', said)).toMatchObject({ slips: 1, first: true, asked: [] });
 	expect(x.r.doubted('2:1', said).slips).toBe(0);
 });
 

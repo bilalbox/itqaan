@@ -131,7 +131,7 @@ export function handlePresses(mushaf: HTMLElement) {
 			if (el?.classList.contains('mask')) return void ask(el);
 			if (ui.mode === 'review' && el && !ui.strip) {
 				if (el.classList.contains('end')) return toggleAyah(el.dataset.k!);
-				if (el.classList.contains('check')) return checkMenu(el);
+				if (el.classList.contains('check')) return void checkMenu(el);
 				if (el.classList.contains('hid')) return peek(el);
 			}
 			point(null);

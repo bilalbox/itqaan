@@ -79,6 +79,28 @@ test.describe('on a phone', () => {
 		}
 	});
 
+	test('sounds while listening: off at first, and each can be heard', async ({ app, page }) => {
+		await page.setViewportSize({ width: 360, height: 780 });
+		await app.hearTones();
+		await app.open({ lang: 'id' });
+		await app.choose('settings');
+		await expect(page.locator('[name=cues][value=silent]')).toBeChecked();
+		await expect(page.locator('#cues')).toHaveCount(0);
+		await page.locator('[name=cues][value=pings] + span').click();
+		await page.click('[data-cue=swap]');
+		expect(await app.tones()).toBe('587 466 587');
+		expect(
+			await page.locator('#settings').evaluate((e) => e.scrollWidth <= e.clientWidth),
+			'no sideways scroll',
+		).toBe(true);
+		const names = page.locator('.seg:has([name=cues]) span');
+		expect(
+			await names.evaluateAll((e) => e.map((x) => x.scrollWidth <= x.parentElement!.clientWidth)),
+			'the names fit',
+		).toEqual([true, true]);
+		expect((await app.prefs()).cues).toBe('pings');
+	});
+
 	test('the hint is there until the first long press', async ({ app, page }) => {
 		await app.open({ held: false });
 		await expect(page.locator('#hint')).toBeVisible();

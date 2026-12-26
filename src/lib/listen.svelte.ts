@@ -3,6 +3,7 @@
 
 import { type Event, Listener, type Sound } from '../listen/listener.ts';
 import { canListen, judgeTake, openModel, openSession, voice, write } from '../listen/model.svelte.ts';
+import { Pings, play, Quiet, rest, wake } from './cues.ts';
 import { asset, pageData } from './data.ts';
 import { wait } from './dom.ts';
 import { refOf, t } from './i18n.ts';
@@ -39,6 +40,12 @@ let last: Promise<unknown> = Promise.resolve(); // the end of the listening befo
 let lock: WakeLockSentinel | null = null;
 
 let listener: Listener | null = null;
+const loud = () => prefs.cues !== 'silent';
+const pings = new Pings((cues) => loud() && play(cues));
+/** One of the sounds that say whether itqaan is listening. */
+function say(cue: 'start' | 'stop') {
+	if (loud()) play([cue]);
+}
 /** the script as it sounds */
 const spokenText = (x: Text) =>
 	voice(x.words, x.swaps, async (k, p) => (await pageData(p)).v[k].w.map((w) => w.t));
@@ -76,6 +83,7 @@ function lost(e: unknown) {
 	showTip(t().noEar, 4000);
 }
 recitation.onMove(seek);
+recitation.onMove(() => pings.forget());
 
 export async function listen() {
 	if (ear.on) return;
@@ -87,11 +95,14 @@ export async function listen() {
 	dismiss();
 	const off = (why: string) => {
 		if (over()) return;
+		if (ear.on === 'wait') say('stop'); // or quiet() says it
 		quiet();
 		showTip(why, 4000);
 	};
 	const ctx = new AudioContext();
 	void ctx.resume(); // inside the tap, or Safari keeps it asleep
+	if (loud()) wake();
+	const hush = new Quiet();
 	let stream: MediaStream;
 	try {
 		stream = await navigator.mediaDevices.getUserMedia({
@@ -121,7 +132,9 @@ export async function listen() {
 				const { x, lag } = data;
 				let sum = 0;
 				for (const v of x) sum += v * v;
-				ear.level = Math.max(ear.level * 0.7, Math.min(1, Math.sqrt(sum / x.length) * 9));
+				const rms = Math.sqrt(sum / x.length);
+				ear.level = Math.max(ear.level * 0.7, Math.min(1, rms * 9));
+				if (hush.hears(rms)) pings.quiet();
 				if (early) early.push(data);
 				else listener?.push(x, lag);
 			};
@@ -162,6 +175,7 @@ export async function listen() {
 		if (over()) return;
 		for (const { x, lag } of early.slice(-120)) listener.push(x, lag);
 		early = null;
+		say('start');
 		showTip(t().listenTip, 4500);
 		navigator.wakeLock
 			?.request('screen')
@@ -178,9 +192,11 @@ export async function listen() {
 }
 export function quiet() {
 	if (!ear.on) return;
+	if (ear.on === 'on') say('stop');
 	const done = listener;
 	listener = null;
 	if (done) last = done.stop().catch((e) => console.warn('listen: stop', e));
+	void last.then(() => ear.on || rest());
 	ear.on = '';
 	ear.level = 0;
 	go = null;
@@ -194,6 +210,10 @@ export function quiet() {
 function mind(o: Slips) {
 	if (o.slips) navigator.vibrate?.(12);
 	explain(o.first);
+	pings.right(o.right);
+	for (const x of o.asked) pings.ask(x.about, x.words);
+	if (ear.on) return;
+	pings.quiet(); // the last take, judged once listening is over
 }
 function heard(events: Event[]) {
 	if (!events.length) return;

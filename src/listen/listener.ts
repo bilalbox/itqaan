@@ -411,7 +411,9 @@ export function silence(
 	const loud = by[Math.floor(n * 0.8)];
 	const hush = Math.min(loud * 0.25, Math.max(loud * 0.1, by[Math.floor(n * 0.04)] * 2.2)); // allows for an echoing room
 	for (let i = Math.max(0, Math.floor(from / hop)), run = 0; i < n; i++) {
-		run = rms[i] < hush || !loud ? run + 1 : 0;
+		// one faint sound in the middle, a click or a breath drawn, does not make two silences of it
+		const blip = run > 0 && rms[i] < hush * 2 && rms[i + 1] < hush;
+		run = rms[i] < hush || blip || !loud ? run + 1 : 0;
 		if (run >= least * 50) return (i - run + 1) * hop;
 	}
 	return null;

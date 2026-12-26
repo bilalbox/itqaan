@@ -327,6 +327,15 @@ test('a stop is a silence long enough, after the word', () => {
 	expect(at([...say(0), ...quiet(4), ...say(1)])).toBeNull();
 	expect(at([...say(0), ...quiet(10), ...say(1)])).toBe((say(0).length - 1) * FRAME);
 	expect(at([...quiet(10), ...say(1)], 10 * FRAME)).toBeNull();
+	const x = sound([...say(0), ...quiet(10), ...say(1)]);
+	const click = (loud: number, long: number) => {
+		const y = x.slice();
+		y.fill(loud, (say(0).length + 4) * FRAME, (say(0).length + 4) * FRAME + long);
+		return silence([y], 16000, 0, 1e9);
+	};
+	expect(click(0.08, 320), 'a faint click in it').toBe((say(0).length - 1) * FRAME);
+	expect(click(0.5, 320), 'a sound in it').toBeNull();
+	expect(click(0.08, 960), 'a longer one').toBeNull();
 });
 
 test('the page’s words meet the reference’s', () => {

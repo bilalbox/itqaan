@@ -16,6 +16,7 @@ test('Quran Lab is asked for nothing before the first listening', async ({ app, 
 		return r.abort();
 	});
 	await silent(app);
+	await app.hearTones();
 	await app.open({ lang: 'en' });
 	await app.choose('settings');
 	await app.escape();
@@ -27,6 +28,7 @@ test('Quran Lab is asked for nothing before the first listening', async ({ app, 
 	await expect(app.tip(), 'the model could not be loaded').toContainText('Listening couldn’t start');
 	await expect(page.locator('[data-ear]')).toHaveAttribute('data-ear', '');
 	expect(asked.length).toBeGreaterThan(0);
+	expect(await app.tones(), 'silent unless asked for').toBe('');
 	await app.plus();
 	expect(await app.count('.w[data-k="2:59"].hid'), 'the review goes on').toBe(0);
 });
@@ -38,10 +40,12 @@ test('no microphone: it says so and the review goes on', async ({ app, page }) =
 			throw new DOMException('no', 'NotAllowedError');
 		};
 	});
-	await app.open();
+	await app.hearTones();
+	await app.open({ cues: 'pings' });
 	await app.choose('review');
 	await page.click('[data-ear]');
 	await expect(app.tip()).toContainText('غير متاح');
+	expect(await app.tones(), 'and by sound').toBe('523 349');
 	await expect(page.locator('[data-ear]')).toHaveAttribute('data-ear', '');
 	await app.plus();
 	expect(await app.count('.w[data-k="2:58"].hid')).toBe(0);

@@ -30,7 +30,8 @@ base.afterAll(() => browser?.close());
 async function recite(file: string, shown: number) {
 	const app = new App(await browser.newPage());
 	await app.microphone(`tests/audio/${file}.wav`);
-	await app.open({ lang: 'en' });
+	await app.hearTones();
+	await app.open({ lang: 'en', cues: 'pings' });
 	await app.choose('review');
 	for (let i = 0; i < shown; i++) await app.plus();
 	await app.listen();
@@ -44,7 +45,7 @@ base('a recitation is followed, and only what was wrong in it is pointed out', a
 	first.page.on('request', (r) => {
 		if (/quranlab|tajweedformer/i.test(new URL(r.url()).host)) asked.push(r.url());
 	});
-	await first.open({ lang: 'en' });
+	await first.open({ lang: 'en', cues: 'pings' }); // for the pages after it too
 	await first.choose('settings');
 	await first.escape();
 	await first.choose('review');
@@ -64,16 +65,29 @@ base('a recitation is followed, and only what was wrong in it is pointed out', a
 			expect(await slips.flags(), 'nothing is said while the ayah goes on').toEqual([]);
 			await expect.poll(() => slips.flags(), wait).toEqual(['2:59/2']);
 			await expect.poll(() => said(slips, '2:60'), wait).toBeGreaterThan(12);
+			await expect
+				.poll(() => slips.tones(), {
+					...wait,
+					message: 'it began; a word was left out, told at the next breath',
+				})
+				.toMatch(/^523 784 440 440/);
 			await slips.page.click('[data-ear]'); // the recording ends inside the ayah
 			// two letters this reciter does say are at the edge of what the model hears, and in some runs it misses them
 			const flags = async () => (await slips.flags()).filter((x) => !['2:60/9', '2:60/10'].includes(x));
 			await expect.poll(flags).toEqual(['2:59/2', '2:60/8']);
 			const gap = slips.word('2:60', 8);
 			await expect(gap, 'the ayah is not over: the word is marked, and not given away').toHaveClass(/hid/);
+			for (const [what, tones] of [
+				['another wording', '587 466 587'],
+				['it stopped', '523 349'],
+			])
+				await expect.poll(() => slips.tones(), what).toContain(tones);
 			await gap.click();
 			await expect(gap, 'a tap shows it').not.toHaveClass(/hid/);
-			await gap.click();
-			await expect(slips.chooser(), 'it says what it heard').toContainText('بَجَ');
+			await expect(slips.chooser(), 'and says what it is about').toContainText('As in another ayah');
+			await expect(slips.chooser(), 'what it heard').toContainText('بَجَ');
+			await expect(slips.chooser(), 'and what the ayah has').toContainText('فَجَ');
+			await slips.page.screenshot({ path: 'test-results/swap.png' });
 			await slips.page.click('[data-r=fine]');
 			await slips.wait(300);
 			expect(await flags(), 'taken back').toEqual(['2:59/2']);
@@ -89,7 +103,11 @@ base('a recitation is followed, and only what was wrong in it is pointed out', a
 		(async () => {
 			await expect.poll(() => vowel.flags(), wait).toEqual(['2:59/4']);
 			await vowel.page.click('.w.check');
+			await expect(vowel.chooser()).toContainText('Vowel');
 			await expect(vowel.chooser()).toContainText('Here it is رَ');
+			await expect(vowel.page.locator('.w.check'), 'in its own colour').toHaveClass(/sound/);
+			await vowel.page.screenshot({ path: 'test-results/vowel.png' });
+			expect(await vowel.tones(), 'and with no ping').toBe('523 784');
 		})(),
 		(async () => {
 			await expect.poll(() => said(correct, '2:60'), wait).toBeGreaterThan(1);

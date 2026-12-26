@@ -108,6 +108,19 @@ export class App {
 			};
 		}, readFileSync(file).toString('base64'));
 	}
+	/** Keeps the notes that are sounded, to be read with tones(). */
+	async hearTones() {
+		await this.page.addInitScript(() => {
+			const tones: number[] = [];
+			Object.assign(window, { tones });
+			const start = AudioScheduledSourceNode.prototype.start;
+			AudioScheduledSourceNode.prototype.start = function (...x) {
+				if (this instanceof OscillatorNode) tones.push(Math.round(this.frequency.value));
+				return start.apply(this, x);
+			};
+		});
+	}
+	tones = () => this.page.evaluate(() => (window as unknown as { tones: number[] }).tones.join(' '));
 	async listen() {
 		await this.page.click('[data-ear]');
 		await this.page.waitForSelector('[data-ear=on]', { timeout: 25_000 });

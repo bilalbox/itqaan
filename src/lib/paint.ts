@@ -16,7 +16,9 @@ export function paint(page: HTMLElement, d: PageData) {
 		const n = Number(w.dataset.w);
 		w.classList.remove('mask', 'cont', 'slip', 'kept');
 		w.classList.toggle('hid', review && !w.matches('.end,.deco') && recitation.isHidden(k, n));
-		w.classList.toggle('check', review && !!recitation.check(k, n));
+		const check = review ? recitation.check(k, n) : undefined;
+		w.classList.toggle('check', !!check);
+		w.classList.toggle('sound', !!check?.sound);
 		const at = pointed.at;
 		const here = !!at && at.k === k && n >= at.from && n < at.to;
 		w.classList.toggle('arrive', here);

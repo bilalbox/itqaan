@@ -12,6 +12,10 @@ export interface Check {
 	sound?: { heard: string; was: string };
 	prev: { id: WordId; mark: Mark | undefined; tried: boolean }[];
 }
+/** What a slip is about. */
+export type About = 'skip' | 'swap' | 'vowel' | 'letter';
+export const about = (c: Check): About =>
+	c.sound ? (c.sound.heard ? 'vowel' : 'letter') : c.alt ? 'swap' : 'skip';
 /** What a miss did to the weak words: nothing, something, or the very first mark. */
 export type Missed = ReturnType<Weak['missed']>;
 export interface Spot {
@@ -24,6 +28,10 @@ export interface Heard {
 	/** how many possible slips are new */
 	slips: number;
 	first: boolean;
+	/** the new ones that are about whole words */
+	asked: { about: 'skip' | 'swap'; words: WordId[] }[];
+	/** words that were questioned, and have now been said right */
+	right: WordId[];
 }
 
 /** sorts ayat as the mushaf does */
@@ -142,14 +150,14 @@ export class Recitation {
 
 	/** What was heard. An ayah whose every word has been is revealed. */
 	heard(reports: Report[]): Heard {
-		const out: Heard = { slips: 0, first: false };
+		const out: Heard = { slips: 0, first: false, asked: [], right: [] };
 		const touched = new Set<AyahKey>();
 		for (const r of reports) {
 			if (r.type === 'word') {
 				const x = id(r.k, r.w);
 				touched.add(r.k);
-				if (this.#checks.has(x))
-					this.#checks.delete(x); // went back and said it right: the line goes, the shading stays
+				if (this.#checks.delete(x))
+					out.right.push(x); // went back and said it right: the line goes, the shading stays
 				else if (this.isHidden(r.k, r.w)) this.#weak.gotRight(r.k, [r.w]);
 				this.#said.add(x);
 				continue;
@@ -166,6 +174,7 @@ export class Recitation {
 				r.words.map((s) => s.w),
 			);
 			out.slips++;
+			out.asked.push({ about: r.alt ? 'swap' : 'skip', words: r.words.map((s) => id(s.k, s.w)) });
 			out.first ||= what === 'first';
 		}
 		for (const k of touched) this.#settle(k);
@@ -180,23 +189,23 @@ export class Recitation {
 		if (out(ws.length - 1)) for (const w of ws) if (this.check(k, w)) this.#said.add(id(k, w));
 		if (ws.every((w) => this.isSaid(k, w))) this.#shown.add(k);
 	}
-	/** A marked gap was tapped: the word is shown, and the question stays. */
+	/** A marked gap was tapped: its words are shown, and the question stays. */
 	uncover(k: AyahKey, w: number) {
-		this.#said.add(id(k, w));
+		for (const x of this.check(k, w)?.prev ?? []) this.#said.add(x.id);
 		this.#settle(k);
 		this.#changed();
 	}
 	/** Letters and vowels that sounded otherwise, in words already said: known once the ayah is over. */
 	doubted(k: AyahKey, words: { word: number; heard: string; was: string }[]): Heard {
 		const fresh = words.filter((x) => !this.isHidden(k, x.word) && !this.check(k, x.word));
-		if (!fresh.length) return { slips: 0, first: false };
+		if (!fresh.length) return { slips: 0, first: false, asked: [], right: [] };
 		for (const x of fresh) if (!this.check(k, x.word)) this.#question({ k, w: x.word }, { sound: x });
 		const what = this.#miss(
 			k,
 			fresh.map((x) => x.word),
 		);
 		this.#changed();
-		return { slips: fresh.length, first: what === 'first' };
+		return { slips: fresh.length, first: what === 'first', asked: [], right: [] };
 	}
 	/** "I said it right": as if it was never marked */
 	takeBack(check: Check) {

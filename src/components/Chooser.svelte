@@ -1,13 +1,15 @@
 <script lang="ts">
+import { play } from '../lib/cues.ts';
 import { ref, t } from '../lib/i18n.ts';
 import { noWaqf, plain } from '../lib/lookalikes.ts';
 import { chooser } from '../lib/menu.svelte.ts';
+import { about } from '../lib/recitation.ts';
 import { answer, hideFrom, revealTo, showRule, takeBack } from '../lib/review.ts';
 </script>
 
 {#if chooser.now}
 	{const m = $derived(chooser.now)}
-	<div id="chooser" role="dialog" style={chooser.style}>
+	<div id="chooser" role="dialog" aria-labelledby={chooser.now.kind === 'check' ? 'what' : undefined} style={chooser.style}>
 		{#if m.kind === 'ask'}
 			{#each m.opts as r}
 				{const right = $derived(plain(r) === plain(m.q.m.here))}
@@ -25,19 +27,20 @@ import { answer, hideFrom, revealTo, showRule, takeBack } from '../lib/review.ts
 			<button class="opt do" data-r="from" onclick={() => hideFrom(m.k)}>{t().from}</button>
 		{:else}
 			{const c = $derived(m.check)}
+			{const what = $derived(about(c))}
+			<h2 id="what" class={['what', { sound: c.sound }]}>{t().about[what]}</h2>
 			<p class="ask">
-				{#if c.sound?.heard}
-					{t().heardAs} <b lang="ar">{c.sound.heard}</b>{t().here} <b lang="ar">{c.sound.was}</b>
-				{:else if c.sound}
+				{#if c.sound && !c.sound.heard}
 					{t().noLetter} <b lang="ar">{c.sound.was}</b>
-				{:else if c.alt}
-					{t().heardAs} <b lang="ar">{noWaqf(c.alt)}</b>
+				{:else if c.sound || c.alt}
+					{t().heardAs} <b lang="ar">{c.sound ? c.sound.heard : noWaqf(c.alt!)}</b>{t().here} <b lang="ar">{c.sound ? c.sound.was : noWaqf(m.here)}</b>
 				{:else}
-					{t().unheard}
+					{t().unheard} <b lang="ar">{noWaqf(m.here)}</b>
 				{/if}
 			</p>
 			<button class="opt do" data-r="fine" onclick={takeBack}>{t().fine}</button>
 			{#if c.alt}<button class="opt do" data-r="rule" onclick={showRule}>{t().rule}</button>{/if}
+			{#if what === 'skip' || what === 'swap'}<button class="opt do" data-r="ping" onclick={() => play([what])}>{t().ping}</button>{/if}
 		{/if}
 	</div>
 {/if}

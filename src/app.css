@@ -12,6 +12,7 @@
 	--here-wash: light-dark(#0a6a5c24, #5fcab530);
 	--there: light-dark(#b0281c, #ff9280);
 	--there-wash: light-dark(#b0281c1f, #ff92802b);
+	--sound: light-dark(#4a4fc4, #aab2ff);
 	--weak: light-dark(#f2b93b, #a8741a);
 	--rule: light-dark(#c3c6b9, #3f4843);
 	--shadow: light-dark(#1b2a2226, #000000a8);
@@ -272,6 +273,13 @@ svg {
 	inset-inline: 0.02em;
 	bottom: 0;
 	border-bottom: 2px dotted var(--there);
+}
+/* a vowel or a letter: in colour, and over a line that is not dotted, for whoever cannot tell the colours apart */
+.w.check.sound {
+	color: var(--sound);
+}
+.w.check.sound::after {
+	border-bottom: 2px solid var(--sound);
 }
 .w.kept::after {
 	border-bottom: 1.5px solid var(--here);
@@ -943,6 +951,18 @@ button.cr:active {
 	line-height: 1.8;
 	color: var(--soft);
 }
+.what {
+	margin: 0;
+	padding: 8px 16px 0;
+	font:
+		600 1rem / 1.6 Naskh,
+		Literata,
+		serif;
+	color: var(--there);
+}
+.what.sound {
+	color: var(--sound);
+}
 .ask b {
 	display: block;
 	font:
@@ -1146,10 +1166,27 @@ input[role="switch"]:checked {
 input[role="switch"]:checked::before {
 	inset-inline-start: 23px;
 }
+[aria-describedby="cues-hint"] .seg {
+	flex: none;
+}
+#cues {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 0.6rem;
+}
+#cues button {
+	min-height: 40px;
+	padding: 0 12px;
+	border-radius: 9px;
+	background: var(--slit);
+	font-size: 0.875rem;
+}
 label.row {
 	cursor: pointer;
 }
-label.row small {
+label.row small,
+#cues-hint {
 	display: block;
 	line-height: 1.4;
 }

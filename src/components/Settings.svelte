@@ -1,11 +1,12 @@
 <script lang="ts">
 import { tick } from 'svelte';
+import { CUES, play } from '../lib/cues.ts';
 import { els, outside } from '../lib/dom.ts';
 import { by, t, words } from '../lib/i18n.ts';
 import { offline } from '../lib/offline.svelte.ts';
 import { redraw } from '../lib/pager.ts';
 import { repaint } from '../lib/paint.ts';
-import { PAGES, prefs, STYLES, save } from '../lib/prefs.svelte.ts';
+import { type Cues, PAGES, prefs, STYLES, save } from '../lib/prefs.svelte.ts';
 import { sources } from '../lib/sources.ts';
 import { setStyle } from '../lib/surface.ts';
 import { LEGEND } from '../lib/tajwid.ts';
@@ -13,7 +14,7 @@ import { canShade, setTheme } from '../lib/theme.ts';
 import type { Lang } from '../lib/types.ts';
 import { ui } from '../lib/ui.svelte.ts';
 import { weak } from '../lib/weak.svelte.ts';
-import { lab } from '../listen/model.svelte.ts';
+import { canListen, lab } from '../listen/model.svelte.ts';
 import Icon from './Icon.svelte';
 
 // the page, and where the notes land on it
@@ -63,6 +64,10 @@ function mark(on: boolean) {
 	prefs.marks = on;
 	save();
 	void repaint();
+}
+function sounds(value: Cues) {
+	prefs.cues = value;
+	save();
 }
 function clear() {
 	if (!sure) {
@@ -138,6 +143,19 @@ function clear() {
 			<span>{weak.count ? words(weak.count) : t().none}</span>
 			{#if weak.count}<button type="button" data-clear onclick={clear}>{sure ? t().sure : t().clear}</button>{/if}
 		</p>
+		{#if canListen}
+			<div class="row" role="radiogroup" aria-labelledby="cues-label" aria-describedby="cues-hint">
+				<span><span id="cues-label">{t().cues}</span><small class="hint" id="cues-hint">{t().cuesHint}</small></span>
+				<div class="seg">
+					{#each ['silent', 'pings'] as const as value}
+						<label><input type="radio" name="cues" {value} checked={prefs.cues === value} onchange={() => sounds(value)} /><span>{t()[value]}</span></label>
+					{/each}
+				</div>
+			</div>
+			{#if prefs.cues === 'pings'}
+				<div id="cues">{#each CUES as cue}<button type="button" data-cue={cue} onclick={() => play([cue])}>{t().cue[cue]}</button>{/each}</div>
+			{/if}
+		{/if}
 		<!-- the reader's own switch over sharing recordings with Quran Lab -->
 		{#if lab.client?.sharing.isAvailable}<quranlab-sharing-settings client={lab.client}></quranlab-sharing-settings>{/if}
 		{#if offline.able}
