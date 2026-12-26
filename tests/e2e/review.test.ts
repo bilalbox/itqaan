@@ -67,6 +67,19 @@ test.describe('murājaʿah on a phone', () => {
 		await expect(app.bar()).toBeHidden();
 	});
 
+	test('a second word held takes the menu, and the light, from the first', async ({ app, page }) => {
+		await app.open();
+		await app.choose('review');
+		await app.hold('2:58', 3);
+		await app.hold('2:61', 9);
+		await expect(app.chooser()).toHaveCount(1);
+		expect(
+			await page
+				.locator('.w.on')
+				.evaluateAll((e) => (e as HTMLElement[]).map((x) => `${x.dataset.k}/${x.dataset.w}`)),
+		).toEqual(['2:61/9']);
+	});
+
 	test('the test and murājaʿah replace each other', async ({ app, page }) => {
 		await app.open({ tajwid: true, theme: 'dark', lang: 'en' });
 		await app.choose('review');

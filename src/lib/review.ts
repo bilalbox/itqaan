@@ -82,6 +82,7 @@ export function toggleAyah(k: string) {
 }
 function clearForMenu(el: HTMLElement) {
 	close();
+	dismiss();
 	ui.strip = false;
 	hideTip();
 	clear('pressing');
