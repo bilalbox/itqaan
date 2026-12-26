@@ -161,7 +161,8 @@ const en: typeof ar = {
 	about: { skip: 'Left out', swap: 'As in another ayah', vowel: 'Vowel', letter: 'Letter' },
 	ping: 'Play its sound',
 	cues: 'Sounds while listening',
-	cuesHint: 'A ping for a word left out or swapped. With the reciter, you also hear it said at the end of the ayah.',
+	cuesHint:
+		'A ping for a word left out or swapped. With the reciter, you also hear it said at the end of the ayah.',
 	play: 'Play from this ayah',
 	playWords: 'Hear the reciter',
 	stopQari: 'Stop the recitation',
@@ -273,7 +274,8 @@ const id: typeof ar = {
 	about: { skip: 'Terlewat', swap: 'Seperti di ayat lain', vowel: 'Harakat', letter: 'Huruf' },
 	ping: 'Putar bunyinya',
 	cues: 'Bunyi saat mendengarkan',
-	cuesHint: 'Bunyi untuk kata yang terlewat atau tertukar. Dengan qari, Anda juga mendengarnya dibacakan di akhir ayat.',
+	cuesHint:
+		'Bunyi untuk kata yang terlewat atau tertukar. Dengan qari, Anda juga mendengarnya dibacakan di akhir ayat.',
 	play: 'Putar dari ayat ini',
 	playWords: 'Dengarkan qari',
 	stopQari: 'Hentikan bacaan',
