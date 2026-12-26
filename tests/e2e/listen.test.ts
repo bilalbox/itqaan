@@ -2,7 +2,7 @@
 // development key, so it runs only when asked for: ITQAAN_LISTEN=1 pnpm e2e listen. The recordings are not ours to publish.
 // Run it by itself: a busy computer loses sound, and what has lost sound is not judged.
 import { existsSync } from 'node:fs';
-import { type BrowserContext, test as base, chromium } from '@playwright/test';
+import { type BrowserContext, test as base, chromium, type Page } from '@playwright/test';
 import { App, expect } from './app.ts';
 
 base.skip(!process.env.ITQAAN_LISTEN, 'set ITQAAN_LISTEN=1');
@@ -132,34 +132,28 @@ base('a recitation is followed, and only what was wrong in it is pointed out', a
 	]);
 });
 
-base('the qari is not taken for the reader', async () => {
-	const app = new App(await browser.newPage());
-	const { page } = app;
-	await page.goto('/privacy/');
-	await page.evaluate(() => localStorage.clear()); // the test before went on to another page
-	await page.route('https://everyayah.com/**', (r) =>
-		r.fulfill({
-			path: 'tests/audio/akhdar-059.mp3',
-			contentType: 'audio/mpeg',
-			headers: { 'access-control-allow-origin': '*' },
-		}),
-	);
-	await app.microphone('tests/audio/slips.wav');
-	// what the page plays reaches its own microphone, as it does from a loudspeaker; and the reader stops while it plays
-	await page.addInitScript(() => {
+/** What the page plays reaches its own microphone, as it does from a loudspeaker; and the reader can be stopped while it plays. */
+const loudspeaker = (page: Page) =>
+	page.addInitScript(() => {
 		const w = window as unknown as { heard: number; from: AudioBufferSourceNode; gate: GainNode };
 		w.heard = 0;
+		const played: HTMLAudioElement[] = [];
+		let mic: MediaStreamAudioDestinationNode | undefined;
+		const join = (a: HTMLAudioElement) =>
+			mic && (mic.context as AudioContext).createMediaElementSource(a).connect(mic);
+		const Plain = window.Audio;
+		window.Audio = function (this: unknown) {
+			const a = new Plain();
+			a.addEventListener('playing', () => a.src.startsWith('blob:') && w.heard++);
+			played.push(a);
+			join(a);
+			return a;
+		} as unknown as typeof Audio;
 		const make = AudioContext.prototype.createMediaStreamDestination;
 		AudioContext.prototype.createMediaStreamDestination = function () {
-			const to = make.call(this);
-			const Plain = window.Audio;
-			window.Audio = function (this: unknown) {
-				const a = new Plain();
-				to.context instanceof AudioContext && to.context.createMediaElementSource(a).connect(to);
-				a.addEventListener('playing', () => a.src.startsWith('blob:') && w.heard++);
-				return a;
-			} as unknown as typeof Audio;
-			return to;
+			mic = make.call(this);
+			played.forEach(join);
+			return mic;
 		};
 		const source = AudioContext.prototype.createBufferSource;
 		AudioContext.prototype.createBufferSource = function () {
@@ -174,18 +168,87 @@ base('the qari is not taken for the reader', async () => {
 			return from;
 		};
 	});
+
+const pace = (page: Page, x: number) =>
+	page.evaluate((x) => {
+		const w = window as unknown as { from: AudioBufferSourceNode; gate: GainNode };
+		w.from.playbackRate.value = x;
+		w.gate.gain.value = x; // stopped, it would hold its last sample, which is not silence
+	}, x);
+
+const akhdar = (page: Page) =>
+	page.route('https://everyayah.com/**', (r) =>
+		r.fulfill({
+			path: 'tests/audio/akhdar-059.mp3',
+			contentType: 'audio/mpeg',
+			headers: { 'access-control-allow-origin': '*' },
+		}),
+	);
+
+base('a word left out is said by the qari once the ayah is over, and the reader is followed on', async () => {
+	const app = new App(await browser.newPage());
+	const { page } = app;
+	await page.goto('/privacy/');
+	await page.evaluate(() => localStorage.clear());
+	await akhdar(page);
+	await app.microphone('tests/audio/slips.wav', { at: 17.4, long: 16 });
+	await loudspeaker(page);
+	await app.hearTones();
+	await app.open({ lang: 'en', cues: 'reciter' });
+	await app.choose('review');
+	await app.plus();
+	await app.listen();
+	const heard = () => page.evaluate(() => (window as unknown as { heard: number }).heard);
+	await expect.poll(heard, { message: 'unasked', timeout: 60_000 }).toBe(1);
+	expect(await said(app, '2:60'), 'in the stop after the ayah').toBe(0);
+	expect(await app.tones(), 'the ping comes first').toContain('440 440');
+	await expect(page.locator('#playing')).toBeVisible();
+	await expect(page.locator('#playing'), 'and he stops').toHaveCount(0, { timeout: 15_000 });
+	expect(await app.flags(), 'he does not put it right for the reader').toEqual(['2:59/2']);
+	await expect.poll(() => said(app, '2:60'), { timeout: 30_000 }).toBeGreaterThan(6);
+	expect(await app.word('2:60', 0).getAttribute('class'), 'from the first word').not.toMatch(/hid/);
+	expect(await app.flags()).toContain('2:59/2');
+	expect(await heard(), 'once').toBe(1);
+	await page.close();
+});
+
+base('with no recording to be had, the ping has to do', async () => {
+	const app = new App(await browser.newPage());
+	const { page } = app;
+	await page.goto('/privacy/');
+	await page.evaluate(async () => {
+		localStorage.clear();
+		for (const x of await caches.keys()) await caches.delete(x);
+	});
+	await page.route('https://everyayah.com/**', (r) => r.abort());
+	await app.microphone('tests/audio/slips.wav', { at: 17.4, long: 5 });
+	await app.hearTones();
+	await app.open({ lang: 'en', cues: 'reciter' });
+	await app.choose('review');
+	await app.plus();
+	await app.listen();
+	await expect.poll(() => app.tones(), { timeout: 60_000 }).toContain('440 440');
+	await expect.poll(() => said(app, '2:60'), { timeout: 30_000 }).toBeGreaterThan(6);
+	await expect(page.locator('#playing')).toHaveCount(0);
+	await expect(app.tip()).toBeHidden();
+	await expect(page.locator('[data-ear]')).toHaveAttribute('data-ear', 'on');
+	await page.close();
+});
+
+base('the qari is not taken for the reader', async () => {
+	const app = new App(await browser.newPage());
+	const { page } = app;
+	await page.goto('/privacy/');
+	await page.evaluate(() => localStorage.clear()); // the test before went on to another page
+	await akhdar(page);
+	await app.microphone('tests/audio/slips.wav');
+	await loudspeaker(page);
 	await app.open({ lang: 'en' });
 	await app.choose('review');
 	await app.plus();
 	await app.listen();
 	await expect.poll(() => app.flags(), { timeout: 60_000 }).toEqual(['2:59/2']);
-	const pace = (x: number) =>
-		page.evaluate((x) => {
-			const w = window as unknown as { from: AudioBufferSourceNode; gate: GainNode };
-			w.from.playbackRate.value = x;
-			w.gate.gain.value = x; // stopped, it would hold its last sample, which is not silence
-		}, x);
-	await pace(0);
+	await pace(page, 0);
 	await app.wait(2500);
 	const before = await said(app, '2:60');
 	await app.word('2:59', 2).click();
@@ -204,7 +267,7 @@ base('the qari is not taken for the reader', async () => {
 	expect(await said(app, '2:60'), 'nothing is recited meanwhile').toBe(before);
 	expect(await app.flags(), 'and he does not put it right for the reader').toEqual(['2:59/2']);
 	await expect(page.locator('[data-ear]')).toHaveAttribute('data-ear', 'on');
-	await pace(1);
+	await pace(page, 1);
 	await expect
 		.poll(() => said(app, '2:60'), { message: 'then the reader is followed again', timeout: 30_000 })
 		.toBeGreaterThan(before + 6);

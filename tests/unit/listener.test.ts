@@ -304,6 +304,48 @@ test('moved on by hand: what was being said no longer counts', async () => {
 	expect(x.live().slice(-4)).toEqual([5, 6, 7, 8]);
 });
 
+test('it rests once an ayah is over and judged, and not while one is being said', async () => {
+	const { listener, recite } = begin([], 0, 30);
+	expect(listener.rested).toBe(false);
+	await recite([...quiet(10), ...say(0, 1)]);
+	expect(listener.rested, 'inside an ayah').toBe(false);
+	await recite([...say(2, 3, 4), ...quiet(12)]);
+	expect(listener.rested, 'not judged yet').toBe(false);
+	await new Promise((ok) => setTimeout(ok, 80));
+	expect(listener.rested).toBe(true);
+	await recite([...quiet(4), ...say(5, 6)]);
+	expect(listener.rested, 'they have gone on').toBe(false);
+});
+
+test('corrected on a word: it is heard alone, with those before it, or not at all, and the next ayah from its first word', async () => {
+	for (const said of [[2], [1, 2], [2, 3, 4], []]) {
+		const { log, listener, recite } = begin();
+		await recite([...quiet(10), ...say(0, 1, 3, 4), ...quiet(40)]);
+		expect(log.judged.filter((e) => e.type === 'skip')).toEqual([{ type: 'skip', i: 2 }]);
+		listener.recall([[2, 2]]);
+		log.live.length = log.judged.length = 0;
+		await recite([
+			...quiet(40),
+			...(said.length ? [...say(...said), ...quiet(30)] : []),
+			...say(5, 6, 7, 8),
+			...quiet(40),
+		]);
+		const heard = new Set([...log.live, ...log.judged].flatMap((e) => (e.type === 'word' ? [e.i] : [])));
+		expect([...heard].sort(), `${said}`).toEqual([...said, 5, 6, 7, 8]);
+		expect(log.judged.filter((e) => e.type !== 'word' && e.i > 4)).toEqual([]);
+	}
+});
+
+test('who goes on while being corrected is not said to have left out what was not listened to', async () => {
+	const { log, listener, recite } = begin();
+	await recite([...quiet(10), ...say(0, 1, 3, 4), ...quiet(40)]);
+	listener.recall([[2, 2]]);
+	log.judged.length = 0;
+	await recite([...say(7, 8), ...quiet(40)]);
+	expect(log.live.map((e) => e.i).slice(-2)).toEqual([7, 8]);
+	expect(log.judged.filter((e) => e.type !== 'word')).toEqual([]);
+});
+
 test('turning the listening off still looks at what was said', async () => {
 	const x = begin();
 	await x.recite([...quiet(10), ...say(0, 1, 3)]);

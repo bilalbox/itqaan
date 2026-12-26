@@ -3,7 +3,7 @@
 # Itqaan · إتقان
 
 A quiet virtual muṣḥaf for strengthening what you have memorised of the Qurʾān, and for catching subtle mistakes.
-Hold a word for its meaning, the ayah's tafsīr and iʿrāb, and the ayat it is easily confused with. In murājaʿah the page is hidden and appears as you recite, and when you pause, or stop at the end of an ayah, what may have been a slip is pointed out: a word or letter left out, a vowel changed, or a look-alike wording. Until the ayah is over, a word left out or swapped is marked but stays hidden, so that you can go back and say it. A tap on a mark says what it is about. If you turn pings on in the settings, you also hear when a word was left out or swapped, and when you have put it right. It does not check tajwīd.
+Hold a word for its meaning, the ayah's tafsīr and iʿrāb, and the ayat it is easily confused with. In murājaʿah the page is hidden and appears as you recite, and when you pause, or stop at the end of an ayah, what may have been a slip is pointed out: a word or letter left out, a vowel changed, or a look-alike wording. Until the ayah is over, a word left out or swapped is marked but stays hidden, so that you can go back and say it. A tap on a mark says what it is about. If you turn pings on in the settings, you also hear when a word was left out or swapped, and when you have put it right. A reciter can also say the missed words for you at the end of the ayah, with a few before them to lead in. It does not check tajwīd.
 
 Any ayah can be played on from, recited by Ibrahim al-Akhdar or Mahmoud Khalil al-Husary, with the word being said pointed out. A mark in murājaʿah can be heard as it is recited.
 

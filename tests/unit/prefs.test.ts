@@ -25,5 +25,6 @@ test('a notes style that is no longer offered falls back to the foot of the page
 test('silent unless pings were asked for', () => {
 	expect(readPrefs(null).cues).toBe('silent');
 	expect(readPrefs('{"cues":"pings"}').cues).toBe('pings');
+	expect(readPrefs('{"cues":"reciter"}').cues).toBe('reciter');
 	expect(readPrefs('{"cues":"loud"}').cues).toBe('silent');
 });

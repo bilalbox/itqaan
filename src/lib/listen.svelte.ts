@@ -3,17 +3,19 @@
 
 import { type Event, Listener, type Sound } from '../listen/listener.ts';
 import { canListen, judgeTake, openModel, openSession, voice, write } from '../listen/model.svelte.ts';
-import { Pings, play, Quiet, rest, wake } from './cues.ts';
-import { asset, pageData } from './data.ts';
+import { Pings, play, Quiet, rest, ringing, wake } from './cues.ts';
+import { asset, ayatOf, pageData } from './data.ts';
 import { wait } from './dom.ts';
 import { refOf, t } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
 import { open } from './pager.ts';
 import { prefs, save } from './prefs.svelte.ts';
-import { stop as hush, overheard } from './qari.svelte.ts';
+import { Prompts } from './prompts.ts';
+import { correct, stop as hush, keep, overheard, prime } from './qari.svelte.ts';
 import { recitation, type Heard as Slips } from './recitation.ts';
 import { Script, type Text } from './script.ts';
 import { onRest, turn } from './turn.ts';
+import type { AyahKey } from './types.ts';
 import { hideTip, showTip, ui } from './ui.svelte.ts';
 import { ayat, explain } from './view.ts';
 
@@ -43,6 +45,45 @@ let lock: WakeLockSentinel | null = null;
 let listener: Listener | null = null;
 const loud = () => prefs.cues !== 'silent';
 const pings = new Pings((cues) => loud() && play(cues));
+const prompts = new Prompts();
+let ended: AyahKey | null = null; // the reader has just come to the end of this ayah
+let still = new Quiet();
+let calm = false; // they are quiet now
+let correcting = false;
+/** Keeps what may be needed for a correction on these pages. */
+const ahead = (p: number) => {
+	if (prefs.cues === 'reciter') void keep(prefs.qari, ayatOf(p)[0]).catch(() => {});
+};
+/**
+ * Has the qari say what was missed, once the reader has stopped at the end of an ayah and all of it has been judged. Whoever has
+ * already gone on is told at the end of the next.
+ */
+async function prompt() {
+	if (correcting || prefs.cues !== 'reciter' || !ended || aiming || !listener?.rested) return;
+	const spans = prompts.take(ended, (k, w) => {
+		const c = recitation.check(k, w);
+		return !!c && !c.sound;
+	});
+	if (!spans.length) return;
+	correcting = true;
+	const mine = go;
+	const at = ended;
+	const here = () => go === mine && ended === at && !aiming;
+	try {
+		await wait(ringing() + 400); // the ping is over, and the quiet after it is theirs
+		const how = await correct(spans, () => here() && calm && !!listener?.rested);
+		if (how === 'later' && go === mine) prompts.giveBack(spans); // at the end of the next, then
+		if (how !== 'told' || !here()) return;
+		ended = null;
+		const found = spans.map(({ k, from, to }): [number, number] => [
+			script.find(k, from),
+			script.find(k, to),
+		]);
+		listener?.recall(found.filter(([i]) => i >= 0));
+	} finally {
+		correcting = false;
+	}
+}
 /** One of the sounds that say whether itqaan is listening. */
 function say(cue: 'start' | 'stop') {
 	if (loud()) play([cue]);
@@ -65,6 +106,8 @@ async function aim() {
 	if (ear.on !== 'on') return;
 	const x = await script.aim(open());
 	if (!x) return;
+	ended = null;
+	ahead(open()[0]);
 	const mine = ++aimed;
 	aiming = true;
 	const text = await spokenText(x);
@@ -84,7 +127,12 @@ function lost(e: unknown) {
 	showTip(t().noEar, 4000);
 }
 recitation.onMove(seek);
-recitation.onMove(() => pings.forget());
+recitation.onMove(() => {
+	pings.forget();
+	prompts.forget();
+	ended = null;
+	if (correcting) hush();
+});
 
 export async function listen() {
 	if (ear.on) return;
@@ -104,7 +152,9 @@ export async function listen() {
 	const ctx = new AudioContext();
 	void ctx.resume(); // inside the tap, or Safari keeps it asleep
 	if (loud()) wake();
-	const still = new Quiet();
+	if (prefs.cues === 'reciter') prime();
+	still = new Quiet();
+	calm = false;
 	let stream: MediaStream;
 	try {
 		stream = await navigator.mediaDevices.getUserMedia({
@@ -138,7 +188,11 @@ export async function listen() {
 				for (const v of x) sum += v * v;
 				const rms = Math.sqrt(sum / x.length);
 				ear.level = Math.max(ear.level * 0.7, Math.min(1, rms * 9));
-				if (still.hears(rms) && !qari) pings.quiet();
+				calm = still.hears(rms) && !qari;
+				if (calm) {
+					pings.quiet();
+					void prompt();
+				}
 				if (early) early.push(data);
 				else listener?.push(x, lag);
 			};
@@ -162,7 +216,10 @@ export async function listen() {
 			open: () => openSession(ctx.sampleRate),
 			judge: judgeTake,
 			onHeard: (events, turn) => {
-				if (turn === round && !aiming && ui.mode === 'review') heard(events);
+				if (turn !== round || aiming || ui.mode !== 'review') return;
+				const last = events.at(-1);
+				if (last) ended = script.ends(last.i);
+				heard(events);
 			},
 			onJudged: (events, turn) => {
 				if (turn === textRound && !aiming && ui.mode === 'review')
@@ -197,6 +254,9 @@ export async function listen() {
 export function quiet() {
 	if (!ear.on) return;
 	if (ear.on === 'on') say('stop');
+	hush();
+	prompts.forget();
+	ended = null;
 	const done = listener;
 	listener = null;
 	if (done) last = done.stop().catch((e) => console.warn('listen: stop', e));
@@ -216,7 +276,10 @@ function mind(o: Slips) {
 	explain(o.first);
 	pings.right(o.right);
 	for (const x of o.asked) pings.ask(x.about, x.words);
-	if (ear.on) return;
+	if (ear.on) {
+		for (const x of o.asked) prompts.ask(x.words);
+		return;
+	}
 	pings.quiet(); // the last take, judged once listening is over
 }
 function heard(events: Event[]) {
@@ -241,6 +304,7 @@ async function onward(when: 'soon' | 'now') {
 		return;
 	}
 	if (go !== mine || asked !== aimed) return;
+	ahead(from.at(-1)! + 1);
 	listener?.more(text); // even if the reader has turned by hand meanwhile: the script counts these words
 	if (from.includes(prefs.page)) turn(1);
 }

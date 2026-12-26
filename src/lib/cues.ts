@@ -50,6 +50,8 @@ export function rest() {
 		(end - mine.currentTime) * 1000 + 300,
 	);
 }
+/** ms until what was asked for has rung out */
+export const ringing = () => (ctx ? Math.max(0, (until - ctx.currentTime) * 1000) : 0);
 export function play(cues: Cue[]) {
 	if (!cues.length) return;
 	wake();

@@ -93,20 +93,27 @@ export class App {
 			),
 		);
 
-	/** Plays a recording where the microphone would be: window.play() starts it. */
-	async microphone(file: string) {
-		await this.page.addInitScript((wav) => {
-			navigator.mediaDevices.getUserMedia = async (asked) => {
-				const c = new AudioContext();
-				const a = await c.decodeAudioData(Uint8Array.from(atob(wav), (x) => x.charCodeAt(0)).buffer);
-				const to = c.createMediaStreamDestination();
-				const from = c.createBufferSource();
-				from.buffer = a;
-				from.connect(to);
-				Object.assign(window, { play: () => from.start(), tracks: to.stream.getTracks(), asked });
-				return to.stream;
-			};
-		}, readFileSync(file).toString('base64'));
+	/** Plays a recording where the microphone would be: window.play() starts it. stop: silence put into it, both in seconds. */
+	async microphone(file: string, stop = { at: 0, long: 0 }) {
+		await this.page.addInitScript(
+			([wav, { at, long }]) => {
+				navigator.mediaDevices.getUserMedia = async (asked) => {
+					const c = new AudioContext();
+					const a = await c.decodeAudioData(Uint8Array.from(atob(wav), (x) => x.charCodeAt(0)).buffer);
+					const to = c.createMediaStreamDestination();
+					const from = c.createBufferSource();
+					const cut = Math.round(at * a.sampleRate);
+					const all = c.createBuffer(1, a.length + Math.round(long * a.sampleRate), a.sampleRate);
+					all.copyToChannel(a.getChannelData(0).slice(0, cut), 0);
+					all.copyToChannel(a.getChannelData(0).slice(cut), 0, cut + all.length - a.length);
+					from.buffer = all;
+					from.connect(to);
+					Object.assign(window, { play: () => from.start(), tracks: to.stream.getTracks(), asked });
+					return to.stream;
+				};
+			},
+			[readFileSync(file).toString('base64'), stop] as const,
+		);
 	}
 	/** Keeps the notes that are sounded, to be read with tones(). */
 	async hearTones() {

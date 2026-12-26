@@ -1,20 +1,23 @@
 // A qari's recording: played from an ayah on, with the word being said pointed out, or only for the words of a possible slip.
 import { recited } from './caches.ts';
 import { ayatOf, following, mushafIndex, pageData, type Times, timesOf } from './data.ts';
-import { clear, els } from './dom.ts';
+import { clear, els, wait } from './dom.ts';
 import { pageOf } from './find.ts';
 import { t } from './i18n.ts';
 import { quiet } from './listen.svelte.ts';
 import { notes } from './notes.svelte.ts';
 import { goPage, open } from './pager.ts';
 import { prefs } from './prefs.svelte.ts';
-import { BASMALA, fileOf, leadIn, opens, type Qari, wordAt } from './qaris.ts';
+import { phrases, type Span } from './prompts.ts';
+import { BASMALA, fileOf, opens, type Qari, wordAt } from './qaris.ts';
 import type { AyahKey } from './types.ts';
 import { showTip } from './ui.svelte.ts';
 
 class Player {
 	/** the ayah being recited, when playing on from one */
 	k = $state<AyahKey | null>(null);
+	/** correcting the reader, unasked */
+	prompting = $state(false);
 }
 export const player = new Player();
 
@@ -34,7 +37,7 @@ async function recording(qari: Qari, k: AyahKey): Promise<Blob> {
 }
 let keeping = 0;
 /** Keeps the rest of a page and the next one, so that a lost connection does not cut the recitation short. */
-async function keep(qari: Qari, k: AyahKey) {
+export async function keep(qari: Qari, k: AyahKey): Promise<void> {
 	const mine = ++keeping;
 	const p = pageOfAyah(k);
 	const page = ayatOf(p);
@@ -54,18 +57,27 @@ let mutedTo = 0;
 /** What the microphone hears now is the qari, not the reader. */
 export const overheard = () => sounding || performance.now() < mutedTo;
 
-/** To be called inside the tap. */
-function begin(): number {
-	stop();
+/** Makes it possible to play later on: to be called inside the tap. */
+export function prime() {
 	audio ??= new Audio();
 	audio.src = NOTHING;
 	void audio.play().catch(() => {});
+}
+/** To be called inside the tap. */
+function begin(): number {
+	silence();
+	prime();
 	return ++round;
 }
+/** Ends what is playing, and what is being fetched for later. */
 export function stop() {
-	round++;
 	keeping++;
+	silence();
+}
+function silence() {
+	round++;
 	player.k = null;
+	player.prompting = false;
 	if (els.mushaf) clear('said');
 	if (sounding) mutedTo = performance.now() + 300; // the room rings on
 	sounding = false;
@@ -168,25 +180,73 @@ export async function playFrom(first: AyahKey) {
 	}
 }
 
+/** A part of an ayah, ready to be played, with each word pointed out. */
+async function clip(qari: Qari, spans: Span[]) {
+	const { k } = spans[0];
+	const p = pageOfAyah(k);
+	const [blob, times, { v }] = await Promise.all([recording(qari, k), timesOf(qari, p), pageData(p)]);
+	const of = times[k];
+	const parts = phrases(
+		spans,
+		v[k].w.map((w) => w.t),
+	);
+	return async (mine: number) => {
+		for (const [n, { from, to }] of parts.entries()) {
+			if (n) await wait(400);
+			if (mine !== round) return;
+			const end = Math.min(of[2 * to + 1] + 12, of[2 * to + 2] ?? Infinity);
+			await sound(
+				mine,
+				blob,
+				(now) => point(k, Math.max(from, wordAt(of, now * 100))),
+				Math.max(0, of[2 * from] - 5) / 100,
+				end / 100,
+			);
+		}
+	};
+}
 /** Recites n words of an ayah from word i, with some before to lead into them. Listening goes on, without hearing it. */
 export async function playWords(k: AyahKey, i: number, n: number) {
 	const mine = begin();
-	const { qari } = prefs;
 	try {
-		const p = pageOfAyah(k);
-		const [blob, times, { v }] = await Promise.all([recording(qari, k), timesOf(qari, p), pageData(p)]);
+		const play = await clip(prefs.qari, [{ k, from: i, to: i + n - 1 }]);
 		if (mine !== round) return;
 		sounding = true;
-		const of = times[k];
-		const first = leadIn(
-			v[k].w.map((w) => w.t),
-			i,
-		);
-		const last = i + n - 1;
-		const end = Math.min(of[2 * last + 1] + 12, of[2 * last + 2] ?? Infinity);
-		await sound(mine, blob, undefined, Math.max(0, of[2 * first] - 5) / 100, end / 100);
-		if (mine === round) stop();
+		await play(mine);
+		if (mine === round) silence();
 	} catch (e) {
 		failed(mine, e);
+	}
+}
+/**
+ * Corrects a reader who is not looking. ready: asked once it could begin, as they may have gone on by then. Says whether it was
+ * told, has to wait, or cannot be: then the ping has to do.
+ */
+export async function correct(spans: Span[], ready: () => boolean): Promise<'told' | 'later' | 'never'> {
+	let mine = 0;
+	try {
+		const ayat = [...new Set(spans.map((x) => x.k))];
+		const clips = await Promise.all(
+			ayat.map((k) =>
+				clip(
+					prefs.qari,
+					spans.filter((x) => x.k === k),
+				),
+			),
+		);
+		if (overheard() || !ready()) return 'later';
+		silence();
+		mine = ++round;
+		sounding = player.prompting = true;
+		for (const [n, play] of clips.entries()) {
+			if (n) await wait(400);
+			if (mine === round) await play(mine);
+		}
+		return 'told';
+	} catch (e) {
+		console.warn('qari:', e);
+		return 'never';
+	} finally {
+		if (mine && mine === round) silence();
 	}
 }

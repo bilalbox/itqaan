@@ -64,6 +64,13 @@ export class Script {
 		const { k } = this.#items[i];
 		return this.#items.some((x) => x.k === k && !this.#recitation.isHidden(k, x.w));
 	}
+	/** the ayah that ends with this word, if one does */
+	ends(i: number): AyahKey | null {
+		const { k } = this.#items[i];
+		return this.#items[i + 1]?.k === k ? null : k;
+	}
+	/** where a word stands, or -1 */
+	find = (k: AyahKey, w: number) => this.#items.findIndex((x) => x.k === k && x.w === w);
 	/** where the first word still hidden stands; a gap already asked about is behind the reader */
 	next(): number {
 		const i = this.#items.findIndex(

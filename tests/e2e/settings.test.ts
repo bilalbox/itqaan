@@ -97,8 +97,11 @@ test.describe('on a phone', () => {
 		expect(
 			await names.evaluateAll((e) => e.map((x) => x.scrollWidth <= x.parentElement!.clientWidth)),
 			'the names fit',
-		).toEqual([true, true]);
+		).toEqual([true, true, true]);
 		expect((await app.prefs()).cues).toBe('pings');
+		await page.locator('[name=cues][value=reciter] + span').click();
+		await expect(page.locator('#cues'), 'its pings can be heard too').toBeVisible();
+		expect((await app.prefs()).cues).toBe('reciter');
 	});
 
 	test('the hint is there until the first long press', async ({ app, page }) => {

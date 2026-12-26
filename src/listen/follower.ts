@@ -49,6 +49,7 @@ const LAG = 6, // frames before a word counts as finished
 	BACK = 14,
 	AHEAD = 80, // words in reach: a reader may start well into an ayah
 	REST = 12, // frames of silence that settle an ayah's last word
+	LEADIN = 5, // words before a corrected one that may be said with it
 	NEAR = 3, // words: a reader who puts something right goes back about this far
 	MAX = 300; // the longest window, in frames
 
@@ -74,6 +75,8 @@ export class Follower {
 	#rows: Float32Array[] = [];
 	/** the frame the first row is */
 	#at = 0;
+	/** Words the reader was just corrected on: where saying them again may begin, where it ends, and where they had got to. */
+	#recall: { home: number; into: Set<number>; out: Set<number> } | null = null;
 
 	constructor(words: Word[], swaps: Swap[], cost: Partial<typeof COST> = {}) {
 		this.#words = [...words];
@@ -87,14 +90,39 @@ export class Follower {
 	}
 	/** Points at word i: what follows, from frame at on, is new. */
 	seek(i: number, at: number) {
+		this.#recall = null;
 		this.pos = i;
+		this.again(at);
+	}
+	/** What follows, from frame at on, is new; the place stays. */
+	again(at: number) {
 		this.unsure = this.stray = false;
 		this.#rows = [];
 		this.#at = at;
 	}
+	/**
+	 * The reader was corrected on these words (from, to: both counted) and may say them again, or go on. The place stays where it is:
+	 * the next ayah may begin just as this one goes on after them.
+	 */
+	recall(spans: [from: number, to: number][]) {
+		const into = new Set<number>();
+		for (const [from, to] of spans) {
+			for (let i = Math.max(0, from - LEADIN); i <= from; i++) into.add(i);
+			into.add(to + 1); // or they go on from there
+		}
+		this.#recall = { home: this.pos, into, out: new Set(spans.map(([, to]) => to + 1)) };
+	}
+	/** How many words on from x is y? To a corrected word and back again is no distance. */
+	#far(x: number, y: number): number {
+		const r = this.#recall;
+		if (r && y === r.home && r.out.has(x)) return 0;
+		if (r && x === r.home && y < x && r.into.has(y)) return -1;
+		return y - x;
+	}
 	#graph() {
-		const a = Math.max(0, this.pos - BACK);
-		const z = Math.min(this.#words.length, this.pos + AHEAD);
+		const r = this.#recall;
+		const a = Math.max(0, Math.min(this.pos - BACK, ...(r?.into ?? [])));
+		const z = Math.min(this.#words.length, Math.max(this.pos, r?.home ?? 0) + AHEAD);
 		const units: Unit[] = [];
 		const add = (from: number, to: number, ks: number[][], cost: number, swap = -1, alt = -1) => {
 			const seen = new Set<string>();
@@ -166,6 +194,7 @@ export class Follower {
 		const via = new Int32Array(F * n);
 		const end = new Float64Array(n);
 		const src = new Int32Array(n);
+		const recall = this.#recall;
 		// the best way to have just finished everything up to word i, and the state it came from
 		const nodes = (t: number) => {
 			if (t < 0) {
@@ -199,6 +228,9 @@ export class Follower {
 				for (let d = 1; d <= 3 && d <= i; d++) from(i - d, c.skip + c.more * (d - 1));
 				for (let d = 1; d < 12 && i + d < n; d++) from(i + d, c.again);
 				from(best, this.#words[a + i]?.a ? c.ayah : c.leap); // lost: pick the reader up wherever they are
+				if (!recall) continue;
+				if (recall.into.has(a + i)) from(recall.home - a, c.again);
+				if (a + i === recall.home) for (const x of recall.out) from(x - a, 0);
 			}
 			if (t >= 0) via.set(src, t * n);
 		};
@@ -288,14 +320,14 @@ export class Follower {
 		const done = path.filter((p) => !p.open && p.t1 <= F - 1 - LAG);
 		let keep = done.length;
 		for (let i = 0, x = this.pos; i < done.length; i++) {
-			const far = a + done[i].u.from - x;
+			const far = this.#far(x, a + done[i].u.from);
 			const jump = far > 3 || far < -NEAR;
 			// another wording, or a word said again, may be the last thing said: then a silence settles it
 			const rest = !jump && i === (paused ? done : path).length - 1 && (paused || F - 1 - done[i].t1 >= REST);
 			// words that agree from here: in a row, or with a short way back to put something right
 			let run = 1;
 			while (i + run < done.length) {
-				const step = done[i + run].u.from - done[i + run - 1].u.to;
+				const step = this.#far(a + done[i + run - 1].u.to, a + done[i + run].u.from);
 				if (step > 0 || step < (jump ? 0 : -NEAR)) break;
 				run++;
 			}
@@ -319,6 +351,9 @@ export class Follower {
 		if (!cut && F > MAX)
 			cut = F - 200; // nothing of the text in all that
 		else if (!cut && !path.length) cut = Math.max(0, F - 50);
+		const r = this.#recall;
+		if (r?.out.has(this.pos)) this.pos = r.home;
+		else if (r && this.pos > r.home) this.#recall = null; // they have gone on
 		this.#rows = this.#rows.slice(cut);
 		this.#at += cut;
 		return out;

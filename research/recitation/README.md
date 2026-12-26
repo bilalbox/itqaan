@@ -134,8 +134,26 @@ Three from EveryAyah were compared on 2026-12-26: sound on 169 ayat over all 114
 
 - **Ayman Suwaid is left out**: clipped and uneven, with noise nearer the voice.
 - **The odd ones were listened to apart**: al-Akhdar's 36 with long gaps, and 30 of al-Husary's that looked wrong. Long gaps are mostly the qari going back to say a phrase again after a breath: the word pointed out then waits.
-- **Corrected**: 21 words, more than a second off, in `tools/build_timings.py`. Only ayat that were listened to are corrected, so a few more like them must remain.
+- **Corrected**: 20 words, more than a second off, in `tools/build_timings.py`. Only ayat that were listened to are corrected, so a few more like them must remain.
 - **Not corrected**: words beginning with a long nn or mm, and the letters that open a sura. The model hears those late. The last word of 36:12, noted before as 1.5 s off, is one of these.
 - **While a marked word is played with the microphone on**, the listener is given silence. In the browser test, what the page plays is fed to its microphone: nothing is taken as recited, the mark stays, and the reader is followed again afterwards.
 
 Not measured: phones, and a real loudspeaker in a room.
+
+## After a qari has corrected the reader
+
+A word left out or swapped can be said by a qari at the end of the ayah. What the reader does next was measured with the app's own listener and the real model (`prompts/after.mjs`, 2026-12-26): one word cut out of 8 ayat, by al-Akhdar and al-Husary, 16 runs of each way.
+
+| What the reader does next | The word heard again | Words of the next ayah lost | Wrong marks in it |
+|---|---|---|---|
+| goes on to the next ayah | 0, rightly | 0 of 282 | 0 |
+| says it with the words before it | 15 of 16 | 0 of 282 | 0 |
+| says it alone | 12 of 16 | 0 of 282 | 0 |
+| says it and the rest of the ayah | 14 of 16 | 0 of 282 | 0 |
+| had begun the next ayah while he spoke | 2, wrongly | 8 of 234 | 2 |
+
+- **The place stays at the end of the ayah** (`Follower.recall`), with a way back to the word. Pointing the follower back at the word instead heard it 16 times of 16, but lost 16 of the 282 words, the first in 4 runs of 16: 59:23 opens with the words 59:22 opened with, and 2:22 with a word that comes just after the gap in 2:21.
+- **What was missed**: a lone min in 18:10, and the huwa of 59:22, which is also how 59:23 begins. Said alone nothing tells them apart, so the mark stays. The 2 heard wrongly, and the 8 words lost, are the same two ayat.
+- **What is said over the qari is not listened to**, so it is not said to have been left out. Before that rule there were 38 wrong marks.
+
+These are clean recordings of two reciters who say the text rightly. Not measured: ordinary readers, and a loudspeaker in a room.

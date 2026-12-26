@@ -103,3 +103,15 @@ test('a marked gap is not where the reader is pointed', async () => {
 	script.heard([...words(0, 2), { type: 'skip', i: 2 }, ...words(3, 4)], () => ayahs(9));
 	expect(script.next()).toBe(4);
 });
+
+test('where an ayah ends, and where a word stands', async () => {
+	const { script } = begin();
+	await script.aim([9]);
+	const n = pages.get(9)!.v['2:58'].w.length;
+	expect([script.ends(n - 2), script.ends(n - 1), script.ends(count(9) + count(10) - 1)]).toEqual([
+		null,
+		'2:58',
+		ayahs(10).at(-1),
+	]);
+	expect([script.find('2:59', 0), script.find('3:1', 0)]).toEqual([n, -1]);
+});

@@ -1194,8 +1194,15 @@ input[role="switch"]:checked {
 input[role="switch"]:checked::before {
 	inset-inline-start: 23px;
 }
-[aria-describedby="cues-hint"] .seg {
-	flex: none;
+/* what is chosen from is too wide to stand beside its name */
+.row.tall {
+	display: grid;
+	gap: 0.5rem;
+	margin: 0.5rem 0 0.6rem;
+}
+.row.tall .seg {
+	justify-self: start;
+	max-width: 100%;
 }
 #cues {
 	display: flex;

@@ -105,6 +105,8 @@ export class Listener {
 	#judging: Promise<unknown> = Promise.resolve();
 	#stopped = false;
 	#late = false;
+	/** takes that are over and not judged yet */
+	#due = 0;
 	#lags: number[] = [];
 	#takes = 0;
 	/** the last take each word was said in */
@@ -126,6 +128,16 @@ export class Listener {
 		this.#text.page.push(...text.page);
 		this.#text.swaps.push(...text.swaps.map((s) => ({ ...s, i: s.i + at })));
 		this.#follower.extend(text.words, text.swaps);
+	}
+	/** The reader has stopped, all they said has been judged, and nothing more has been heard. */
+	get rested(): boolean {
+		return !this.#due && !!this.#take && !this.#take.over && !this.#take.heard.length;
+	}
+	/** The reader was corrected on these words, and may say them again or go on. */
+	recall(spans: [from: number, to: number][]) {
+		this.#follower.recall(spans);
+		// what they said meanwhile was not listened to: that it was not heard is no slip
+		if (this.#take) this.#take.from = undefined;
 	}
 	/** The reader moved on by hand: what was being said no longer counts. */
 	seek(pos: number, turn: number) {
@@ -194,7 +206,7 @@ export class Listener {
 				if (this.#stopped) return;
 				if (this.#take && !this.#take.over) await this.#drop(this.#take);
 				const goesOn = pos === undefined && !!this.#take?.heard.length;
-				if (pos === undefined) this.#follower.seek(this.#follower.pos, 0);
+				if (pos === undefined) this.#follower.again(0);
 				const take: Open = {
 					session: this.#to.open(),
 					audio: [],
@@ -270,12 +282,17 @@ export class Listener {
 		take.paused = quiet !== null;
 		take.stray = this.#follower.stray;
 		const look = this.#looker(take);
+		this.#due++;
 		this.#next(async () => {
-			const h = await take.session.finish().catch(async (e) => {
-				await take.session.cancel().catch(() => {}); // or the SDK would not open another
-				throw e;
-			});
-			look(h, Math.ceil((at + 0.25 * this.#to.rate) / perFrame));
+			try {
+				const h = await take.session.finish().catch(async (e) => {
+					await take.session.cancel().catch(() => {}); // or the SDK would not open another
+					throw e;
+				});
+				look(h, Math.ceil((at + 0.25 * this.#to.rate) / perFrame));
+			} finally {
+				void this.#judging.then(() => this.#due--);
+			}
 			return [join(take.audio).slice(Math.round(at + 0.1 * this.#to.rate))];
 		});
 	}

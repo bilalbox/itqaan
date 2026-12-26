@@ -7,7 +7,7 @@ import { mushaf, offline, recitations } from '../lib/offline.svelte.ts';
 import { redraw } from '../lib/pager.ts';
 import { repaint } from '../lib/paint.ts';
 import { type Cues, PAGES, prefs, STYLES, save } from '../lib/prefs.svelte.ts';
-import { stop } from '../lib/qari.svelte.ts';
+import { prime, stop } from '../lib/qari.svelte.ts';
 import { QARIS, type Qari } from '../lib/qaris.ts';
 import { sources } from '../lib/sources.ts';
 import { setStyle } from '../lib/surface.ts';
@@ -85,6 +85,7 @@ function mark(on: boolean) {
 }
 function sounds(value: Cues) {
 	prefs.cues = value;
+	if (value === 'reciter') prime();
 	save();
 }
 function clear() {
@@ -179,15 +180,15 @@ function clear() {
 			</div>
 		</div>
 		{#if canListen}
-			<div class="row" role="radiogroup" aria-labelledby="cues-label" aria-describedby="cues-hint">
+			<div class="row tall" role="radiogroup" aria-labelledby="cues-label" aria-describedby="cues-hint">
 				<span><span id="cues-label">{t().cues}</span><small class="hint" id="cues-hint">{t().cuesHint}</small></span>
 				<div class="seg">
-					{#each ['silent', 'pings'] as const as value}
+					{#each ['silent', 'pings', 'reciter'] as const as value}
 						<label><input type="radio" name="cues" {value} checked={prefs.cues === value} onchange={() => sounds(value)} /><span>{t()[value]}</span></label>
 					{/each}
 				</div>
 			</div>
-			{#if prefs.cues === 'pings'}
+			{#if prefs.cues !== 'silent'}
 				<div id="cues">{#each CUES as cue}<button type="button" data-cue={cue} onclick={() => play([cue])}>{t().cue[cue]}</button>{/each}</div>
 			{/if}
 		{/if}

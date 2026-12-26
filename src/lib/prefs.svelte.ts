@@ -1,7 +1,7 @@
 import { QARIS, type Qari } from './qaris.ts';
 import type { Facet, Lang, NotesStyle } from './types.ts';
 
-export type Cues = 'silent' | 'pings';
+export type Cues = 'silent' | 'pings' | 'reciter';
 /** What itqaan remembers about how the reader likes it, and where they were. */
 export interface Prefs {
 	lang: Lang;
@@ -14,7 +14,7 @@ export interface Prefs {
 	marks: boolean;
 	/** has been listened to before: the model may be made ready early */
 	listened: boolean;
-	/** what is heard while being listened to: nothing, or a ping for a word left out or swapped */
+	/** what is heard while being listened to: nothing, or a ping for a word left out or swapped, or that and a qari who says it */
 	cues: Cues;
 	/** whose recording is played */
 	qari: Qari;
@@ -55,7 +55,7 @@ export function readPrefs(text: string | null): Prefs {
 	p.lang = LANGS.find((x) => x === o.lang) ?? p.lang;
 	if (o.theme === 'light' || o.theme === 'dark') p.theme = o.theme;
 	p.notes = STYLES.find((x) => x === o.notes) ?? p.notes;
-	if (o.cues === 'pings') p.cues = 'pings';
+	if (o.cues === 'pings' || o.cues === 'reciter') p.cues = o.cues;
 	p.qari = QARIS.find((x) => x.id === o.qari)?.id ?? p.qari;
 	p.facet = FACETS.find((x) => x === o.facet) ?? p.facet;
 	for (const k of ['tajwid', 'marks', 'listened', 'held'] as const) {

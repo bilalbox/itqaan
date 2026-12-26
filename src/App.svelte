@@ -77,7 +77,7 @@ function onkeydown(e: KeyboardEvent) {
 	} else if (e.key === 'Escape') {
 		if (chooser.now) dismiss();
 		else if (notes.sel) close();
-		else if (player.k) stop();
+		else if (player.k || player.prompting) stop();
 		else ui.strip = false;
 	} else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
 		e.preventDefault();
@@ -117,7 +117,7 @@ function onresize() {
 		</div>
 	{/if}
 	<Bar />
-	{#if player.k && !ui.strip}
+	{#if (player.k || player.prompting) && !ui.strip}
 		<button id="playing" aria-label={t().stopQari} onclick={stop}><Icon name="stop" />{t().qaris[prefs.qari]}</button>
 	{:else if ui.trail && !ui.strip}
 		<button id="back" onclick={goBack}><Icon name="prev" />{refOf(ui.trail.k)}</button>
