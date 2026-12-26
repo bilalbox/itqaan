@@ -6,6 +6,7 @@ import { chooser, dismiss } from '../lib/menu.svelte.ts';
 import { playFrom, playWords } from '../lib/qari.svelte.ts';
 import { about, type Check } from '../lib/recitation.ts';
 import { answer, hideFrom, revealTo, showRule, takeBack } from '../lib/review.ts';
+import type { Marked } from '../listen/written.ts';
 
 /** the words of a possible slip, as they are recited */
 function hear(c: Check) {
@@ -13,6 +14,8 @@ function hear(c: Check) {
 	void playWords(k, Number(i), c.prev.length);
 }
 </script>
+
+{#snippet marked([before, letter, after]: Marked)}<b lang="ar">{before}<mark>{letter}</mark>{after}</b>{/snippet}
 
 {#if chooser.now}
 	{const m = $derived(chooser.now)}
@@ -39,9 +42,11 @@ function hear(c: Check) {
 			<h2 id="what" class={['what', { sound: c.sound }]}>{t().about[what]}</h2>
 			<p class="ask">
 				{#if c.sound && !c.sound.heard}
-					{t().noLetter} <b lang="ar">{c.sound.was}</b>
-				{:else if c.sound || c.alt}
-					{t().heardAs} <b lang="ar">{c.sound ? c.sound.heard : noWaqf(c.alt!)}</b>{t().here} <b lang="ar">{c.sound ? c.sound.was : noWaqf(m.here)}</b>
+					{t().noLetter} {@render marked(c.sound.was)}
+				{:else if c.sound?.heard}
+					{t().heardAs} {@render marked(c.sound.heard)}{t().here} {@render marked(c.sound.was)}
+				{:else if c.alt}
+					{t().heardAs} <b lang="ar">{noWaqf(c.alt)}</b>{t().here} <b lang="ar">{noWaqf(m.here)}</b>
 				{:else}
 					{t().unheard} <b lang="ar">{noWaqf(m.here)}</b>
 				{/if}

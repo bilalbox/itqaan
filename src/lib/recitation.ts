@@ -1,5 +1,7 @@
 // A recitation: what has been revealed, said and questioned since entering murajaʿah, and what that says about the words the
 // reader knows. It draws nothing. Told of a change, paint.ts shows it; told that the reader moved on, the follower is pointed again.
+
+import type { Marked } from '../listen/written.ts';
 import { ayahSize } from './data.ts';
 import type { AyahKey, WordId } from './types.ts';
 import { type Mark, type Weak, weak } from './weak.svelte.ts';
@@ -8,8 +10,8 @@ import { type Mark, type Weak, weak } from './weak.svelte.ts';
 export interface Check {
 	/** a look-alike wording that was heard instead */
 	alt?: string;
-	/** how it sounded, and how the ayah has it; heard is empty for a letter that was not heard */
-	sound?: { heard: string; was: string };
+	/** how it sounded, and how the ayah has it; heard is null for a letter that was not heard */
+	sound?: { heard: Marked | null; was: Marked };
 	prev: { id: WordId; mark: Mark | undefined; tried: boolean }[];
 }
 /** What a slip is about. */
@@ -196,7 +198,7 @@ export class Recitation {
 		this.#changed();
 	}
 	/** Letters and vowels that sounded otherwise, in words already said: known once the ayah is over. */
-	doubted(k: AyahKey, words: { word: number; heard: string; was: string }[]): Heard {
+	doubted(k: AyahKey, words: { word: number; heard: Marked | null; was: Marked }[]): Heard {
 		const fresh = words.filter((x) => !this.isHidden(k, x.word) && !this.check(k, x.word));
 		if (!fresh.length) return { slips: 0, first: false, asked: [], right: [] };
 		for (const x of fresh) if (!this.check(k, x.word)) this.#question({ k, w: x.word }, { sound: x });

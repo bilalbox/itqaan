@@ -123,8 +123,8 @@ test('what a slip is about, and a swap over two words shown together', () => {
 	expect(x.r.isHidden('2:1', 0)).toBe(false);
 	x.r.reveal(['2:2']);
 	x.r.doubted('2:2', [
-		{ word: 0, heard: 'a', was: 'i' },
-		{ word: 1, heard: '', was: 'b' },
+		{ word: 0, heard: ['', 'a', ''], was: ['', 'i', ''] },
+		{ word: 1, heard: null, was: ['', 'b', ''] },
 	]);
 	expect([0, 1].map((w) => about(x.r.check('2:2', w)!))).toEqual(['vowel', 'letter']);
 });
@@ -153,7 +153,7 @@ test('a slip about words already out proves nothing', () => {
 
 test('letters and vowels are questioned only in words already said, once for each word', () => {
 	const x = begin();
-	const said = [{ word: 1, heard: 'a', was: 'i' }];
+	const said: Parameters<typeof x.r.doubted>[1] = [{ word: 1, heard: ['', 'a', ''], was: ['', 'i', ''] }];
 	expect(x.r.doubted('2:1', said).slips).toBe(0);
 	x.r.reveal(['2:1']);
 	expect(x.r.doubted('2:1', said)).toMatchObject({ slips: 1, first: true, asked: [] });

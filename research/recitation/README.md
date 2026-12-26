@@ -37,6 +37,8 @@ Seven ways of pausing and going back, 10 clips each, cut out of three reciters' 
 
 **Pings the microphone picks up** (`pauses/ping.mjs`): the two slip sounds mixed into each pause, at 0.3 and 1 times the loudness of the voice. Over 295 words of 2:187 and 2:255 from three reciters, and 30 of the clips above, the flags were the same as with no ping, every word was followed, and all 20 words left out were still found.
 
+**The word a sound is shown in** (2026-12-27, `src/listen/written.ts`). A changed vowel or a letter not heard is shown in its whole word. The spelling was laid beside the reference's units for every word of the mushaf in each of its forms, 521,315 letters: 95.5% could be placed, each on a letter that is said so. Most of the rest are the alif that begins a word and the n of a tanwin, which have no letter with a sign to show, and the letter names that open suras: those are still shown by themselves. One word, بِأَيۡيْدٖ, can be laid two ways, on one ya or the other.
+
 **A short stop at the end of an ayah.** In `slips.wav` the breath after 2:59 has a faint sound in it, and after a few seconds of digital silence it was taken for two silences too short to be a stop: 2:59 was then judged only with 2:60. One faint 20 ms sound no longer divides a silence. On the 652 words not looked at before, the flags stayed at 2.
 
 Not measured: ordinary readers, a phone, and people really correcting themselves. In the word paused on, only a changed vowel is pointed out, as it may have been cut short.

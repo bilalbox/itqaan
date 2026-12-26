@@ -50,6 +50,10 @@ export interface Sound {
 	cls: string;
 	was: number[];
 	heard: number[];
+	/** the word as the page has it, how it should have sounded, and where in that the place is */
+	t: string;
+	units: number[];
+	at: number;
 }
 export interface Listening {
 	/** the rate of the audio pushed */
@@ -388,7 +392,8 @@ export class Listener {
 					const i = s.i + lo;
 					let w = 0;
 					while (!page[i - w].a && i - w > 0) w++;
-					return [{ k: page[i].k, w, cls: s.cls, was: s.was, heard: s.heard }];
+					const { k, t } = page[i];
+					return [{ k, w, cls: s.cls, was: s.was, heard: s.heard, t, units: s.units, at: s.at }];
 				});
 				if (sounds.length) this.#to.onSounds(sounds);
 			} catch (e) {

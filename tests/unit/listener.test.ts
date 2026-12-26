@@ -270,7 +270,13 @@ test('a changed vowel, a dropped letter and an ending said wrongly before a stop
 	const wrong = units([14, A, 15, I]);
 	const right = units(words[7].say.mid); // read on, then a pause: no slip
 	await x.recite([...say(5), ...wrong, ...quiet(8), ...right, ...quiet(8), ...say(8), ...quiet(20)]);
-	expect(x.log.sounds.slice(2)).toEqual([{ k: '2:2', w: 1, cls: 'vowel_sub', was: [15, A], heard: [15, I] }]);
+	expect(x.log.sounds.slice(2)).toEqual([
+		{ k: '2:2', w: 1, cls: 'vowel_sub', was: [15, A], heard: [15, I], t: '6', units: [14, A, 15], at: 2 },
+	]);
+	expect(x.log.sounds.slice(0, 2).map((s) => [s.t, s.units, s.at])).toEqual([
+		['2', words[2].say.mid, 0],
+		['3', words[3].say.mid, 2],
+	]);
 });
 
 test('another ayah’s wording, also as the last word', async () => {

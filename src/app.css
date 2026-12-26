@@ -998,6 +998,11 @@ button.cr:active {
 		serif;
 	color: var(--ink);
 }
+/* the letter it is about, in its word */
+.ask mark {
+	background: none;
+	color: var(--sound);
+}
 .opt.do {
 	font:
 		400 1rem / 1.7 Naskh,

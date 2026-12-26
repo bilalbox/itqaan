@@ -3,6 +3,7 @@
 
 import { type Event, Listener, type Sound } from '../listen/listener.ts';
 import { canListen, judgeTake, openModel, openSession, voice, write } from '../listen/model.svelte.ts';
+import { type Marked, written } from '../listen/written.ts';
 import { play, rest, ringing, wake } from './cues.ts';
 import { asset, ayatOf, pageData } from './data.ts';
 import { wait } from './dom.ts';
@@ -274,6 +275,17 @@ async function onward(when: 'soon' | 'now') {
 	listener?.more(text); // even if the reader has turned by hand meanwhile: the script counts these words
 	if (from.includes(prefs.page)) turn(1);
 }
+/** What sounded otherwise in its word as the page writes it, or by itself where it cannot be placed there. */
+function shown(x: Sound): { was: Marked; heard: Marked | null } {
+	const gone = x.cls === 'cons_del';
+	const alone = (text: string): Marked => ['', text, ''];
+	return (
+		written(x.t, x.units, x.at, gone ? [] : x.heard) ?? {
+			was: alone(gone ? write(x.was.slice(0, 1)).replace('\u0652', '') : write(x.was)),
+			heard: gone ? null : alone(write(x.heard)),
+		}
+	);
+}
 /** Letters and vowels that sounded otherwise, a moment after the ayah was recited. */
 function sounds(xs: Sound[]) {
 	if (ui.mode !== 'review') return;
@@ -281,11 +293,7 @@ function sounds(xs: Sound[]) {
 	for (const [k, of] of by) {
 		const o = recitation.doubted(
 			k,
-			of.map((x) => ({
-				word: x.w,
-				was: x.cls === 'cons_del' ? write(x.was.slice(0, 1)).replace('\u0652', '') : write(x.was),
-				heard: x.cls === 'cons_del' ? '' : write(x.heard),
-			})),
+			of.map((x) => ({ word: x.w, ...shown(x) })),
 		);
 		mind(o);
 		if (o.slips && !ayat().includes(k)) showTip(t().soundAt(refOf(k)), 4000);

@@ -17,7 +17,8 @@ export const SHOW = ['vowel_sub', 'vowel_del', 'vowel_ins', 'cons_del'];
 export type Slip =
 	| { type: 'skip'; i: number }
 	| { type: 'swap'; i: number; n: number; alt: string }
-	| { type: 'sound'; i: number; cls: string; was: number[]; heard: number[] };
+	/** units: how the whole word should have sounded; at: where in them the place is */
+	| { type: 'sound'; i: number; cls: string; was: number[]; heard: number[]; units: number[]; at: number };
 
 interface Piece {
 	units: number[];
@@ -137,7 +138,15 @@ export function judge({
 		if (unfinished && !paused) continue;
 		// an ayah joined to the next: its last word changes, and correctly so
 		if (words[p.i + 1]?.a && s.word < said.length - 1) continue;
-		const slip: Slip = { type: 'sound', i: p.i, cls: s.flag.cls, was: s.window, heard: s.flag.alternative };
+		const slip: Slip = {
+			type: 'sound',
+			i: p.i,
+			cls: s.flag.cls,
+			was: s.window,
+			heard: s.flag.alternative,
+			units: p.units,
+			at: s.i - place.indexOf(s.word),
+		};
 		// an ending said aloud and then a stop: right if it is the ending the word has when read on, else the wrong vowel
 		const full = words[p.i].say.mid.at(-1)!;
 		const next = sites[sites.indexOf(s) + 1];
