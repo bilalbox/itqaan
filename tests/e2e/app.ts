@@ -17,7 +17,7 @@ export class App {
 	constructor(readonly page: Page) {}
 
 	/** prefs are only what is saved before the first visit: later changes survive a reload */
-	async open(prefs: Stored = {}, marks?: Record<string, unknown>) {
+	async open(prefs: Stored = {}, marks?: Record<string, unknown>, first?: string) {
 		await this.page.addInitScript(
 			([p, m]) => {
 				localStorage.itqaan ??= JSON.stringify(p);
@@ -26,10 +26,11 @@ export class App {
 			[{ page: 9, held: true, ...prefs }, marks] as const,
 		);
 		await this.page.goto('/');
-		await this.ready();
+		await this.ready(first);
 	}
-	async ready() {
-		await this.page.waitForSelector('.w[data-k="2:58"]', { timeout: 20_000 });
+	/** first: an ayah to wait for, on the page it opens on */
+	async ready(first = '2:58') {
+		await this.page.waitForSelector(`.w[data-k="${first}"]`, { timeout: 20_000 });
 		await this.page.waitForTimeout(450);
 	}
 	wait = (ms: number) => this.page.waitForTimeout(ms);

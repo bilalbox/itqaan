@@ -1,8 +1,9 @@
 // Reading without a connection: the service worker keeps every page that was opened, and the settings can fetch all the rest.
-import { CACHE, OLD_CACHES, recited } from './caches.ts';
-import { asked, asset, ayatOf, indonesianFile, timesFile } from './data.ts';
+import { CACHE, keep, OLD_CACHES, recited } from './caches.ts';
+import { asked, asset, indonesianFile } from './data.ts';
 import { PAGES, prefs } from './prefs.svelte.ts';
-import { BASMALA, fileOf, opens, QARIS, type Qari } from './qaris.ts';
+import { QARIS, type Qari } from './qaris.ts';
+import { filesFor } from './recordings.ts';
 
 const AT_ONCE = 6;
 
@@ -14,19 +15,6 @@ const pages: Files = (p) => [
 	...(prefs.lang === 'id' ? [[CACHE.data, asset(indonesianFile(p))] as [string, string]] : []),
 	...(prefs.tajwid ? [[CACHE.fonts, asset(`fonts/t${p}.woff2`)] as [string, string]] : []),
 ];
-
-const recitation =
-	(qari: Qari): Files =>
-	(p) => {
-		const ayat = ayatOf(p);
-		return [
-			[CACHE.data, asset(timesFile(qari, p))],
-			...(ayat.some(opens) ? [BASMALA, ...ayat] : ayat).map((k): [string, string] => [
-				recited(qari),
-				fileOf(qari, k),
-			]),
-		];
-	};
 
 class Offline {
 	/** this browser can keep pages, and this copy of itqaan does */
@@ -75,13 +63,7 @@ class Kept {
 			this.saved = PAGES - left.length;
 			const get = async () => {
 				for (let p = left.shift(); p !== undefined; p = left.shift()) {
-					for (const [name, file] of this.#files(p)) {
-						const cache = await caches.open(name);
-						if (await cache.match(file)) continue;
-						const r = await fetch(file, { signal: stop.signal });
-						if (!r.ok) throw Error(`${file}: ${r.status}`);
-						await cache.put(file, r);
-					}
+					for (const [name, file] of this.#files(p)) await keep(name, file, stop.signal);
 					this.saved++;
 				}
 			};
@@ -105,7 +87,7 @@ class Kept {
 }
 export const mushaf = new Kept(pages, [CACHE.data, CACHE.fonts]);
 export const recitations = Object.fromEntries(
-	QARIS.map(({ id }) => [id, new Kept(recitation(id), [CACHE.data, recited(id)])]),
+	QARIS.map(({ id }) => [id, new Kept((p) => filesFor(id, p), [CACHE.data, recited(id)])]),
 ) as Record<Qari, Kept>;
 
 /** Starts the service worker. A new version takes over the next time itqaan is opened, never in the middle of a recitation. */

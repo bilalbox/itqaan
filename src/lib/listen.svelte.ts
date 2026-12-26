@@ -11,8 +11,9 @@ import { dismiss } from './menu.svelte.ts';
 import { Notices } from './notices.ts';
 import { open } from './pager.ts';
 import { prefs, save } from './prefs.svelte.ts';
-import { correct, stop as hush, keep, overheard, prime, silence } from './qari.svelte.ts';
+import { correct, stop as hush, overheard, prime, silence } from './qari.svelte.ts';
 import { recitation, type Heard as Slips } from './recitation.ts';
+import { keepAhead } from './recordings.ts';
 import { Script, type Text } from './script.ts';
 import { onRest, turn } from './turn.ts';
 import { hideTip, showTip, ui } from './ui.svelte.ts';
@@ -64,7 +65,7 @@ const notices = new Notices({
 });
 /** Keeps what may be needed for a correction on these pages. */
 const ahead = (p: number) => {
-	if (prefs.cues === 'reciter') void keep(prefs.qari, ayatOf(p)[0]).catch(() => {});
+	if (prefs.cues === 'reciter') void keepAhead(prefs.qari, ayatOf(p)[0]);
 };
 /** One of the sounds that say whether itqaan is listening. */
 function say(cue: 'start' | 'stop') {

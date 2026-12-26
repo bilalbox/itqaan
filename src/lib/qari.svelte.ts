@@ -1,14 +1,13 @@
 // A qari's recording: played from an ayah on, with the word being said pointed out, or only for the words of a possible slip.
-import { recited } from './caches.ts';
-import { ayatOf, following, mushafIndex, pageData, type Times, timesOf } from './data.ts';
+import { ayatOf, following, pageData, pageOfAyah, type Times, timesOf } from './data.ts';
 import { clear, els, wait } from './dom.ts';
-import { pageOf } from './find.ts';
 import { t } from './i18n.ts';
 import { quiet } from './listen.svelte.ts';
 import { notes } from './notes.svelte.ts';
 import { goPage, open } from './pager.ts';
 import { prefs } from './prefs.svelte.ts';
-import { BASMALA, fileOf, opens, phrases, type Qari, type Span, wordAt } from './qaris.ts';
+import { BASMALA, opens, phrases, type Qari, type Span, wordAt } from './qaris.ts';
+import { keepAhead, keepNoMore, recording } from './recordings.ts';
 import type { AyahKey } from './types.ts';
 import { showTip } from './ui.svelte.ts';
 
@@ -19,32 +18,6 @@ class Player {
 	prompting = $state(false);
 }
 export const player = new Player();
-
-const pageOfAyah = (k: AyahKey) => pageOf(mushafIndex(), ...(k.split(':').map(Number) as [number, number]));
-
-// ---------------------------------------------------------------- the recordings
-/** An ayah's recording: the one kept on this device, or else fetched and kept. */
-async function recording(qari: Qari, k: AyahKey): Promise<Blob> {
-	const url = fileOf(qari, k);
-	const cache = 'caches' in window ? await caches.open(recited(qari)).catch(() => null) : null;
-	const had = await cache?.match(url);
-	if (had) return had.blob();
-	const r = await fetch(url);
-	if (!r.ok) throw Error(`${url}: ${r.status}`);
-	await cache?.put(url, r.clone()).catch(() => {}); // no room: it plays all the same
-	return r.blob();
-}
-let keeping = 0;
-/** Keeps the rest of a page and the next one, so that a lost connection does not cut the recitation short. */
-export async function keep(qari: Qari, k: AyahKey): Promise<void> {
-	const mine = ++keeping;
-	const p = pageOfAyah(k);
-	const page = ayatOf(p);
-	for (const x of [...page.slice(page.indexOf(k)), ...(p < 604 ? ayatOf(p + 1) : [])]) {
-		if (mine !== keeping) return;
-		await recording(qari, x);
-	}
-}
 
 // ---------------------------------------------------------------- playing
 /** The shortest sound there is. Safari lets a page play later on only what has been started inside a tap. */
@@ -70,7 +43,7 @@ function begin(): number {
 }
 /** Ends what is playing, and what is being fetched for later. */
 export function stop() {
-	keeping++;
+	keepNoMore();
 	silence();
 }
 /** Ends what is playing. */
@@ -156,7 +129,7 @@ export async function playFrom(first: AyahKey) {
 				opens(k) ? recording(qari, BASMALA) : null,
 			]);
 			if (mine !== round) return;
-			if (k === first || k === ayatOf(p)[0]) void keep(qari, k).catch(() => {});
+			if (k === first || k === ayatOf(p)[0]) void keepAhead(qari, k);
 			// goes on to the next page with a reader who is following, not one who is elsewhere or reading the notes
 			const here = open();
 			if (k !== first && !here.includes(p) && here.includes(p - 1) && !notes.sel) goPage(p, true);

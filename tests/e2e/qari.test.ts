@@ -103,6 +103,36 @@ test('says so when a recording cannot be fetched', async ({ app, page }) => {
 	await expect(page.locator('#playing')).toHaveCount(0);
 });
 
+test('a sura that begins on the next page plays on without a connection, basmala and all', async ({
+	app,
+	page,
+	context,
+}) => {
+	let asked = await everyAyah(app, () => 0.4);
+	await app.open({ lang: 'en', page: 49 }, undefined, '2:283');
+	await page.evaluate(() => navigator.serviceWorker.ready);
+	await page.reload();
+	await app.ready('2:283');
+	await context.unroute('https://everyayah.com/**');
+	asked = await everyAyah(app, (file) => (/002286|003001/.test(file) ? 4 : 0.4));
+	await app.hold('2:286', 3);
+	await page.locator('.play').click();
+	const kept = () =>
+		page.evaluate(async () => {
+			const urls = async (name: string) => (await (await caches.open(name)).keys()).map((r) => r.url);
+			return [...(await urls('itqaan-qari-akhdar')), ...(await urls('itqaan-data'))];
+		});
+	await expect
+		.poll(async () => (await kept()).some((x) => x.endsWith('/003009.mp3')), { timeout: 5000 })
+		.toBe(true);
+	expect((await kept()).filter((x) => /001001\.mp3$|akhdar\/p50\.json$/.test(x))).toHaveLength(2);
+	expect(asked.length, 'nothing is fetched twice').toBe(new Set(asked).size);
+	await context.setOffline(true);
+	await context.unroute('https://everyayah.com/**');
+	await expect.poll(() => said(app), { intervals: [250], timeout: 15_000 }).toContain('3:1/0');
+	await page.click('#playing');
+});
+
 test('what was heard plays without a connection, and can be removed', async ({ app, page, context }) => {
 	const asked = await everyAyah(app, () => 20);
 	await app.open({ lang: 'en' });

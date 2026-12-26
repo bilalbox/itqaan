@@ -1,4 +1,4 @@
-import { buildText, type Text } from './find.ts';
+import { buildText, pageOf, type Text } from './find.ts';
 import type { AyahKey, MushafIndex, PageData } from './types.ts';
 
 const BASE = import.meta.env.BASE_URL;
@@ -51,6 +51,10 @@ export function following(k: AyahKey): AyahKey | null {
 	const [s, a] = k.split(':').map(Number);
 	if (a < index!.surahs[s - 1][2]) return `${s}:${a + 1}`;
 	return s < index!.surahs.length ? `${s + 1}:1` : null;
+}
+export function pageOfAyah(k: AyahKey): number {
+	const [s, a] = k.split(':').map(Number);
+	return pageOf(index!, s, a);
 }
 /** the ayat of a page: none runs over onto the next */
 export function ayatOf(p: number): AyahKey[] {
