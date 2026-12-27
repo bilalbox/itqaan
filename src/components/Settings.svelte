@@ -187,7 +187,10 @@ function clear() {
 			{/if}
 		{/if}
 		<!-- the reader's own switch over sharing recordings with Quran Lab -->
-		{#if lab.client?.sharing.isAvailable}<quranlab-sharing-settings client={lab.client}></quranlab-sharing-settings>{/if}
+		{#if lab.client?.sharing.isAvailable}
+			<!-- it reads its language only when it is made, and without one takes the browser's -->
+			{#key prefs.lang}<quranlab-sharing-settings lang={prefs.lang} client={lab.client}></quranlab-sharing-settings>{/key}
+		{/if}
 		{#if offline.able}
 			<div class="row" id="away">
 				<span>{t().away}<small class="hint" role="status">{awayNote}</small></span>

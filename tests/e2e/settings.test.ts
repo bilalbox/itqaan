@@ -176,3 +176,33 @@ test.describe('on a computer', () => {
 		expect(await app.pageNumber()).toBe(9);
 	});
 });
+
+test.describe('with Quran Lab stood in for', () => {
+	test.use({ serviceWorkers: 'block' }); // or it would fetch the loader past the stand-in
+
+	test("Quran Lab's sharing switch speaks the language of the settings, not the browser's", async ({
+		app,
+		page,
+	}) => {
+		// like the SDK's own element: drawn when it gets its client and when it is put in the page, never when lang changes
+		const fakeSdk = `
+			customElements.define('quranlab-sharing-settings', class extends HTMLElement {
+				set client(c) { this.c = c; this.render(); }
+				connectedCallback() { this.render(); }
+				render() { if (this.c) this.textContent = 'sharing in ' + (this.getAttribute('lang') || navigator.language); }
+			});
+			window.QuranLab = { TajweedClient: { create: async () => ({ sharing: { isAvailable: true } }) } };
+		`;
+		await page.route(/quranlab\.ai/, (r) =>
+			r.fulfill({ body: fakeSdk, contentType: 'application/javascript' }),
+		);
+		await app.open({ listened: true });
+		await app.choose('settings');
+		const sharing = page.locator('quranlab-sharing-settings');
+		await expect(sharing).toHaveText('sharing in ar');
+		for (const lang of ['id', 'en', 'ar']) {
+			await page.locator(`[name=lang][value=${lang}] + span`).click();
+			await expect(sharing).toHaveText(`sharing in ${lang}`);
+		}
+	});
+});
