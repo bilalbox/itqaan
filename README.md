@@ -40,7 +40,7 @@ To rebuild the data (it reads the Lenses project beside this one): `python3 tool
 
 ## On Android, with the phone locked
 
-A browser gives a page silence once the phone is locked, so listening stops there. The app in `android/` opens the same site in a web view, beside a service that keeps the microphone, and listening goes on until it is stopped, in itqaan or in the notification, or until 5 minutes pass with nothing recited. How that was tried: [research/pocket](research/pocket/README.md).
+A browser gives a page silence once the phone is locked, so listening stops there. The app in `android/` opens the same site in a web view, beside a service that keeps the microphone, and listening goes on until it is stopped, in itqaan or in the notification, or until 5 minutes pass with nothing recited. How that was tried: [research/pocket](research/pocket/README.md). Why itqaan is a web app first, and what may go in this one: [ADR 1](docs/adr/0001-web-first-with-optional-native-wrapper.md).
 
     android/build.sh          # android/dist/itqaan-debug.apk, with JDK 17 or later and the Android SDK alone (platform and build-tools 36)
 
