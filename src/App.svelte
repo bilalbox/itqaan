@@ -3,6 +3,7 @@ import { untrack } from 'svelte';
 import Bar from './components/Bar.svelte';
 import Chooser from './components/Chooser.svelte';
 import Find from './components/Find.svelte';
+import Gear from './components/Gear.svelte';
 import Icon from './components/Icon.svelte';
 import Notes from './components/Notes.svelte';
 import Settings from './components/Settings.svelte';
@@ -24,6 +25,7 @@ import { close } from './lib/surface.ts';
 import { applyTheme, onNight } from './lib/theme.ts';
 import { goBack, onScroll, turn } from './lib/turn.ts';
 import { ui } from './lib/ui.svelte.ts';
+import { update } from './lib/update.svelte.ts';
 import { refresh } from './lib/view.ts';
 import { voice } from './lib/voice.svelte.ts';
 import { connect } from './listen/model.svelte.ts';
@@ -97,6 +99,7 @@ function onresize() {
 	onvisibilitychange={() => {
 		if (!document.hidden) {
 			keepLit();
+			update.look();
 			voice.onSeen();
 		} else if (!inPocket()) {
 			quiet(); // a browser is not to listen from the background, and would hear nothing
@@ -121,7 +124,7 @@ function onresize() {
 			<button data-a="test" aria-pressed={ui.mode === 'test'} onclick={() => setMode(ui.mode === 'test' ? 'read' : 'test')}>{t().test}</button>
 			<button data-a="voice" onclick={() => voice.enter()}>{t().voice}</button>
 			<button data-a="find" aria-label={t().find} onclick={goHome}><Icon name="find" /></button>
-			<button data-a="settings" aria-label={t().settings} onclick={settings}><Icon name="gear" /></button>
+			<Gear data-a="settings" {settings} />
 		</div>
 	{/if}
 	<Bar />

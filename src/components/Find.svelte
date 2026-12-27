@@ -8,6 +8,7 @@ import { by, num, refOf, suraName, t } from '../lib/i18n.ts';
 import { prefs } from '../lib/prefs.svelte.ts';
 import { visit } from '../lib/turn.ts';
 import { ui } from '../lib/ui.svelte.ts';
+import Gear from './Gear.svelte';
 import Icon from './Icon.svelte';
 
 let { settings }: { settings: () => void } = $props();
@@ -106,7 +107,7 @@ function fit(home: HTMLElement) {
 			bind:value={typed}
 			oninput={load}
 		/>
-		<button type="button" aria-label={t().settings} onclick={settings}><Icon name="gear" /></button>
+		<Gear {settings} />
 	</form>
 	<!-- where the reader left off -->
 	<button class="resume" onclick={openMushaf}>

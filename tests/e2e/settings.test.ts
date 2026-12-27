@@ -11,6 +11,9 @@ test.describe('on a phone', () => {
 		expect(await settings.evaluate((e) => e.scrollWidth <= e.clientWidth), 'no sideways scroll').toBe(true);
 		await page.locator('[name=lang][value=en] + span').click();
 		await expect(page.locator('#settings-title')).toHaveText('Settings');
+		await expect(page.locator('.sources dl'), 'the sources are folded away').toBeHidden();
+		await page.locator('.sources summary').click();
+		await expect(page.locator('.sources dl')).toBeVisible();
 		await expect(page.locator('.sources'), 'the sources').toContainText(
 			'King Fahd Glorious Quran Printing Complex',
 		);

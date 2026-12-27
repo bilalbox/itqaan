@@ -1081,6 +1081,59 @@ button.cr:active {
 	margin-inline-end: -12px;
 	color: var(--soft);
 }
+#update {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 1rem;
+	margin: 6px -8px 10px;
+	padding: 12px 14px;
+	border-radius: 12px;
+	background: var(--here);
+	color: var(--paper);
+	font-weight: 600;
+}
+#update small {
+	display: block;
+	font-size: 0.875rem;
+	font-weight: 400;
+	line-height: 1.5;
+}
+#update button {
+	flex: none;
+	min-height: 44px;
+	padding: 0 16px;
+	border-radius: 10px;
+	background: var(--paper);
+	color: var(--here);
+	font-weight: 600;
+}
+#update button:focus-visible {
+	outline-color: var(--paper);
+	outline-offset: 2px;
+}
+/* the way to the settings while a newer version waits there: it breathes a few times, and then stays lit */
+#find .glows,
+#strip .glows {
+	color: var(--here);
+}
+.glows svg {
+	border-radius: 50%;
+	background: var(--here-wash);
+	box-shadow: 0 0 0 4px var(--here-wash);
+	filter: drop-shadow(0 0 5px var(--here));
+}
+@media (prefers-reduced-motion: no-preference) {
+	.glows svg {
+		animation: breathe 1.5s ease-in-out 3;
+	}
+}
+@keyframes breathe {
+	50% {
+		opacity: 0.45;
+		scale: 0.92;
+	}
+}
 #settings fieldset {
 	border: 0;
 	margin: 0;
@@ -1301,13 +1354,12 @@ form:has([name="tajwid"]:checked) .legend {
 }
 .sources {
 	margin-top: 0.6rem;
-	padding-top: 1rem;
+	padding-top: 0.4rem;
 	border-top: 1px solid var(--line);
 }
-.sources h2 {
-	font-size: 1rem;
+.sources summary {
+	min-height: 44px;
 	font-weight: 600;
-	margin: 0 0 0.5rem;
 }
 .sources dl {
 	gap: 0.75rem;
@@ -1331,7 +1383,7 @@ form:has([name="tajwid"]:checked) .legend {
 	text-underline-offset: 0.2em;
 }
 .about {
-	margin-top: 1.25rem;
+	margin-top: 0.4rem;
 	padding-top: 0.75rem;
 	border-top: 1px solid var(--line);
 	color: var(--soft);
@@ -1526,12 +1578,16 @@ quranlab-sharing-settings {
 	color: var(--soft);
 	font-size: 0.875rem;
 }
-@media (max-width: 374px) {
+@media (max-width: 440px) {
 	#strip {
 		padding: 0 4px;
 	}
 	#strip button {
 		padding: 0 6px;
+	}
+}
+@media (max-width: 374px) {
+	#strip button {
 		font-size: 0.875rem;
 	}
 }

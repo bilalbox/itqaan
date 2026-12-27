@@ -4,6 +4,7 @@ import { asked, asset, indonesianFile } from './data.ts';
 import { PAGES, prefs } from './prefs.svelte.ts';
 import { QARIS, type Qari } from './qaris.ts';
 import { filesFor } from './recordings.ts';
+import { update } from './update.svelte.ts';
 
 /** what a page needs, by the cache each file belongs in */
 type Files = (p: number) => [string, string][];
@@ -86,7 +87,7 @@ export const recitations = Object.fromEntries(
 	QARIS.map(({ id }) => [id, new Kept((p) => filesFor(id, p), [CACHE.data, recited(id)])]),
 ) as Record<Qari, Kept>;
 
-/** Starts the service worker. A new version takes over the next time itqaan is opened, never in the middle of a recitation. */
+/** Starts the service worker. A new version takes over when the reader asks (update.svelte.ts), or once itqaan has been closed. */
 export function keepOffline() {
 	if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
 	offline.able = 'caches' in window;
@@ -96,5 +97,8 @@ export function keepOffline() {
 		// on the first visit the page was drawn before anything was being kept: ask again for what it used
 		if (first) for (const file of asked) fetch(file).catch(() => {});
 	});
-	navigator.serviceWorker.register(asset('sw.js')).catch((e) => console.warn('offline:', e));
+	navigator.serviceWorker
+		.register(asset('sw.js'))
+		.then((registration) => update.watch(navigator.serviceWorker, registration, () => location.reload()))
+		.catch((e) => console.warn('offline:', e));
 }

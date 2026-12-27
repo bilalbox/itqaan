@@ -27,7 +27,7 @@ export default defineConfig({
 		VitePWA({
 			includeManifestIcons: false,
 			injectRegister: false, // src/lib/offline.svelte.ts does it
-			registerType: 'prompt', // a new version waits until itqaan is closed: a reload would cut a recitation short
+			registerType: 'prompt', // a new version waits to be asked for (src/lib/update.svelte.ts): a reload would cut a recitation short
 			manifest: {
 				id: '/',
 				name: 'إتقان',

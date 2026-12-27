@@ -15,6 +15,7 @@ import { LEGEND } from '../lib/tajwid.ts';
 import { canShade, setTheme } from '../lib/theme.ts';
 import type { Lang } from '../lib/types.ts';
 import { ui } from '../lib/ui.svelte.ts';
+import { update } from '../lib/update.svelte.ts';
 import { copyDetails, versions } from '../lib/versions.ts';
 import { weak } from '../lib/weak.svelte.ts';
 import { canListen, lab } from '../listen/model.svelte.ts';
@@ -45,6 +46,7 @@ const recitedNote = $derived(
 	noteOf(recitation, t().keptAll, t().keptHint(QARIS.find((x) => x.id === prefs.qari)!.mb)),
 );
 let removing = $state(false);
+let credits = $state(false); // the sources are unfolded
 function noteOf(x: typeof mushaf, all: string, hint: string) {
 	if (x.saved === PAGES) return all;
 	if (x.state === 'getting') return t().awayPart(x.saved);
@@ -120,6 +122,7 @@ function clear() {
 	dir={by('rtl', 'ltr')}
 	bind:this={els.settings}
 	onclose={() => {
+		credits = false;
 		sure = false;
 		removing = false;
 	}}
@@ -131,6 +134,14 @@ function clear() {
 			<h1 id="settings-title" tabindex="-1" autofocus>{t().settings}</h1>
 			<button aria-label={t().close}><Icon name="close" /></button>
 		</header>
+		<div role="status">
+			{#if update.ready}
+				<div id="update">
+					<span>{t().newer}<small>{t().newerHint}</small></span>
+					<button type="button" disabled={update.applying} onclick={() => update.apply()}>{update.applying ? t().updating : t().update}</button>
+				</div>
+			{/if}
+		</div>
 		<div class="row" role="radiogroup" aria-labelledby="lang-label">
 			<span id="lang-label">{t().lang}</span>
 			<div class="seg">
@@ -209,10 +220,10 @@ function clear() {
 				</span>
 			</div>
 		{/if}
-		<section class="sources">
-			<h2>{t().sources}</h2>
+		<details class="sources" bind:open={credits}>
+			<summary>{t().sources}<Icon name="next" /></summary>
 			<dl>{#each sources() as [what, from]}<div><dt>{what}</dt><dd>{@html from}</dd></div>{/each}</dl>
-		</section>
+		</details>
 		<footer class="about">
 			<p>{t().helper}</p>
 			<p><a href={`${import.meta.env.BASE_URL}privacy/`}>{t().privacy}</a></p>
