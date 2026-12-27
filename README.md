@@ -67,6 +67,6 @@ The code is [MIT](LICENSE). These parts are not ours to put under it:
 | `public/data/` | Several sources, some non-commercial: [NOTICES.txt](public/data/NOTICES.txt) |
 | The recitations of Ibrahim al-Akhdar, Mahmoud Khalil al-Husary, Ali al-Hudhaify and Saud al-Shuraim | © the reciter and producer of each. Played from [EveryAyah](https://everyayah.com), not included |
 | The muṣḥaf fonts | King Fahd Glorious Quran Printing Complex: free to use, never sold or changed. The tajwīd colour fonts are for non-commercial use only. Terms and credits: [NOTICES.txt](public/fonts/NOTICES.txt) |
-| `literata.woff2`, `naskh.woff2`, letter shapes in the icon | [OFL 1.1](LICENSES/OFL-1.1.txt) |
+| `literata.woff2`, `naskh.woff2` | [OFL 1.1](LICENSES/OFL-1.1.txt) |
 
 So the app as a whole must stay free. Privacy: [privacy](privacy/index.html).
