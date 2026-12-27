@@ -6,6 +6,7 @@ import Find from './components/Find.svelte';
 import Icon from './components/Icon.svelte';
 import Notes from './components/Notes.svelte';
 import Settings from './components/Settings.svelte';
+import Voice from './components/Voice.svelte';
 import { els, $ as find } from './lib/dom.ts';
 import { arrive, goHome, openMushaf } from './lib/home.ts';
 import { by, refOf, t } from './lib/i18n.ts';
@@ -24,6 +25,7 @@ import { applyTheme, onNight } from './lib/theme.ts';
 import { goBack, onScroll, turn } from './lib/turn.ts';
 import { ui } from './lib/ui.svelte.ts';
 import { refresh } from './lib/view.ts';
+import { voice } from './lib/voice.svelte.ts';
 import { connect } from './listen/model.svelte.ts';
 
 /** Runs once. Untracked, or every setting read in here would build the mushaf again when it changes. */
@@ -63,7 +65,7 @@ function settings() {
 	els.settings.scrollTop = 0;
 }
 function onkeydown(e: KeyboardEvent) {
-	if (els.settings.open) return;
+	if (els.settings.open || voice.covering) return;
 	if (ui.finding) {
 		if (e.key === 'Escape') openMushaf();
 		return;
@@ -94,14 +96,18 @@ function onresize() {
 <svelte:document
 	onvisibilitychange={() => {
 		if (!document.hidden) keepLit();
-		else if (!inPocket()) quiet(); // a browser is not to listen from the background, and would hear nothing
+		else if (!inPocket()) {
+			quiet(); // a browser is not to listen from the background, and would hear nothing
+			voice.onHidden();
+		}
 	}}
 />
 
 <Settings />
 <Find {settings} />
-<!-- while the reader is at home nothing under it can be reached -->
-<div id="book" inert={ui.finding}>
+<Voice />
+<!-- while the reader is at home or in Voice mode nothing under it can be reached -->
+<div id="book" inert={ui.finding || voice.covering}>
 	<main id="mushaf" class={{ stripped: ui.strip, reviewing: ui.mode === 'review' }} aria-label={t().book} {@attach mushaf}></main>
 	<button class="turn next" aria-label={t().next} onclick={() => turn(1)}><Icon name="next" /></button>
 	<button class="turn prev" aria-label={t().prev} onclick={() => turn(-1)}><Icon name="prev" /></button>
@@ -111,6 +117,7 @@ function onresize() {
 		<div id="strip">
 			<button data-a="review" aria-pressed={ui.mode === 'review'} onclick={() => setMode(ui.mode === 'review' ? 'read' : 'review')}>{t().review}</button>
 			<button data-a="test" aria-pressed={ui.mode === 'test'} onclick={() => setMode(ui.mode === 'test' ? 'read' : 'test')}>{t().test}</button>
+			<button data-a="voice" onclick={() => voice.enter()}>{t().voice}</button>
 			<button data-a="find" aria-label={t().find} onclick={goHome}><Icon name="find" /></button>
 			<button data-a="settings" aria-label={t().settings} onclick={settings}><Icon name="gear" /></button>
 		</div>
@@ -118,6 +125,8 @@ function onresize() {
 	<Bar />
 	{#if (player.k || player.prompting) && !ui.strip}
 		<button id="playing" aria-label={t().stopQari} onclick={stop}><Icon name="stop" />{t().qaris[prefs.qari]}</button>
+	{:else if voice.inspecting && !ui.strip}
+		<button id="voice-done" onclick={() => voice.doneInspecting()}>{t().done}</button>
 	{:else if ui.trail && !ui.strip}
 		<button id="back" onclick={goBack}><Icon name="prev" />{refOf(ui.trail.k)}</button>
 	{/if}

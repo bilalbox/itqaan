@@ -1,19 +1,45 @@
 // Pocket mode: listening goes on while the phone is locked. Only itqaan's Android app (android/) can do that, with a service that
 // lets it keep the microphone: a browser is given silence there and told nothing. How that was found out: research/pocket/README.md.
 
+export type PocketAction = 'toggle' | 'prev' | 'next' | 'stop';
+export interface PocketState {
+	title: string;
+	subtitle: string;
+	paused: boolean;
+	prevLabel: string;
+	nextLabel: string;
+	pauseLabel: string;
+	stopLabel: string;
+}
+
 /** what the Android app puts in the page */
 interface Shell {
 	/** Listening begins, or is over. Says whether it may go on while the phone is locked. */
 	listening(on: boolean): boolean;
+	/** Updates the Android lock-screen and notification controls for Voice mode. Absent in older wrappers. */
+	controls?(
+		title: string,
+		subtitle: string,
+		paused: boolean,
+		prev: string,
+		next: string,
+		pause: string,
+		stop: string,
+	): void;
 	/** which build of the app this is; the first ones do not say */
 	version?(): string;
 }
 const shell = () => (globalThis as { Shell?: Shell }).Shell;
-const STOP = 'itqaan-stop'; // the app sends it to the page when Stop is pressed in the notification
+const EVENTS: readonly [string, PocketAction][] = [
+	['itqaan-toggle', 'toggle'],
+	['itqaan-prev', 'prev'],
+	['itqaan-next', 'next'],
+	['itqaan-stop', 'stop'],
+];
 
 export const appVersion = () => shell()?.version?.() ?? null;
 
-let stop: (() => void) | null = null;
+let listeners: [string, () => void][] = [];
 let carries = false;
 /** may listening go on while the page cannot be seen? */
 export const inPocket = () => carries;
@@ -23,12 +49,36 @@ export function begin(onStop: () => void) {
 	end();
 	carries = shell()?.listening(true) === true;
 	if (!carries) return;
-	stop = onStop;
-	addEventListener(STOP, stop);
+	listeners = [['itqaan-stop', onStop]];
+	addEventListener('itqaan-stop', onStop);
+}
+/** Starts pocket mode for Voice mode, receiving pause, previous/back, next/prompt, and stop from the Android wrapper. */
+export function beginVoice(onAction: (action: PocketAction) => void) {
+	end();
+	carries = shell()?.listening(true) === true;
+	if (!carries) return;
+	listeners = EVENTS.map(([ev, action]) => {
+		const fn = () => onAction(action);
+		addEventListener(ev, fn);
+		return [ev, fn];
+	});
+}
+/** Updates the Android lock-screen and notification controls while Voice mode is listening in pocket mode. */
+export function updateControls(state: PocketState) {
+	if (!carries) return;
+	shell()?.controls?.(
+		state.title,
+		state.subtitle,
+		state.paused,
+		state.prevLabel,
+		state.nextLabel,
+		state.pauseLabel,
+		state.stopLabel,
+	);
 }
 export function end() {
-	if (stop) removeEventListener(STOP, stop);
-	stop = null;
+	for (const [ev, fn] of listeners) removeEventListener(ev, fn);
+	listeners = [];
 	carries = false;
 	shell()?.listening(false);
 }

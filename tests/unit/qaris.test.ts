@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fileOf, leadIn, opens, phrases, wordAt } from '../../src/lib/qaris.ts';
+import { fileOf, leadIn, openingEnd, opens, phrases, wordAt } from '../../src/lib/qaris.ts';
 
 test('the word being said is the last one begun, through the pauses too', () => {
 	const times = [20, 50, 70, 120, 300, 340];
@@ -39,4 +39,13 @@ test('slips near each other are one phrase, and others are led into apart', () =
 		[7, 10],
 		[17, 21],
 	]);
+});
+
+test('an Ask me opening runs through the first stopping sign at or after the fourth word, or the whole ayah', () => {
+	const end = (text: string) => openingEnd(text.split(' '));
+	expect(end('a b c dۖ e f g'), 'stopping sign on the fourth word').toBe(3);
+	expect(end('a bۖ c d eۚ f g'), 'ignores stopping signs before the fourth word').toBe(4);
+	expect(end('a b c dۙ e fۖ g'), 'ignores forbidden stop sign').toBe(5);
+	expect(end('a b c d e f'), 'no stopping sign: whole ayah').toBe(5);
+	expect(end('a b'), 'short ayah: whole ayah').toBe(1);
 });

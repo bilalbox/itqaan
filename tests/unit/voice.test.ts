@@ -1,0 +1,174 @@
+// Voice mode activity rules: range-bounded following across pages, stretch completion only after the last take is judged,
+// Prompt me counting as a miss, Back preserving existing slips, Ask me openings & non-overlapping questions, end list, and
+// a fresh weak-word session when starting.
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { Recitation } from '../../src/lib/recitation.ts';
+import type { MushafIndex, PageData } from '../../src/lib/types.ts';
+import { VoiceSession } from '../../src/lib/voice-session.ts';
+import { Weak } from '../../src/lib/weak.svelte.ts';
+import type { Event } from '../../src/listen/listener.ts';
+
+const idx: MushafIndex = JSON.parse(readFileSync('public/data/index.json', 'utf8'));
+const pages = new Map(
+	[2, 9, 10, 11].map((p) => [p, JSON.parse(readFileSync(`public/data/p${p}.json`, 'utf8')) as PageData]),
+);
+const size = (k: string) => [...pages.values()].find((d) => d.v[k])!.v[k].w.length;
+const words = (from: number, to: number): Event[] =>
+	Array.from({ length: to - from }, (_, i) => ({ type: 'word', i: from + i }));
+
+function setup() {
+	const weak = new Weak();
+	weak.clear();
+	const recitation = new Recitation(weak, size);
+	const session = new VoiceSession(async (p) => pages.get(p)!, recitation, idx);
+	return { session, recitation, weak };
+}
+
+test('the script stays strictly inside the chosen range across pages, never including neighbouring ayat', async () => {
+	const { session } = setup();
+	session.beginSitting();
+	// Mid-page 9 (2:59..2:61) into page 10 (2:62) — excludes 2:58 and 2:63..2:69
+	const aimed = (await session.aim(['2:59', '2:60', '2:61', '2:62']))!;
+	const ks = [...new Set(aimed.text.words.map((w) => w.k))];
+	expect(ks).toEqual(['2:59', '2:60', '2:61', '2:62']);
+	expect(aimed.startPos).toBe(0);
+	expect(aimed.doneImmediately).toBe(false);
+});
+
+test('a multi-page range loads ahead incrementally and never goes past the chosen range', async () => {
+	const { session } = setup();
+	session.beginSitting();
+	// Pages 9, 10, 11: 2:61 (p9), 2:62..2:69 (p10), 2:70 (p11)
+	const stretch = ['2:61', '2:62', '2:63', '2:64', '2:65', '2:66', '2:67', '2:68', '2:69', '2:70'];
+	const aimed = (await session.aim(stretch))!;
+	expect([...new Set(aimed.text.words.map((w) => w.k))]).toEqual(stretch.slice(0, -1)); // p9 + p10 loaded first
+	// Hearing a word on page 10 triggers loading page 11 (only 2:70, not 2:71+)
+	const p10Start = size('2:61');
+	const out = session.heard(words(p10Start, p10Start + 1));
+	expect(out.needMore).toBe(true);
+	const more = (await session.more())!;
+	expect([...new Set(more.words.map((w) => w.k))]).toEqual(['2:70']);
+	expect(await session.more()).toBeNull();
+});
+
+test('a stretch finishes only after the last ayah is reached and that take is judged', async () => {
+	const { session } = setup();
+	session.beginSitting();
+	const aimed = (await session.aim(['2:59', '2:60']))!;
+	const n1 = size('2:59');
+	const total = aimed.text.words.length;
+
+	// Going quiet after ayah 1 does not finish the stretch
+	session.heard(words(0, n1));
+	expect(session.place.k).toBe('2:60'); // waiting for start of 2:60
+	expect(session.settled()).toBe(false);
+
+	// Reaching the last word of ayah 2 does not finish until the take is settled
+	session.heard(words(n1, total));
+	expect(session.reachedEnd).toBe(true);
+	expect(session.settled()).toBe(true);
+});
+
+test('ayat not reached are left unquestioned when ending early', async () => {
+	const { session } = setup();
+	session.beginSitting();
+	await session.aim(['2:58', '2:59', '2:60']);
+	// Reader skipped word 2 of 2:58 and stopped after 2:58
+	session.heard([...words(0, 2), ...words(3, size('2:58'))]);
+	session.judged([{ type: 'skip', i: 2 }]);
+	expect(session.openSlips().map((s) => `${s.k}/${s.w}`)).toEqual(['2:58/2']);
+	// 2:59 and 2:60 were never reached and produce no slips
+	expect(session.openSlips().every((s) => s.k === '2:58')).toBe(true);
+});
+
+test('Prompt me speaks the current word and next two (capped at end of ayah) and counts as a miss', async () => {
+	const { session, weak } = setup();
+	session.beginSitting();
+	await session.aim(['2:59', '2:60']);
+	const n = size('2:59');
+
+	// At start of 2:59: words 0, 1, 2
+	const p1 = session.prompt()!;
+	expect([p1.k, p1.from, p1.to]).toEqual(['2:59', 0, 2]);
+	expect(weak.marks['2:59/0']?.[0]).toBe(1);
+
+	// Near end of 2:59 (only 2 words remaining): caps at n - 1
+	session.heard(words(0, n - 2));
+	const p2 = session.prompt()!;
+	expect([p2.k, p2.from, p2.to]).toEqual(['2:59', n - 2, n - 1]);
+	expect(weak.marks[`2:59/${n - 2}`]?.[0]).toBe(1);
+});
+
+test('Back returns to the start of the current ayah, or previous ayah if already at start, keeping existing slips', async () => {
+	const { session } = setup();
+	session.beginSitting();
+	await session.aim(['2:58', '2:59', '2:60']);
+	const n0 = size('2:58');
+
+	// Recite 2:58 skipping word 3, then start 2:59 (2 words in)
+	session.heard([...words(0, 3), ...words(4, n0)]);
+	session.judged([{ type: 'skip', i: 3 }]);
+	session.heard(words(n0, n0 + 2));
+	expect(session.place).toEqual({ k: '2:59', w: 2, ayahIndex: 1 });
+
+	// Mid-ayah 2:59 -> Back goes to start of 2:59
+	expect(session.back()).toBe(n0);
+	expect(session.place).toEqual({ k: '2:59', w: 0, ayahIndex: 1 });
+
+	// Already at start of 2:59 -> Back goes to start of 2:58
+	expect(session.back()).toBe(0);
+	expect(session.place).toEqual({ k: '2:58', w: 0, ayahIndex: 0 });
+	// Existing slip on 2:58 stays until a later take or takeBack
+	expect(session.openSlips().map((s) => `${s.k}/${s.w}`)).toEqual(['2:58/3']);
+
+	// Already at start of stretch -> stays at 0
+	expect(session.back()).toBe(0);
+});
+
+test('Ask me opening starts reader at the word after the opening, and finishes immediately if opening covers the whole question', async () => {
+	const { session, weak } = setup();
+	session.beginSitting();
+	// 2:2 has waqf at index 3 ("رَيۡبَۛ"), length 7 -> opening is 0..3, reader continues from word 4
+	const aimed = (await session.aim(['2:2', '2:3'], { ask: true }))!;
+	expect(aimed.opening).toEqual({ k: '2:2', from: 0, to: 3 });
+	expect(aimed.startPos).toBe(4);
+	expect(aimed.doneImmediately).toBe(false);
+	expect(session.place).toEqual({ k: '2:2', w: 4, ayahIndex: 0 });
+
+	// Opening words do not weaken weak words or become slips even if events appear before startPos
+	weak.set('2:2/0', [2, 2, '2026-01-01']);
+	session.heard(words(0, 5));
+	expect(weak.marks['2:2/0']?.[0]).toBe(2);
+
+	// 2:1 ("الم") has 1 word and no waqf -> a 1-ayah question on 2:1 finishes immediately after opening
+	const short = (await session.aim(['2:1'], { ask: true }))!;
+	expect(short.opening).toEqual({ k: '2:1', from: 0, to: 0 });
+	expect(short.doneImmediately).toBe(true);
+});
+
+test('starting a new sitting begins a new weak-word session, and taking a slip back removes it from the end list', async () => {
+	const { session, recitation, weak } = setup();
+	weak.set('2:58/0', [2, 2, '2026-01-01']);
+
+	session.beginSitting();
+	await session.aim(['2:58']);
+	session.heard(words(0, 1)); // eases 2 -> 1 in session 1
+	expect(weak.marks['2:58/0']?.[0]).toBe(1);
+	session.heard(words(0, 1)); // already eased this session
+	expect(weak.marks['2:58/0']?.[0]).toBe(1);
+
+	// New sitting starts a new weak-word session -> can ease 1 -> removed
+	session.beginSitting();
+	await session.aim(['2:58']);
+	session.heard(words(0, 1));
+	expect(weak.marks['2:58/0']).toBeUndefined();
+
+	// Slip shows on end list with Arabic text, and disappears when taken back
+	session.judged([{ type: 'skip', i: 1 }]);
+	const slips = session.openSlips();
+	expect(slips).toHaveLength(1);
+	expect(slips[0].word).toBe(pages.get(9)!.v['2:58'].w[1].t);
+	recitation.takeBack(slips[0].check);
+	expect(session.openSlips()).toEqual([]);
+});

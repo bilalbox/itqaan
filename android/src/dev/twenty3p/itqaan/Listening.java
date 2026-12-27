@@ -8,39 +8,118 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.drawable.Icon;
 import android.media.AudioManager;
+import android.media.MediaMetadata;
 import android.media.ToneGenerator;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 
-/** Lets the page keep the microphone while the phone is locked, and tells the reciter so. It records nothing itself. */
+/** Lets the page keep the microphone while the phone is locked, and offers lock-screen controls in Voice mode. Records nothing itself. */
 public class Listening extends Service {
     static final String STOP = "stop";
+    static final String TOGGLE = "toggle";
+    static final String PREV = "prev";
+    static final String NEXT = "next";
+    static final String UPDATE = "update";
     /** has the page the microphone, as far as this app knows? */
     static volatile boolean on;
     private static final int LOST = 2; // the notification; 1 is that itqaan is listening
     private PowerManager.WakeLock awake;
+    private MediaSession media;
+
+    private PendingIntent actionIntent(int code, String action) {
+        return PendingIntent.getService(this, code, new Intent(this, Listening.class).setAction(action), PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private Notification.Builder baseNotification(String title, String subtitle) {
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, Main.class), PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder n = new Notification.Builder(this, "listening")
+            .setSmallIcon(R.drawable.mic)
+            .setContentTitle(title)
+            .setContentIntent(open)
+            .setVisibility(Notification.VISIBILITY_PUBLIC) // or a locked phone may hide the controls
+            .setOngoing(true);
+        if (subtitle != null && !subtitle.isEmpty()) n.setContentText(subtitle);
+        if (Build.VERSION.SDK_INT >= 31) n.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        return n;
+    }
+
+    private void ensureMedia() {
+        if (media != null) return;
+        media = new MediaSession(this, "itqaan");
+        media.setCallback(new MediaSession.Callback() {
+            @Override public void onPlay() { Main.sendAction("itqaan-toggle"); }
+            @Override public void onPause() { Main.sendAction("itqaan-toggle"); }
+            @Override public void onSkipToPrevious() { Main.sendAction("itqaan-prev"); }
+            @Override public void onSkipToNext() { Main.sendAction("itqaan-next"); }
+            @Override public void onStop() { if (!Main.stopListening()) stopSelf(); }
+        });
+        media.setActive(true);
+    }
+
+    private void updateVoiceNotification(Intent intent) {
+        if (!on) return;
+        String title = intent.getStringExtra("title");
+        String subtitle = intent.getStringExtra("subtitle");
+        boolean paused = intent.getBooleanExtra("paused", false);
+        String prev = intent.getStringExtra("prev");
+        String next = intent.getStringExtra("next");
+        String pause = intent.getStringExtra("pause");
+        String stop = intent.getStringExtra("stop");
+        if (title == null || title.isEmpty()) title = getString(R.string.listening);
+        if (stop == null || stop.isEmpty()) stop = getString(R.string.stop);
+        ensureMedia();
+        media.setMetadata(new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, subtitle == null ? "" : subtitle)
+            .build());
+        long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
+            | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_STOP;
+        media.setPlaybackState(new PlaybackState.Builder()
+            .setActions(actions)
+            .setState(paused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, paused ? 0f : 1f)
+            .build());
+        Notification.Builder n = baseNotification(title, subtitle)
+            .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.prev), prev == null ? "" : prev, actionIntent(2, PREV)).build())
+            .addAction(new Notification.Action.Builder(Icon.createWithResource(this, paused ? R.drawable.play : R.drawable.pause), pause == null ? "" : pause, actionIntent(3, TOGGLE)).build())
+            .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.next), next == null ? "" : next, actionIntent(4, NEXT)).build())
+            .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.stop), stop, actionIntent(1, STOP)).build())
+            .setStyle(new Notification.MediaStyle().setMediaSession(media.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
+        getSystemService(NotificationManager.class).notify(1, n.build());
+    }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
-        if (intent != null && STOP.equals(intent.getAction())) {
+        String action = intent == null ? null : intent.getAction();
+        if (STOP.equals(action)) {
             if (!Main.stopListening()) stopSelf(); // the page puts the microphone down, then ends this service
+            return START_NOT_STICKY;
+        }
+        if (TOGGLE.equals(action)) {
+            Main.sendAction("itqaan-toggle");
+            return START_NOT_STICKY;
+        }
+        if (PREV.equals(action)) {
+            Main.sendAction("itqaan-prev");
+            return START_NOT_STICKY;
+        }
+        if (NEXT.equals(action)) {
+            Main.sendAction("itqaan-next");
+            return START_NOT_STICKY;
+        }
+        if (UPDATE.equals(action)) {
+            updateVoiceNotification(intent);
             return START_NOT_STICKY;
         }
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("listening", getString(R.string.listening), NotificationManager.IMPORTANCE_LOW));
-        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, Main.class), PendingIntent.FLAG_IMMUTABLE);
-        PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, Listening.class).setAction(STOP), PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder n = new Notification.Builder(this, "listening")
-            .setSmallIcon(R.drawable.mic)
-            .setContentTitle(getString(R.string.listening))
-            .setContentIntent(open)
-            .addAction(new Notification.Action.Builder(null, getString(R.string.stop), stop).build())
-            .setVisibility(Notification.VISIBILITY_PUBLIC) // or a locked phone may hide the button
-            .setOngoing(true);
-        if (Build.VERSION.SDK_INT >= 31) n.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        Notification.Builder n = baseNotification(getString(R.string.listening), null)
+            .addAction(new Notification.Action.Builder(null, getString(R.string.stop), actionIntent(1, STOP)).build());
         try {
             if (Build.VERSION.SDK_INT >= 30) startForeground(1, n.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
             else startForeground(1, n.build());
@@ -77,6 +156,11 @@ public class Listening extends Service {
 
     @Override public void onDestroy() {
         on = false;
+        if (media != null) {
+            media.setActive(false);
+            media.release();
+            media = null;
+        }
         if (awake != null) awake.release();
         awake = null;
     }

@@ -59,6 +59,7 @@ function begin(swaps: Swap[] = [], pos = 0, slow = 0) {
 		live: [] as Event[],
 		judged: [] as Event[],
 		sounds: [] as Sound[],
+		settled: [] as number[],
 		told: [] as number[][],
 		open: 0,
 		most: 0,
@@ -118,6 +119,7 @@ function begin(swaps: Swap[] = [], pos = 0, slow = 0) {
 		onHeard: (e) => log.live.push(...e),
 		onJudged: (e) => log.judged.push(...e),
 		onSounds: (s) => log.sounds.push(...s),
+		onSettled: (turn) => log.settled.push(turn),
 		onLate: () => errors.push('late'),
 		onError: (e) => errors.push(e),
 	});
@@ -452,4 +454,12 @@ test('the page’s words meet the reference’s', () => {
 	]);
 	expect(spoken([w(2, false), w(3), w(4)], ['حمٓ', 'قَالَ'])!.map((x) => x.end)).toEqual([[2, A, 3], [4]]);
 	expect(spoken([w(2)], ['قَالَ', 'رَبِّ'])).toBeNull();
+});
+
+test('onSettled fires after each take is judged, even when no slip is found', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0, 1, 2, 3, 4), ...quiet(20)]);
+	expect(x.log.judged).toEqual([]);
+	expect(x.log.settled).toEqual([1]);
+	await x.listener.stop();
 });

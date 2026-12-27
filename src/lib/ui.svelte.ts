@@ -11,6 +11,8 @@ export const ui = $state({
 	trail: null as { p: number; k: AyahKey; w: number } | null,
 	/** there is a revealed ayah on this page to hide again */
 	canHide: false,
+	/** visiting the mushaf from the Voice mode end list to check a possible slip */
+	inspecting: false,
 });
 
 /** words pointed out after going to them: those of ayah k from `from` up to `to`. found: by searching */

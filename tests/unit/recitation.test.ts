@@ -168,3 +168,24 @@ test('hiding from an ayah hides it and those after, and leaving forgets', () => 
 	r.begin();
 	expect(r.isShown('2:1')).toBe(false);
 });
+
+test('openChecks lists each open possible slip once in mushaf order, and updates when put right or taken back', () => {
+	const x = begin();
+	x.r.heard([
+		{
+			type: 'slip',
+			words: [
+				{ k: '2:2', w: 0 },
+				{ k: '2:2', w: 1 },
+			],
+			alt: 'other',
+		},
+		slip(1),
+	]);
+	expect(x.r.openChecks().map(({ k, w, check }) => [k, w, about(check)])).toEqual([
+		['2:1', 1, 'skip'],
+		['2:2', 0, 'swap'],
+	]);
+	x.r.takeBack(x.r.check('2:1', 1)!);
+	expect(x.r.openChecks().map(({ k, w }) => `${k}/${w}`)).toEqual(['2:2/0']);
+});

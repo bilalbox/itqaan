@@ -17,10 +17,12 @@ import { turn } from './turn.ts';
 import type { Place } from './types.ts';
 import { hideTip, results, showTip, ui } from './ui.svelte.ts';
 import { ayat, explain, inSight, point } from './view.ts';
+import { voice } from './voice.svelte.ts';
 import { weak } from './weak.svelte.ts';
 
 let tipped = false;
 export function setMode(mode: typeof ui.mode) {
+	voice.abandon();
 	close();
 	quiet();
 	stop();

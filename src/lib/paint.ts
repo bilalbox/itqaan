@@ -10,13 +10,14 @@ import { weak } from './weak.svelte.ts';
 
 export function paint(page: HTMLElement, d: PageData) {
 	const review = ui.mode === 'review';
+	const checks = review || ui.inspecting;
 	for (const w of $$('.w', page)) {
 		const id = `${w.dataset.k}/${w.dataset.w}`;
 		const k = w.dataset.k!;
 		const n = Number(w.dataset.w);
 		w.classList.remove('mask', 'cont', 'slip', 'kept');
 		w.classList.toggle('hid', review && !w.matches('.end,.deco') && recitation.isHidden(k, n));
-		const check = review ? recitation.check(k, n) : undefined;
+		const check = checks ? recitation.check(k, n) : undefined;
 		w.classList.toggle('check', !!check);
 		w.classList.toggle('sound', !!check?.sound);
 		const at = pointed.at;

@@ -842,7 +842,7 @@ button.cr:active {
 }
 #strip button {
 	min-height: 44px;
-	padding: 0 13px;
+	padding: 0 11px;
 	font-size: 0.9375rem;
 	color: var(--soft);
 	white-space: nowrap;
@@ -857,7 +857,8 @@ button.cr:active {
 	font-weight: 600;
 }
 #back,
-#playing {
+#playing,
+#voice-done {
 	position: fixed;
 	z-index: 4;
 	bottom: calc(var(--bot) + 6px);
@@ -873,6 +874,10 @@ button.cr:active {
 	gap: 0.5em;
 	font-size: 0.9375rem;
 	animation: pop 0.22s var(--ease);
+}
+#voice-done {
+	color: var(--here);
+	font-weight: 600;
 }
 /* in murajaʿah the foot is taken: the way back stands over the head instead */
 .reviewing #hint {
@@ -955,7 +960,7 @@ button.cr:active {
 }
 #tip {
 	position: fixed;
-	z-index: 4;
+	z-index: 9;
 	bottom: calc(var(--bot) + 48px);
 	left: 50%;
 	translate: -50% 0;
@@ -1517,7 +1522,11 @@ quranlab-sharing-settings {
 	font-size: 0.875rem;
 }
 @media (max-width: 374px) {
+	#strip {
+		padding: 0 4px;
+	}
 	#strip button {
-		padding: 0 9px;
+		padding: 0 6px;
+		font-size: 0.875rem;
 	}
 }

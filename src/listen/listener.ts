@@ -65,6 +65,8 @@ export interface Listening {
 	/** Once a take is over: what was left out or said otherwise, and words that were missed while following. turn: of the text. */
 	onJudged(events: Event[], turn: number): void;
 	onSounds(sounds: Sound[]): void;
+	/** Called after a take has been judged (and any onJudged/onSounds delivered), even when no slip was found. */
+	onSettled?(turn: number): void;
 	/** the device has fallen behind the reader */
 	onLate(): void;
 	onError(e: unknown): void;
@@ -327,6 +329,7 @@ export class Listener {
 			this.#report(take, text.page);
 			if (this.#lag() - take.lag > LOST) {
 				this.#to.onLate();
+				this.#judging = this.#judging.then(() => this.#to.onSettled?.(turn));
 				return;
 			}
 			this.#look(take, h, to, text, turn);
@@ -335,7 +338,10 @@ export class Listener {
 	#look(take: Open, h: Outputs, to: number, { page, words, swaps }: Text, turn: number) {
 		const A = h.get('log_probs');
 		const B = h.get('inter1_log_probs');
-		if (!take.heard.length || !A || !B) return;
+		if (!take.heard.length || !A || !B) {
+			if (take.heard.length) this.#judging = this.#judging.then(() => this.#to.onSettled?.(turn));
+			return;
+		}
 		const from = take.from === undefined ? Math.max(0, take.heard[0].t0 - LEAD) : 0;
 		const cut = (x: Head): Head => {
 			const end = Math.min(x.frames, to);
@@ -410,6 +416,8 @@ export class Listener {
 				if (sounds.length) this.#to.onSounds(sounds);
 			} catch (e) {
 				console.warn('listen: judge', e);
+			} finally {
+				this.#to.onSettled?.(turn);
 			}
 		});
 	}

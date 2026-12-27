@@ -260,6 +260,16 @@ public class Main extends Activity {
         return true;
     }
 
+    /** A Voice mode lock-screen or notification control was pressed (toggle, prev, next). */
+    static boolean sendAction(String event) {
+        Main m = now;
+        if (m == null || m.web == null) return false;
+        m.runOnUiThread(() -> {
+            if (m.web != null) m.web.evaluateJavascript("dispatchEvent(new Event('" + event + "'))", null);
+        });
+        return true;
+    }
+
     private void stop() {
         WebView asked = web;
         Runnable hung = () -> { // it does not answer: Stop has to stop it all the same
@@ -303,6 +313,24 @@ public class Main extends Activity {
             } catch (RuntimeException e) { // not from the background
                 android.util.Log.w("itqaan", e);
                 return false;
+            }
+        }
+        /** Updates the lock-screen and notification controls for Voice mode while pocket mode is active. */
+        @JavascriptInterface public void controls(String title, String subtitle, boolean paused, String prev, String next, String pause, String stop) {
+            if (!Listening.on) return;
+            Intent i = new Intent(Main.this, Listening.class)
+                .setAction(Listening.UPDATE)
+                .putExtra("title", title)
+                .putExtra("subtitle", subtitle)
+                .putExtra("paused", paused)
+                .putExtra("prev", prev)
+                .putExtra("next", next)
+                .putExtra("pause", pause)
+                .putExtra("stop", stop);
+            try {
+                startService(i);
+            } catch (RuntimeException e) {
+                android.util.Log.w("itqaan", e);
             }
         }
     }

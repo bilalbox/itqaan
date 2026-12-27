@@ -85,6 +85,19 @@ export class Recitation {
 	isSaid = (k: AyahKey, w: number) => this.#said.has(id(k, w));
 	isHidden = (k: AyahKey, w: number) => !this.isShown(k) && !this.isSaid(k, w);
 	check = (k: AyahKey, w: number) => this.#checks.get(id(k, w));
+	/** Every open possible slip once (multi-word swaps grouped by their first word), in mushaf order. */
+	openChecks(): { k: AyahKey; w: number; check: Check }[] {
+		const seen = new Set<WordId>();
+		const out: { k: AyahKey; w: number; check: Check }[] = [];
+		for (const check of this.#checks.values()) {
+			const first = check.prev[0].id;
+			if (seen.has(first)) continue;
+			seen.add(first);
+			const [k, ws] = first.split('/');
+			out.push({ k, w: Number(ws), check });
+		}
+		return out.sort((a, b) => before(a.k, b.k) || a.w - b.w);
+	}
 
 	/** Forgets everything, on entering or leaving. */
 	begin() {

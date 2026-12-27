@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest';
-import { Lifeline } from '../../src/lib/pocket.ts';
+import {
+	beginVoice,
+	end,
+	inPocket,
+	Lifeline,
+	type PocketAction,
+	updateControls,
+} from '../../src/lib/pocket.ts';
 
 /** blocks of a tenth of a second, from a time on in ms: what each of them changed */
 const feed = (x: Lifeline, dead: boolean, n: number, from: number) =>
@@ -32,4 +39,75 @@ test('gone, then only zeros arrive: it is not back', () => {
 	expect(x.still(6000)).toBe('gone');
 	expect(feed(x, true, 5, 7000)).toEqual([]);
 	expect(feed(x, false, 1, 7500)).toEqual(['back']);
+});
+
+test('Voice mode pocket contract: notifies shell, forwards lock-screen actions, and degrades on older shells', () => {
+	const target = new EventTarget();
+	const prevAdd = globalThis.addEventListener;
+	const prevRemove = globalThis.removeEventListener;
+	globalThis.addEventListener = target.addEventListener.bind(target) as typeof addEventListener;
+	globalThis.removeEventListener = target.removeEventListener.bind(target) as typeof removeEventListener;
+	const g = globalThis as { Shell?: unknown };
+	const prevShell = g.Shell;
+	try {
+		const calls: unknown[][] = [];
+		const actions: PocketAction[] = [];
+		g.Shell = {
+			listening: (on: boolean) => {
+				calls.push(['listening', on]);
+				return on;
+			},
+			controls: (...args: unknown[]) => calls.push(['controls', ...args]),
+		};
+		beginVoice((a) => actions.push(a));
+		expect(inPocket()).toBe(true);
+		updateControls({
+			title: 'Al-Baqarah 58',
+			subtitle: 'Listening to you',
+			paused: false,
+			prevLabel: 'Back an ayah',
+			nextLabel: 'Prompt me',
+			pauseLabel: 'Pause',
+			stopLabel: 'Finish',
+		});
+		for (const ev of ['itqaan-toggle', 'itqaan-prev', 'itqaan-next', 'itqaan-stop'])
+			target.dispatchEvent(new Event(ev));
+		expect(actions).toEqual(['toggle', 'prev', 'next', 'stop']);
+		expect(calls).toContainEqual([
+			'controls',
+			'Al-Baqarah 58',
+			'Listening to you',
+			false,
+			'Back an ayah',
+			'Prompt me',
+			'Pause',
+			'Finish',
+		]);
+		end();
+		expect(inPocket()).toBe(false);
+		actions.length = 0;
+		target.dispatchEvent(new Event('itqaan-prev'));
+		expect(actions, 'listeners removed on end').toEqual([]);
+
+		// Older wrapper without controls() still carries and handles stop
+		g.Shell = { listening: (on: boolean) => on };
+		beginVoice((a) => actions.push(a));
+		expect(inPocket()).toBe(true);
+		updateControls({
+			title: 'x',
+			subtitle: 'y',
+			paused: false,
+			prevLabel: 'p',
+			nextLabel: 'n',
+			pauseLabel: 'pa',
+			stopLabel: 's',
+		});
+		target.dispatchEvent(new Event('itqaan-stop'));
+		expect(actions).toEqual(['stop']);
+		end();
+	} finally {
+		globalThis.addEventListener = prevAdd;
+		globalThis.removeEventListener = prevRemove;
+		g.Shell = prevShell;
+	}
 });

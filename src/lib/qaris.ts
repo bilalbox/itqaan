@@ -22,7 +22,14 @@ export function wordAt(times: number[], at: number): number {
 }
 
 /** the signs of a place to stop, but not the one that forbids it */
-const WAQF = /[\u06D6\u06D7\u06D8\u06DA\u06DB]/;
+export const WAQF = /[\u06D6\u06D7\u06D8\u06DA\u06DB]/;
+/**
+ * Where an Ask me opening ends: the first stopping sign at or after the fourth word, or the last word if there is none.
+ */
+export function openingEnd(words: string[]): number {
+	const stop = words.findIndex((x, i) => i >= 3 && WAQF.test(x));
+	return stop < 0 ? Math.max(0, words.length - 1) : stop;
+}
 /**
  * Where to begin reciting so that word i is understood, as whoever corrects a reader does: after the last waqf, or from the
  * start of the ayah, when that is 2 to 5 words back, and otherwise 3 words back.

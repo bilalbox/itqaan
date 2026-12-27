@@ -134,6 +134,7 @@ export function handlePresses(mushaf: HTMLElement) {
 				if (el.classList.contains('check')) return void checkMenu(el);
 				if (el.classList.contains('hid')) return peek(el);
 			}
+			if (ui.inspecting && el?.classList.contains('check') && !ui.strip) return void checkMenu(el);
 			point(null);
 			ui.strip = !ui.strip;
 		},

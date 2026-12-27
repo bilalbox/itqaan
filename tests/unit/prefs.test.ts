@@ -28,3 +28,28 @@ test('silent unless pings were asked for', () => {
 	expect(readPrefs('{"cues":"reciter"}').cues).toBe('reciter');
 	expect(readPrefs('{"cues":"loud"}').cues).toBe('silent');
 });
+
+test('voice mode settings are absent on first visit and validated when remembered', () => {
+	expect(readPrefs(null).voice).toBeUndefined();
+	expect(
+		readPrefs(
+			JSON.stringify({
+				voice: {
+					act: 'ask',
+					unit: 'sura',
+					from: 2,
+					to: 3,
+					a0: 58,
+					a1: 10,
+					count: 7,
+					len: 2,
+					lenUnit: 'page',
+				},
+			}),
+		).voice,
+	).toEqual({ act: 'ask', unit: 'sura', from: 2, to: 3, a0: 58, a1: 10, count: 7, len: 2, lenUnit: 'page' });
+	expect(
+		readPrefs(JSON.stringify({ voice: { act: 'bogus', unit: 'bad', from: -3, count: 99, lenUnit: 'x' } }))
+			.voice,
+	).toEqual({ act: 'listen', unit: 'juz', from: 1, to: 1, a0: 1, a1: 1, count: 5, len: 5, lenUnit: 'ayah' });
+});
