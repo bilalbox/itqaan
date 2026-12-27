@@ -213,6 +213,91 @@ base('a word left out is said by the qari once the ayah is over, and the reader 
 	await page.close();
 });
 
+/** As when the phone is locked: hidden, and no frame is ever drawn. app: in the Android app, or in a browser. */
+const lockable = (page: Page, app: boolean) =>
+	page.addInitScript((app) => {
+		const frame = window.requestAnimationFrame;
+		let locked = false;
+		Object.defineProperty(document, 'hidden', { get: () => locked });
+		window.requestAnimationFrame = (f) => frame((t) => (locked ? window.requestAnimationFrame(f) : f(t)));
+		const lock = () => {
+			locked = true;
+			document.dispatchEvent(new Event('visibilitychange'));
+		};
+		Object.assign(window, { lock }, app ? { Shell: { listening: (on: boolean) => on } } : {});
+	}, app);
+const lock = (page: Page) => page.evaluate(() => (window as unknown as { lock(): void }).lock());
+
+base(
+	'locked in the Android app: corrected, followed on, told of a dead microphone, and stopped',
+	async () => {
+		const app = new App(await browser.newPage());
+		const { page } = app;
+		await page.goto('/privacy/');
+		await page.evaluate(() => localStorage.clear());
+		await akhdar(page);
+		await app.microphone('tests/audio/slips.wav', { at: 17.4, long: 16, hiss: true });
+		await loudspeaker(page);
+		await app.hearTones();
+		await lockable(page, true);
+		await app.open({ lang: 'en', cues: 'reciter' });
+		await app.choose('review');
+		await app.plus();
+		await app.listen();
+		await lock(page);
+		await expect(page.locator('[data-ear]')).toHaveAttribute('data-ear', 'on');
+		const heard = () => page.evaluate(() => (window as unknown as { heard: number }).heard);
+		await expect.poll(heard, { timeout: 60_000 }).toBe(1);
+		await expect(page.locator('#playing'), 'he ends without a frame drawn').toHaveCount(0, {
+			timeout: 15_000,
+		});
+		await expect.poll(() => said(app, '2:60'), { timeout: 30_000 }).toBeGreaterThan(6);
+		const tones = await app.tones();
+		expect(tones, 'it was listening all along').not.toContain('523 349');
+		await pace(page, 0); // nothing but zeros from here on
+		await expect.poll(() => app.tones(), { timeout: 10_000 }).toMatch(/523 349$/);
+		await expect(page.locator('[data-ear]'), 'and ready for its return').toHaveAttribute('data-ear', 'on');
+		await pace(page, 1);
+		await expect.poll(() => app.tones(), { timeout: 10_000 }).toMatch(/523 349 523 784/);
+		expect(await app.tones(), 'each said once').not.toContain('523 784 523 784');
+		await page.evaluate(() => dispatchEvent(new Event('itqaan-stop')));
+		await expect(page.locator('[data-ear]')).toHaveAttribute('data-ear', '');
+		await page.close();
+	},
+);
+
+base('locked in the Android app: the page turns', async () => {
+	const app = new App(await browser.newPage());
+	const { page } = app;
+	await page.goto('/privacy/');
+	await page.evaluate(() => localStorage.clear());
+	await app.microphone('tests/audio/turn.wav');
+	await lockable(page, true);
+	await app.open({ lang: 'en' });
+	await app.choose('review');
+	for (let i = 0; i < 3; i++) await app.plus();
+	await app.listen();
+	await lock(page);
+	await expect.poll(() => said(app, '2:62', 10), { timeout: 60_000 }).toBeGreaterThan(3);
+	expect(await app.pageNumber()).toBe(10);
+	await page.close();
+});
+
+base('locked in a browser: it stops', async () => {
+	const app = new App(await browser.newPage());
+	const { page } = app;
+	await page.goto('/privacy/');
+	await page.evaluate(() => localStorage.clear());
+	await app.microphone('tests/audio/turn.wav');
+	await lockable(page, false);
+	await app.open({ lang: 'en' });
+	await app.choose('review');
+	await app.listen();
+	await lock(page);
+	await expect(page.locator('[data-ear]')).toHaveAttribute('data-ear', '');
+	await page.close();
+});
+
 base('with no recording to be had, the ping has to do', async () => {
 	const app = new App(await browser.newPage());
 	const { page } = app;

@@ -103,7 +103,7 @@ export function goPage(p: number, smooth = false) {
 	const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 	mushaf.scrollTo({
 		left: mushaf.scrollLeft + anchor.getBoundingClientRect().right - mushaf.getBoundingClientRect().right,
-		behavior: smooth && !calm ? 'smooth' : 'instant',
+		behavior: smooth && !calm && !document.hidden ? 'smooth' : 'instant',
 	});
 	changed();
 }

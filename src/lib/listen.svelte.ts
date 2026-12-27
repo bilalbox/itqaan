@@ -4,6 +4,7 @@
 import { type Event, Listener, type Sound } from '../listen/listener.ts';
 import { canListen, judgeTake, openModel, openSession, voice, write } from '../listen/model.svelte.ts';
 import { type Marked, written } from '../listen/written.ts';
+import { beat } from './beat.ts';
 import { play, rest, ringing, wake } from './cues.ts';
 import { asset, ayatOf, pageData } from './data.ts';
 import { wait } from './dom.ts';
@@ -11,6 +12,7 @@ import { refOf, t } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
 import { Notices } from './notices.ts';
 import { open } from './pager.ts';
+import { begin, end, inPocket, Lifeline } from './pocket.ts';
 import { prefs, save } from './prefs.svelte.ts';
 import { correct, stop as hush, overheard, prime, silence } from './qari.svelte.ts';
 import { recitation, type Heard as Slips } from './recitation.ts';
@@ -149,7 +151,21 @@ export async function listen() {
 		void ctx.close();
 	};
 	if (over()) return letGo();
-	stop = letGo;
+	begin(quiet);
+	let line = new Lifeline(performance.now());
+	/** The microphone was taken away while nobody looks, or came back. */
+	const told = (what: 'gone' | 'back' | null) => {
+		if (!what || over() || ear.on !== 'on') return;
+		say(what === 'gone' ? 'stop' : 'start');
+		if (what === 'gone') showTip(t().noMic, 20_000);
+		else hideTip();
+		seek(); // what was said meanwhile was not heard: that is no slip
+	};
+	const watch = setInterval(() => inPocket() && told(line.still(performance.now())), 1000);
+	stop = () => {
+		clearInterval(watch);
+		letGo();
+	};
 	stream.getAudioTracks()[0].onended = () => off(t().noMic);
 	try {
 		let early: Block[] | null = []; // what is said while the model loads is kept, then followed
@@ -160,6 +176,8 @@ export async function listen() {
 			node.port.onmessage = ({ data }: MessageEvent<Block>) => {
 				if (over()) return;
 				const { x, lag } = data;
+				if (inPocket()) told(line.hears(!x.some(Boolean), x.length / ctx.sampleRate, performance.now()));
+				beat();
 				const qari = overheard();
 				if (qari) x.fill(0); // to the listener he is a pause
 				let sum = 0;
@@ -178,6 +196,7 @@ export async function listen() {
 		await Promise.all([mic(), model]);
 		if (over()) return;
 		ear.on = 'on';
+		line = new Lifeline(performance.now()); // what happened before is not told of
 		if (!prefs.listened) {
 			prefs.listened = true;
 			save();
@@ -212,18 +231,25 @@ export async function listen() {
 		early = null;
 		say('start');
 		showTip(t().listenTip, 4500);
-		navigator.wakeLock
-			?.request('screen')
-			.then((l) => {
-				if (over()) void l.release();
-				else lock = l;
-			})
-			.catch(() => {});
+		keepLit();
 	} catch (e) {
 		console.warn('listen:', e);
 		if (over()) return;
 		off(t().noEar);
 	}
+}
+/** Keeps the screen on while listening. The browser lets go of it whenever the page is hidden. */
+export function keepLit() {
+	const mine = go;
+	if (ear.on !== 'on') return;
+	navigator.wakeLock
+		?.request('screen')
+		.then((l) => {
+			if (go !== mine) return void l.release();
+			void lock?.release().catch(() => {});
+			lock = l;
+		})
+		.catch(() => {});
 }
 export function quiet() {
 	if (!ear.on) return;
@@ -239,6 +265,7 @@ export function quiet() {
 	go = null;
 	stop?.();
 	stop = null;
+	end();
 	lock?.release().catch(() => {});
 	lock = null;
 	hideTip();

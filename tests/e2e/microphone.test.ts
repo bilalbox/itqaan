@@ -50,3 +50,19 @@ test('no microphone: it says so and the review goes on', async ({ app, page }) =
 	await app.plus();
 	expect(await app.count('.w[data-k="2:58"].hid')).toBe(0);
 });
+
+test('in the Android app: it is told when listening begins and ends', async ({ app, page }) => {
+	await page.route(LAB, (r) => r.abort());
+	await silent(app);
+	await page.addInitScript(() => {
+		const told: boolean[] = [];
+		Object.assign(window, { told, Shell: { listening: (on: boolean) => told.push(on) > 0 && on } });
+	});
+	await app.open({ lang: 'en' });
+	await app.choose('review');
+	await page.click('[data-ear]');
+	await expect(app.tip()).toContainText('Listening couldn’t start');
+	const told = await page.evaluate(() => (window as unknown as { told: boolean[] }).told);
+	expect(told, 'the microphone is not kept for nothing').toContain(true);
+	expect(told.at(-1)).toBe(false);
+});

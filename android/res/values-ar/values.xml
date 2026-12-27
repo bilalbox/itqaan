@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="listening">إتقان يستمع إلى تلاوتك</string>
+  <string name="stop">أوقف الاستماع</string>
+</resources>

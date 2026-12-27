@@ -9,11 +9,12 @@ import Settings from './components/Settings.svelte';
 import { els, $ as find } from './lib/dom.ts';
 import { arrive, goHome, openMushaf } from './lib/home.ts';
 import { by, refOf, t } from './lib/i18n.ts';
-import { quiet } from './lib/listen.svelte.ts';
+import { keepLit, quiet } from './lib/listen.svelte.ts';
 import { chooser, dismiss } from './lib/menu.svelte.ts';
 import { notes } from './lib/notes.svelte.ts';
 import { mushaf as kept, recitations } from './lib/offline.svelte.ts';
 import { buildPager, fill, goPage, onPages, pageEl } from './lib/pager.ts';
+import { inPocket } from './lib/pocket.ts';
 import { prefs } from './lib/prefs.svelte.ts';
 import { handlePresses } from './lib/press.ts';
 import { player, stop } from './lib/qari.svelte.ts';
@@ -92,7 +93,8 @@ function onresize() {
 <svelte:window {onkeydown} {onresize} />
 <svelte:document
 	onvisibilitychange={() => {
-		if (document.hidden) quiet(); // never listen from the background
+		if (!document.hidden) keepLit();
+		else if (!inPocket()) quiet(); // a browser is not to listen from the background, and would hear nothing
 	}}
 />
 

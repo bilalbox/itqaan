@@ -1,4 +1,5 @@
 // A qari's recording: played from an ayah on, with the word being said pointed out, or only for the words of a possible slip.
+import { often } from './beat.ts';
 import { ayatOf, following, pageData, pageOfAyah, type Times, timesOf } from './data.ts';
 import { clear, els, wait } from './dom.ts';
 import { t } from './i18n.ts';
@@ -63,26 +64,26 @@ function failed(mine: number, e: unknown) {
 	showTip(t().noQari, 4000);
 }
 
+const EARLY = 0.05; // seconds: while hidden he is looked at only every tenth of one, and must not begin the next word
 /** Plays a recording, or a part of it in seconds, to its end. tick: told where it is, on every frame. */
 async function sound(mine: number, blob: Blob, tick?: (at: number) => void, from = 0, to = Infinity) {
 	const a = audio!;
 	const url = URL.createObjectURL(blob);
 	try {
 		await new Promise<void>((done, fail) => {
-			let frame = 0;
+			let rest = () => {};
 			const over = () => {
-				cancelAnimationFrame(frame);
+				rest();
 				a.onended = a.onpause = a.onerror = a.onloadedmetadata = null;
 				done();
 			};
 			const look = () => {
 				if (mine !== round) return over();
-				if (a.currentTime >= to) {
+				if (a.currentTime >= to - (document.hidden ? EARLY : 0)) {
 					a.pause();
 					return over();
 				}
 				tick?.(a.currentTime);
-				frame = requestAnimationFrame(look);
 			};
 			a.onended = over;
 			a.onerror = () => {
@@ -100,6 +101,7 @@ async function sound(mine: number, blob: Blob, tick?: (at: number) => void, from
 						over();
 						if (mine === round) stop();
 					};
+					rest = often(look);
 					look();
 				}, fail);
 			};

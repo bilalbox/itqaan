@@ -35,6 +35,10 @@ A qari saying a word that was left out or swapped, with the words leading into i
 What the reciter is told by sound about a possible slip: a ping or a correction.
 _Avoid_: prompt, cue
 
+**Pocket mode**:
+Listening that goes on while the phone is locked. Only the Android app can.
+_Avoid_: background mode
+
 **Qari**:
 Someone whose recording of the Quran can be played. In the interface, "Reciter".
 _Avoid_: reciter, which here is the person using itqaan

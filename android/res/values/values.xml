@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="name">إتقان</string>
+  <string name="listening">Itqaan is listening</string>
+  <string name="stop">Stop listening</string>
+  <color name="paper">#fffdf6</color>
+  <color name="page">#fffdf6</color>
+  <bool name="day">true</bool>
+  <style name="Itqaan" parent="@android:style/Theme.DeviceDefault.DayNight">
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:windowActionBar">false</item>
+    <item name="android:windowBackground">@color/page</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+    <item name="android:windowLightStatusBar">@bool/day</item>
+    <item name="android:windowLightNavigationBar">@bool/day</item>
+  </style>
+</resources>
