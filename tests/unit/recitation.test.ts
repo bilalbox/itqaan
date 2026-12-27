@@ -189,3 +189,28 @@ test('openChecks lists each open possible slip once in mushaf order, and updates
 	x.r.takeBack(x.r.check('2:1', 1)!);
 	expect(x.r.openChecks().map(({ k, w }) => `${k}/${w}`)).toEqual(['2:2/0']);
 });
+
+test('says which ayat changed, so that no more than those are drawn again', () => {
+	const { r } = begin();
+	const told: (string[] | undefined)[] = [];
+	r.onChange((ks) => told.push(ks && [...ks]));
+	r.heard([word(0), slip(1), word(2), word(0, '2:2')]);
+	r.takeBack(r.check('2:1', 1)!);
+	r.peek('2:3', 0);
+	r.recited('2:4');
+	r.hide(['2:1', '2:2']);
+	r.begin();
+	expect(told).toEqual([['2:1', '2:2'], ['2:1'], ['2:3'], ['2:4'], ['2:1', '2:2'], undefined]);
+});
+
+test('what another tab kept is not undone by the next miss here', () => {
+	const { weak } = begin();
+	weak.missed('2:1', [0]);
+	const theirs = JSON.stringify({ '2:1/0': [1, 1, '2026-01-01'], '3:1/0': [2, 2, '2026-01-01'] });
+	expect(weak.heed({ key: 'itqaan', newValue: '{}' })).toBe(false);
+	expect(weak.heed({ key: 'itqaan-weak-words', newValue: theirs })).toBe(true);
+	weak.missed('2:1', [1]);
+	expect(Object.keys(weak.marks).sort()).toEqual(['2:1/0', '2:1/1', '3:1/0']);
+	weak.heed({ key: null, newValue: null });
+	expect(weak.count).toBe(0);
+});

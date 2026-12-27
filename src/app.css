@@ -113,8 +113,8 @@ svg {
 	display: flex;
 	justify-content: center;
 }
-/* most pages are not drawn: the browser need not look inside them when it lays out the others */
-.page:not([data-full]) {
+/* only one or two are in sight: the browser need not look inside the others, nor paint them again with every word that is heard */
+.page {
 	content-visibility: auto;
 }
 .paper {

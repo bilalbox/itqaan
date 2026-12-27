@@ -8,10 +8,11 @@ import type { PageData } from './types.ts';
 import { pointed, results, ui } from './ui.svelte.ts';
 import { weak } from './weak.svelte.ts';
 
-export function paint(page: HTMLElement, d: PageData) {
+/** Shows these words as they should be, all but the questions of the test. */
+export function paintWords(words: Iterable<HTMLElement>) {
 	const review = ui.mode === 'review';
 	const checks = review || ui.inspecting;
-	for (const w of $$('.w', page)) {
+	for (const w of words) {
 		const id = `${w.dataset.k}/${w.dataset.w}`;
 		const k = w.dataset.k!;
 		const n = Number(w.dataset.w);
@@ -28,6 +29,9 @@ export function paint(page: HTMLElement, d: PageData) {
 		if (mark) w.dataset.weak = String(mark[0]);
 		else delete w.dataset.weak;
 	}
+}
+export function paint(page: HTMLElement, d: PageData) {
+	paintWords($$('.w', page));
 	if (ui.mode !== 'test') return;
 	for (const [k, v] of Object.entries(d.v))
 		for (const q of questions(v)) {

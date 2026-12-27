@@ -53,7 +53,7 @@ export class Recitation {
 	#tried = new Set<WordId>();
 	/** when the ayah now being recited was begun */
 	#since = 0;
-	#changes = new Set<() => void>();
+	#changes = new Set<(ks?: Iterable<AyahKey>) => void>();
 	#moves = new Set<() => void>();
 	#weak: Weak;
 	#size: (k: AyahKey) => number;
@@ -65,16 +65,16 @@ export class Recitation {
 		this.#now = now;
 	}
 
-	/** Told when what a page shows may have changed. */
-	onChange(f: () => void) {
+	/** Told when what a page shows may have changed: in these ayat, or anywhere if none are named. */
+	onChange(f: (ks?: Iterable<AyahKey>) => void) {
 		this.#changes.add(f);
 	}
 	/** Told when the reader has revealed, hidden or moved on by hand: not when words were heard. */
 	onMove(f: () => void) {
 		this.#moves.add(f);
 	}
-	#changed() {
-		for (const f of this.#changes) f();
+	#changed(ks?: Iterable<AyahKey>) {
+		for (const f of this.#changes) f(ks);
 	}
 	#moved() {
 		for (const f of this.#moves) f();
@@ -123,13 +123,13 @@ export class Recitation {
 				k,
 				Array.from({ length: n }, (_, w) => w),
 			);
-		this.#changed();
+		this.#changed([k]);
 		this.restart();
 	}
 	/** Shows ayat, which says nothing about whether they are known. */
 	reveal(ks: AyahKey[]) {
 		for (const k of ks) this.#shown.add(k);
-		this.#changed();
+		this.#changed(ks);
 		this.restart();
 	}
 	/** Hides ayat again: a new attempt at each. */
@@ -139,7 +139,7 @@ export class Recitation {
 			for (const kept of [this.#said, this.#checks, this.#tried])
 				for (const x of kept.keys()) if (x.startsWith(`${k}/`)) kept.delete(x);
 		}
-		this.#changed();
+		this.#changed(ks);
 		this.restart();
 	}
 	hideFrom(k: AyahKey) {
@@ -149,7 +149,7 @@ export class Recitation {
 	/** A word was asked to be shown: a miss. */
 	peek(k: AyahKey, w: number): Missed {
 		const what = this.#miss(k, [w]);
-		this.#changed();
+		this.#changed([k]);
 		return what;
 	}
 	#miss(k: AyahKey, ws: number[]): Missed {
@@ -193,7 +193,7 @@ export class Recitation {
 			out.first ||= what === 'first';
 		}
 		for (const k of touched) this.#settle(k);
-		this.#changed();
+		this.#changed(touched);
 		return out;
 	}
 	/** Once the end of an ayah is reached its marked gaps are shown; once all its words are, it is revealed. */
@@ -208,7 +208,7 @@ export class Recitation {
 	uncover(k: AyahKey, w: number) {
 		for (const x of this.check(k, w)?.prev ?? []) this.#said.add(x.id);
 		this.#settle(k);
-		this.#changed();
+		this.#changed([k]);
 	}
 	/** Letters and vowels that sounded otherwise, in words already said: known once the ayah is over. */
 	doubted(k: AyahKey, words: { word: number; heard: Marked | null; was: Marked }[]): Heard {
@@ -219,7 +219,7 @@ export class Recitation {
 			k,
 			fresh.map((x) => x.word),
 		);
-		this.#changed();
+		this.#changed([k]);
 		return { slips: fresh.length, first: what === 'first', asked: [], right: [] };
 	}
 	/** "I said it right": as if it was never marked */
@@ -232,7 +232,7 @@ export class Recitation {
 			this.#tried.delete(x);
 		}
 		this.#weak.keep();
-		this.#changed();
+		this.#changed(new Set(check.prev.map((x) => x.id.split('/')[0])));
 	}
 }
 

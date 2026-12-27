@@ -1,8 +1,9 @@
 // What the screen does about a recitation: which ayat are on it, drawing what changed, and saying so.
-import { ayatOf } from './data.ts';
+import { ayatOf, pageOfAyah } from './data.ts';
+import { $$ } from './dom.ts';
 import { t } from './i18n.ts';
-import { isDrawn, open } from './pager.ts';
-import { repaint } from './paint.ts';
+import { isDrawn, open, pageEl } from './pager.ts';
+import { paintWords, repaint } from './paint.ts';
 import { prefs } from './prefs.svelte.ts';
 import { recitation } from './recitation.ts';
 import type { AyahKey } from './types.ts';
@@ -16,9 +17,14 @@ export const inSight = (): AyahKey[] =>
 		.filter(isDrawn)
 		.flatMap((p) => ayatOf(p));
 
-/** Draws what changed. */
-export function refresh() {
-	void repaint();
+/** Draws what changed: only the ayat named, if any are, as this comes with every word that is heard. */
+export function refresh(ks?: Iterable<AyahKey>) {
+	if (!ks || ui.mode === 'test') void repaint();
+	else
+		for (const k of ks) {
+			const p = pageOfAyah(k); // an ayah is on one page
+			if (isDrawn(p)) paintWords($$(`.w[data-k="${k}"]`, pageEl(p)));
+		}
 	ui.canHide = ui.mode === 'review' && inSight().some(recitation.isShown);
 }
 recitation.onChange(refresh);
