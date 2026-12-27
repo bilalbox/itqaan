@@ -6,7 +6,7 @@ import { canListen, judgeTake, openModel, openSession } from '../listen/model.sv
 import { rest, wake } from './cues.ts';
 import { ayatOf, pageData } from './data.ts';
 import { wait } from './dom.ts';
-import { IDLE, Lit, loud, noticesOf, say, shown, spokenText } from './hearing.ts';
+import { ended, IDLE, Lit, letGo, loud, noticesOf, say, shown, spokenText } from './hearing.ts';
 import { refOf, t } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
 import { Microphone } from './microphone.ts';
@@ -38,7 +38,6 @@ let textRound = 0;
 let round = 0; // answers from before the follower was last pointed somewhere do not count
 let go: object | null = null; // this time of listening; another one, or none, once it is over
 let mic: Microphone | null = null;
-let last: Promise<unknown> = Promise.resolve(); // the end of the listening before this one
 const lit = new Lit();
 
 let listener: Listener | null = null;
@@ -147,7 +146,8 @@ export async function listen() {
 			prefs.listened = true;
 			save();
 		}
-		await last; // the SDK has one take open at a time
+		await ended(); // the SDK has one take open at a time
+		if (over()) return;
 		// before there is a listener: pointing it again after aim() would drop the take that holds what was said while loading
 		recitation.restart();
 		listener = new Listener({
@@ -195,8 +195,7 @@ export function quiet() {
 	notices.over();
 	const done = listener;
 	listener = null;
-	if (done) last = done.stop().catch((e) => console.warn('listen: stop', e));
-	void last.then(() => ear.on || rest());
+	void (done ? letGo(done) : ended()).then(() => ear.on || rest());
 	ear.on = '';
 	ear.level = 0;
 	go = null;

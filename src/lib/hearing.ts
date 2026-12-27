@@ -16,6 +16,15 @@ import type { AyahKey } from './types.ts';
 /** ms with no word of the text heard, after which listening ends: a forgotten phone would run itself flat */
 export const IDLE = 5 * 60_000;
 
+let ending: Promise<unknown> = Promise.resolve();
+/** Settled once every listening before now is over and judged, in murājaʿah and in Voice mode: the SDK has one take open at a time. */
+export const ended = () => ending;
+/** Ends a listening. What was said last is still judged: settled then. */
+export function letGo(l: Listener): Promise<unknown> {
+	ending = Promise.all([ending, l.stop().catch((e) => console.warn('listen: stop', e))]);
+	return ending;
+}
+
 /** the script as it sounds */
 export const spokenText = (x: Text) =>
 	voice(x.words, x.swaps, async (k, p) => (await pageData(p)).v[k].w.map((w) => w.t));

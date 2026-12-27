@@ -102,7 +102,14 @@ function judging(): Worker {
 }
 const PATIENCE = 60_000; // ms: far more than the longest take needs, on a slow phone too
 let n = 0; // tells the answers apart
-export const judgeTake = (take: Take): Promise<Slip[]> =>
+let before: Promise<unknown> = Promise.resolve();
+/** Has a take judged, once those handed in before it have been. */
+export function judgeTake(take: Take): Promise<Slip[]> {
+	const judged = before.then(() => judgeNext(take));
+	before = judged.catch(() => {});
+	return judged;
+}
+const judgeNext = (take: Take): Promise<Slip[]> =>
 	new Promise((ok, no) => {
 		const id = ++n;
 		const w = worker!;

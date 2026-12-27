@@ -16,6 +16,7 @@ import { chooser, dismiss } from './lib/menu.svelte.ts';
 import { notes } from './lib/notes.svelte.ts';
 import { mushaf as kept, recitations } from './lib/offline.svelte.ts';
 import { buildPager, fill, goPage, onPages, pageEl } from './lib/pager.ts';
+import { repaint } from './lib/paint.ts';
 import { inPocket } from './lib/pocket.ts';
 import { prefs } from './lib/prefs.svelte.ts';
 import { handlePresses } from './lib/press.ts';
@@ -28,6 +29,7 @@ import { ui } from './lib/ui.svelte.ts';
 import { update } from './lib/update.svelte.ts';
 import { refresh } from './lib/view.ts';
 import { voice } from './lib/voice.svelte.ts';
+import { weak } from './lib/weak.svelte.ts';
 import { connect } from './listen/model.svelte.ts';
 
 /** Runs once. Untracked, or every setting read in here would build the mushaf again when it changes. */
@@ -72,7 +74,7 @@ function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') openMushaf();
 		return;
 	}
-	const onButton = (e.target as Element).closest?.('button');
+	const onButton = (e.target as Element).closest?.('button, summary, a');
 	if (ui.mode === 'review' && !onButton && [' ', '+', '=', '-'].includes(e.key)) {
 		e.preventDefault();
 		step(e.key === '-' ? -1 : 1);
@@ -94,7 +96,7 @@ function onresize() {
 }
 </script>
 
-<svelte:window {onkeydown} {onresize} />
+<svelte:window {onkeydown} {onresize} onstorage={(e) => weak.heed(e) && void repaint()} />
 <svelte:document
 	onvisibilitychange={() => {
 		if (!document.hidden) {

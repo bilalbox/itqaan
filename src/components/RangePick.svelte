@@ -29,6 +29,7 @@ interface Row {
 	n: number;
 	name: string;
 	hint: string;
+	/** what it is found by, folded */
 	find: string;
 }
 
@@ -56,7 +57,8 @@ function landmark(unit: Unit, n: number, edge: 'start' | 'end' = 'start') {
 	return bits.join(' · ');
 }
 
-const rows = $derived.by(() => {
+/** Every row there is: not made again for each letter typed. */
+const all = $derived.by(() => {
 	const out: Row[] = [];
 	if (ayahSide) {
 		for (let n = 1; n <= ayahCount(surah); n++) {
@@ -83,9 +85,12 @@ const rows = $derived.by(() => {
 			out.push({ n, name: `${t().vm.units[unit]} ${num(n)}`, hint, find: `${n} ${hint} ${namesIn(keys)}` });
 		}
 	}
+	for (const r of out) r.find = foldSearch(r.find);
+	return out;
+});
+const rows = $derived.by(() => {
 	const needle = foldSearch(q);
-	if (!needle) return out;
-	return out.filter((r) => foldSearch(r.find).includes(needle));
+	return needle ? all.filter((r) => r.find.includes(needle)) : all;
 });
 
 function choose(n: number) {

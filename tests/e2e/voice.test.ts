@@ -395,10 +395,14 @@ test('without a listening key, Listen is offered and Hear me recite and Ask me a
 			s.close(() => ok(addr.port));
 		});
 	});
-	const child = spawn('pnpm', ['exec', 'vite', '--mode', 'nokey', '--port', String(port), '--strictPort'], {
-		env: { ...process.env, VITE_QURANLAB_KEY: '' },
-		stdio: 'ignore',
-	});
+	const child = spawn(
+		'pnpm',
+		['exec', 'vite', '--mode', 'nokey', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+		{
+			env: { ...process.env, VITE_QURANLAB_KEY: '' },
+			stdio: 'ignore',
+		},
+	);
 	try {
 		const url = `http://127.0.0.1:${port}/`;
 		for (let i = 0; i < 60; i++) {
@@ -440,4 +444,39 @@ test('without a listening key, Listen is offered and Hear me recite and Ask me a
 	} finally {
 		child.kill('SIGTERM');
 	}
+});
+
+test('back leads out of Voice mode to the mushaf, and from there home @every', async ({ app, page }) => {
+	await everyAyah(app, () => 15);
+	await app.open({ lang: 'en', home: false });
+	await app.choose('voice');
+	await page.locator('#voice .v-go').click();
+	await expect(page.locator('#voice .status')).toHaveText('Reciting');
+	await page.goBack();
+	await expect(page.locator('#voice')).toHaveCount(0);
+	await expect(page.locator('#find'), 'not past the mushaf').toBeHidden();
+	expect(await app.pageNumber()).toBe(9);
+
+	// closed by its own button it leaves nothing behind to go back through
+	await app.choose('voice');
+	await page.locator('#voice .v-close').click();
+	await expect(page.locator('#voice')).toHaveCount(0);
+	await page.waitForFunction(() => history.state.place === 'mushaf');
+	await page.goBack();
+	await expect(page.locator('#find')).toBeVisible();
+	await page.goForward();
+	await expect(page.locator('#find')).toBeHidden();
+
+	// with the range picker open, and loaded again
+	await app.choose('voice');
+	await page.locator('#voice [data-pick="from"]').click();
+	await page.goBack();
+	await expect(page.locator('#voice')).toHaveCount(0);
+	await app.choose('voice');
+	await expect(page.locator('dialog.vpick')).toHaveCount(0);
+	await page.reload();
+	await app.ready();
+	await page.waitForFunction(() => history.state.place === 'mushaf');
+	await expect(page.locator('#voice')).toHaveCount(0);
+	await expect(page.locator('#find')).toBeHidden();
 });

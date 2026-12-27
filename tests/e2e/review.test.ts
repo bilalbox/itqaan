@@ -158,3 +158,16 @@ test.describe('a page that has not been drawn', () => {
 		});
 	});
 });
+
+test('space unfolds what has the focus in the notes, and reveals nothing', async ({ app, page }) => {
+	await app.open({ facet: 'ayah' });
+	await app.choose('review');
+	await app.plus();
+	const hidden = await app.count('.hid');
+	await app.hold('2:58', 2);
+	const fold = page.locator('#surface .pane[data-f=ayah] details').first();
+	await fold.locator('summary').focus();
+	await page.keyboard.press('Space');
+	await expect(fold).toHaveAttribute('open', '');
+	expect(await app.count('.hid')).toBe(hidden);
+});

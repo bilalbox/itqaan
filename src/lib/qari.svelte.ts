@@ -85,6 +85,18 @@ function failed(mine: number, e: unknown) {
 	showTip(t().noQari, 4000);
 }
 
+/**
+ * What one playing listens for. There is one <audio> for all of them, and one that was broken off may end only after the next has
+ * begun: each lets go of its own, never of another's.
+ */
+function ears(a: HTMLAudioElement) {
+	const mine = new AbortController();
+	return {
+		on: (event: 'ended' | 'pause' | 'error' | 'loadedmetadata', f: () => void) =>
+			a.addEventListener(event, f, { signal: mine.signal }),
+		off: () => mine.abort(),
+	};
+}
 const EARLY = 0.05; // seconds: while hidden he is looked at only every tenth of one, and must not begin the next word
 /** Plays a recording, or a part of it in seconds, to its end. tick: told where it is, on every frame. */
 async function sound(mine: number, blob: Blob, tick?: (at: number) => void, from = 0, to = Infinity) {
@@ -93,9 +105,10 @@ async function sound(mine: number, blob: Blob, tick?: (at: number) => void, from
 	try {
 		await new Promise<void>((done, fail) => {
 			let rest = () => {};
+			const { on, off } = ears(a);
 			const over = () => {
 				rest();
-				a.onended = a.onpause = a.onerror = a.onloadedmetadata = null;
+				off();
 				done();
 			};
 			const look = () => {
@@ -106,26 +119,29 @@ async function sound(mine: number, blob: Blob, tick?: (at: number) => void, from
 				}
 				tick?.(a.currentTime);
 			};
-			a.onended = over;
-			a.onerror = () => {
-				over();
-				fail(a.error ?? Error('it cannot be played'));
+			const broken = (e: unknown) => {
+				rest();
+				off();
+				fail(e);
 			};
+			on('ended', over);
+			on('error', () => (mine === round ? broken(a.error ?? Error('it cannot be played')) : over()));
 			a.src = url;
-			a.onloadedmetadata = () => {
+			on('loadedmetadata', () => {
 				if (mine !== round) return over(); // stopped while it was loading
 				if (from) a.currentTime = from;
 				a.play().then(() => {
+					if (mine !== round) return over();
 					// a call, or headphones pulled out: it does not go on by itself
-					a.onpause = () => {
+					on('pause', () => {
 						if (a.ended) return;
 						over();
 						if (mine === round) stop();
-					};
+					});
 					rest = often(look);
 					look();
-				}, fail);
-			};
+				}, broken);
+			});
 		});
 	} finally {
 		URL.revokeObjectURL(url);
@@ -271,34 +287,30 @@ function playHeld(
 	}
 	pace();
 	return new Promise((done, fail) => {
-		const clean = () => {
-			a.onended = a.onpause = a.onerror = a.onloadedmetadata = null;
-		};
+		const { on, off } = ears(a);
 		const finish = (how: 'done' | 'paused' | 'stopped') => {
-			clean();
+			off();
 			done(how);
 		};
-		a.onended = () => finish('done');
-		a.onerror = () => {
-			clean();
-			fail(a.error ?? Error('it cannot be played'));
+		const broken = (e: unknown) => {
+			off();
+			fail(e);
 		};
-		a.onpause = () => {
+		on('ended', () => finish(mine === round ? 'done' : 'stopped'));
+		on('error', () => (mine === round ? broken(a.error ?? Error('it cannot be played')) : finish('stopped')));
+		on('pause', () => {
 			if (a.ended) return;
 			if (pausing) return finish('paused');
 			if (mine !== round) return finish('stopped');
 			pauseVoice(); // a call, or headphones pulled out
 			finish('paused');
 			onExternalPause?.();
-		};
+		});
 		const start = () => {
 			if (mine !== round) return finish(pausing ? 'paused' : 'stopped');
-			a.play().catch((e) => {
-				clean();
-				fail(e);
-			});
+			a.play().catch(broken);
 		};
-		if (blob) a.onloadedmetadata = start;
+		if (blob) on('loadedmetadata', start);
 		else start();
 	});
 }

@@ -6,7 +6,8 @@ import { clearControls, showControls } from './controls.ts';
 import { rest, wake } from './cues.ts';
 import { mushafIndex, pageData, pageOfAyah } from './data.ts';
 import { wait } from './dom.ts';
-import { IDLE, Lit, loud, noticesOf, say, shown, spokenText } from './hearing.ts';
+import { ended, IDLE, Lit, letGo, loud, noticesOf, say, shown, spokenText } from './hearing.ts';
+import { layVoice, liftVoice } from './home.ts';
 import { refOf, t } from './i18n.ts';
 import { quiet as stopMurajaah } from './listen.svelte.ts';
 import { dismiss } from './menu.svelte.ts';
@@ -110,7 +111,6 @@ class VoiceMode {
 	#listener: Listener | null = null;
 	/** Whose words count. A listener that was let go still judges its last take, and that counts too, until this is another. */
 	#heeded: object | null = null;
-	#lastStop: Promise<unknown> = Promise.resolve();
 	#turn = 0;
 	/** the last take of this stretch has been judged */
 	#complete = false;
@@ -177,6 +177,7 @@ class VoiceMode {
 		this.phase = 'setup';
 		ui.inspecting = false;
 		this.open = true;
+		layVoice();
 	}
 	#reset() {
 		this.tone = 'quiet';
@@ -202,6 +203,7 @@ class VoiceMode {
 		this.open = false;
 		ui.inspecting = false;
 		this.phase = 'setup';
+		liftVoice();
 	}
 	#closeToMushaf() {
 		this.abandon();
@@ -281,6 +283,7 @@ class VoiceMode {
 	// ---------------------------------------------------------------- a sitting begins, pauses and ends
 	start() {
 		if (!this.ayat.length || (this.act !== 'listen' && !canListen)) return;
+		layVoice();
 		stopMurajaah();
 		stopQari();
 		hideTip();
@@ -344,6 +347,11 @@ class VoiceMode {
 		if (reciting) await this.#end('mushaf');
 		else this.#closeToMushaf();
 	}
+	/** Back was pressed: one step out, from the mushaf to the end list, and from Voice mode as Close does. */
+	stepOut() {
+		if (ui.inspecting) this.doneInspecting();
+		else void this.leave();
+	}
 	/** The page is hidden, and this browser does not listen then: Listen goes on. */
 	onHidden() {
 		if (this.open && this.act !== 'listen') void this.pause();
@@ -390,8 +398,7 @@ class VoiceMode {
 	#letGo(): Promise<unknown> {
 		const l = this.#listener;
 		this.#listener = null;
-		if (l) this.#lastStop = l.stop().catch((e) => console.warn('voice: stop', e));
-		return this.#lastStop;
+		return l ? letGo(l) : ended();
 	}
 
 	// ---------------------------------------------------------------- listening to the reader
@@ -430,7 +437,7 @@ class VoiceMode {
 				if (!over() && part < 1) showTip(t().getting(Math.floor(part * 100)), 20_000);
 			});
 			await Promise.all([mic.start(), model]);
-			await this.#lastStop; // the SDK has one take open at a time
+			await ended(); // the SDK has one take open at a time
 			if (over()) return;
 			hideTip();
 			mic.fresh();
@@ -677,6 +684,7 @@ class VoiceMode {
 
 	// ---------------------------------------------------------------- from the end list to the mushaf and back
 	async inspectSlip(slip: OpenSlip) {
+		layVoice();
 		ui.inspecting = true;
 		const p = pageOfAyah(slip.k);
 		goPage(p);

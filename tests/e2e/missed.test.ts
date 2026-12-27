@@ -105,3 +105,17 @@ test('the notes shrink to what is left after unmarking', async ({ app, page }) =
 	await app.wait(700);
 	expect(await app.top()).toBeGreaterThan(before + 20);
 });
+
+test('marks made in two tabs are all kept', async ({ app, page, context }) => {
+	await app.open();
+	const other = await context.newPage();
+	await other.goto('/');
+	await other.waitForSelector('.w[data-k="2:58"]');
+	const mark = { '2:58/2': [2, 2, '2026-01-01'] };
+	await other.evaluate((m) => localStorage.setItem('itqaan-weak-words', JSON.stringify(m)), mark);
+	await page.bringToFront();
+	await expect(app.word('2:58', 2), 'shown here at once').toHaveAttribute('data-weak', '2');
+	await app.choose('review');
+	await app.word('2:58', 4).click();
+	await expect.poll(async () => Object.keys(await app.marks()).sort()).toEqual(['2:58/2', '2:58/4']);
+});

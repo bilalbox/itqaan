@@ -89,6 +89,7 @@ vi.mock('../../src/lib/qari.svelte.ts', () => ({
 	silence() {},
 	stop() {},
 }));
+vi.mock('../../src/lib/home.ts', () => ({ layVoice() {}, liftVoice() {} }));
 vi.mock('../../src/lib/listen.svelte.ts', () => ({ quiet() {} }));
 vi.mock('../../src/lib/menu.svelte.ts', () => ({ dismiss() {} }));
 vi.mock('../../src/lib/pager.ts', () => ({ fill: async () => {}, goPage() {}, redraw() {} }));
@@ -344,4 +345,33 @@ test('another unit names the chosen stretch, and going back to its own unit give
 	voice.useUnit('page');
 	voice.useUnit('juz');
 	expect(voice.range).toMatchObject({ from: 26, to: 26 });
+});
+
+test('listening waits for the last take of murājaʿah: the SDK has one open at a time', async () => {
+	const { letGo } = await import('../../src/lib/hearing.ts');
+	let judged = () => {};
+	void letGo({ stop: () => new Promise<void>((ok) => (judged = ok)) } as unknown as Parameters<
+		typeof letGo
+	>[0]);
+	voice.enter();
+	voice.setAct('drill');
+	voice.start();
+	await settle();
+	expect(stage.made).toHaveLength(0);
+	judged();
+	await following(1);
+});
+
+test('back leads from the mushaf to the end list, and from a sitting as Close does', async () => {
+	const l = await recite(58, 60);
+	slipIn(l);
+	voice.stepOut();
+	await vi.waitFor(() => expect(voice.phase).toBe('done'));
+	expect(voice.slips).toHaveLength(1);
+	await voice.inspectSlip(voice.slips[0]);
+	expect(voice.covering).toBe(false);
+	voice.stepOut();
+	expect(voice.covering).toBe(true);
+	voice.stepOut();
+	expect(voice.open).toBe(false);
 });

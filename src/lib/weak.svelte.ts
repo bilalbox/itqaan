@@ -65,6 +65,12 @@ export class Weak {
 		this.marks = {};
 		this.keep();
 	}
+	/** Another tab, or the installed itqaan, changed what is kept: that is what counts, or saving would undo it. Says whether it did. */
+	heed({ key, newValue }: Pick<StorageEvent, 'key' | 'newValue'>): boolean {
+		if (key !== KEY && key !== null) return false; // null: everything was cleared
+		this.marks = readMarks(newValue);
+		return true;
+	}
 	keep() {
 		store(KEY, this.marks);
 	}

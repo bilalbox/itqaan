@@ -44,6 +44,10 @@ const bgTone = $derived(
 						: 'you',
 );
 
+$effect(() => {
+	if (!voice.covering) pick = null; // back closes Voice mode with the picker still open
+});
+
 const ayahNo = $derived(Number(voice.k.split(':')[1]));
 
 const restatement = $derived.by(() => {
