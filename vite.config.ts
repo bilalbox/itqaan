@@ -44,7 +44,7 @@ export default defineConfig({
 					'data/{index,text}.json',
 					'fonts/{hafs,naskh,literata}.woff2',
 				],
-				navigateFallbackDenylist: [/^\/privacy/],
+				navigateFallbackDenylist: [/^\/privacy/, /^\/pocket/],
 				runtimeCaching: [
 					{
 						// the text may be corrected in a later version: show the saved page, and fetch the new one for next time
@@ -71,6 +71,9 @@ export default defineConfig({
 	server: { port: 4180, strictPort: true },
 	preview: { port: 4181, strictPort: true },
 	worker: { format: 'es' },
-	build: { target: 'es2022', rollupOptions: { input: [at('index.html'), at('privacy/index.html')] } },
+	build: {
+		target: 'es2022',
+		rollupOptions: { input: [at('index.html'), at('privacy/index.html'), at('pocket/index.html')] },
+	},
 	test: { include: ['tests/unit/**/*.test.ts'] },
 });
