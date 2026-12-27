@@ -1,5 +1,9 @@
 # Pocket mode: does listening go on with the screen off?
 
+Done, and built into itqaan: see [ADR 1](../../docs/adr/0001-web-first-with-optional-native-wrapper.md). The test page and
+the test app were removed after that. They are in commit `1e6627c`: `pocket/index.html`, `src/pocket.ts` and `research/pocket/android/`,
+which is the `android/` meant below. The results stand.
+
 For issue #6. Two things to try on each phone, with the same page:
 
 - **Chrome**: https://itqaan.23p.dev/pocket/ (linked from nowhere).
