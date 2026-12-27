@@ -21,13 +21,14 @@ export default defineConfig({
 		{ name: 'firefox', use: { browserName: 'firefox' }, grep: /@every/ },
 		{ name: 'webkit', use: { browserName: 'webkit' }, grep: /@every/ },
 	],
+	// 127.0.0.1: where localhost is ::1 to Vite, it is not to all who ask for it here
 	webServer: [
 		{
-			command: 'pnpm exec vite build --mode test && pnpm exec vite preview',
+			command: 'pnpm exec vite build --mode test && pnpm exec vite preview --host 127.0.0.1',
 			url: 'http://localhost:4181',
 			reuseExistingServer: true,
 			timeout: 120_000,
 		},
-		{ command: 'pnpm exec vite', url: 'http://localhost:4180', reuseExistingServer: true },
+		{ command: 'pnpm exec vite --host 127.0.0.1', url: 'http://localhost:4180', reuseExistingServer: true },
 	],
 });

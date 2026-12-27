@@ -7,3 +7,11 @@ The skill keeps itself current by one rule, its first section ("Before anything 
 <!-- quranlab-sdk:end -->
 
 All listening is Quran Lab's TajweedFormer. `src/listen/follower.ts` only finds the reader's place and never says whether they were right. What is pointed out is decided in `src/listen/judge.ts`, once a take is over: the documented engine, and this app's own additions (words left out, look-alike wordings), measured in `research/recitation/README.md`.
+
+## Working on itqaan
+
+- `pnpm check` runs formatting, types and unit tests, in seconds. `pnpm e2e` runs the browser tests; `pnpm e2e --project=chromium qari` some of them. `pnpm fix` formats. GitHub runs all of it on every push.
+- Use the words of `GLOSSARY.md`, in code and in the interface, and not those it says to avoid. Decisions are in `docs/adr/`.
+- No runtime dependencies. Rules without a screen or a microphone go in a module of their own under `src/lib/`, with unit tests.
+- The font files are never changed. A new source of text, sound or fonts is credited in `src/lib/sources.ts`.
+- `AGENTS.md` and `CLAUDE.md` say the same: change both.
