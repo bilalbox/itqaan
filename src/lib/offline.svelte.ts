@@ -1,11 +1,9 @@
 // Reading without a connection: the service worker keeps every page that was opened, and the settings can fetch all the rest.
-import { CACHE, keep, OLD_CACHES, recited } from './caches.ts';
+import { CACHE, keepAll, OLD_CACHES, recited } from './caches.ts';
 import { asked, asset, indonesianFile } from './data.ts';
 import { PAGES, prefs } from './prefs.svelte.ts';
 import { QARIS, type Qari } from './qaris.ts';
 import { filesFor } from './recordings.ts';
-
-const AT_ONCE = 6;
 
 /** what a page needs, by the cache each file belongs in */
 type Files = (p: number) => [string, string][];
@@ -38,15 +36,16 @@ class Kept {
 		this.#caches = names;
 	}
 
-	async #missing(): Promise<number[]> {
+	/** what is not kept yet, for each page that lacks something */
+	async #missing(): Promise<[string, string][][]> {
 		const have = new Set<string>();
 		for (const name of this.#caches) {
 			const kept = await (await caches.open(name)).keys();
 			for (const r of kept) have.add(r.url);
 			this.any = kept.length > 0; // the last is its own
 		}
-		const all = Array.from({ length: PAGES }, (_, i) => i + 1);
-		return all.filter((p) => this.#files(p).some(([, file]) => !have.has(new URL(file, location.href).href)));
+		const lacks = ([, file]: [string, string]) => !have.has(new URL(file, location.href).href);
+		return Array.from({ length: PAGES }, (_, i) => this.#files(i + 1).filter(lacks)).filter((x) => x.length);
 	}
 	async count() {
 		if (!offline.able || this.state === 'getting') return;
@@ -61,13 +60,10 @@ class Kept {
 		try {
 			const left = await this.#missing();
 			this.saved = PAGES - left.length;
-			const get = async () => {
-				for (let p = left.shift(); p !== undefined; p = left.shift()) {
-					for (const [name, file] of this.#files(p)) await keep(name, file, stop.signal);
-					this.saved++;
-				}
-			};
-			await Promise.all(Array.from({ length: AT_ONCE }, get));
+			const lacking = left.map((files) => new Set(files.map(([, file]) => file)));
+			await keepAll(left.flat(), stop.signal, (file) => {
+				for (const page of lacking) if (page.delete(file) && !page.size) this.saved++;
+			});
 			this.state = 'idle';
 		} catch (e) {
 			const stopped = stop.signal.aborted;

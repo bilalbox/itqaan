@@ -1214,6 +1214,10 @@ input[role="switch"]:checked::before {
 	justify-self: start;
 	max-width: 100%;
 }
+.seg.pairs {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+}
 #cues {
 	display: flex;
 	flex-wrap: wrap;
@@ -1365,6 +1369,7 @@ quranlab-sharing-settings {
 
 /* ---- reading offline ---- */
 .acts {
+	flex: none;
 	display: grid;
 	justify-items: end;
 }

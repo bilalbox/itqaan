@@ -1,14 +1,18 @@
 import type { AyahKey } from './types.ts';
 
-export type Qari = 'akhdar' | 'husary';
+export type Qari = 'akhdar' | 'husary' | 'hudhaify' | 'shuraim';
 /** Whose recordings can be played: fetched ayah by ayah from EveryAyah, never kept on our own server. */
 export const QARIS: readonly { id: Qari; at: string; mb: number }[] = [
 	{ id: 'akhdar', at: 'Ibrahim_Akhdar_32kbps', mb: 460 },
 	{ id: 'husary', at: 'Husary_64kbps', mb: 1230 },
+	{ id: 'hudhaify', at: 'Hudhaify_64kbps', mb: 855 },
+	{ id: 'shuraim', at: 'Saood_ash-Shuraym_64kbps', mb: 530 },
 ];
+/** the one ayah that everyayah.com answered 404 for, and www.everyayah.com did not (2026-12-27) */
+const onWww = (qari: Qari, k: AyahKey) => qari === 'shuraim' && k === '4:31';
 export const fileOf = (qari: Qari, k: AyahKey) => {
 	const [s, a] = k.split(':');
-	return `https://everyayah.com/data/${QARIS.find((x) => x.id === qari)!.at}/${s.padStart(3, '0')}${a.padStart(3, '0')}.mp3`;
+	return `https://${onWww(qari, k) ? 'www.' : ''}everyayah.com/data/${QARIS.find((x) => x.id === qari)!.at}/${s.padStart(3, '0')}${a.padStart(3, '0')}.mp3`;
 };
 export const BASMALA: AyahKey = '1:1';
 /** said before the first ayah of a sura, except where it is that ayah, and before al-Tawba */

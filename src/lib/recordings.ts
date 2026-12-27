@@ -1,6 +1,6 @@
 // The recordings of a qari: what a page of the mushaf needs to be recited, and how it comes to be on this device. Playing one is
 // qari.svelte.ts; fetching all of them at once is in offline.svelte.ts.
-import { CACHE, keep, recited, through } from './caches.ts';
+import { CACHE, keepAll, recited, through } from './caches.ts';
 import { asset, ayatOf, pageOfAyah, timesFile } from './data.ts';
 import { PAGES } from './prefs.svelte.ts';
 import { BASMALA, fileOf, opens, type Qari } from './qaris.ts';
@@ -25,8 +25,8 @@ export async function recording(qari: Qari, k: AyahKey): Promise<Blob> {
 
 let ahead: AbortController | null = null;
 /**
- * Keeps the rest of a page and the next one, so that a lost connection does not cut the recitation short. In place of what was
- * being kept before; what cannot be fetched is asked for again when it is played.
+ * Keeps the rest of a page and the next one, several files at a time, so that a lost connection does not cut the recitation
+ * short. In place of what was being kept before; what cannot be fetched is asked for again when it is played.
  */
 export async function keepAhead(qari: Qari, k: AyahKey): Promise<void> {
 	keepNoMore();
@@ -34,10 +34,7 @@ export async function keepAhead(qari: Qari, k: AyahKey): Promise<void> {
 	ahead = mine;
 	const p = pageOfAyah(k);
 	try {
-		for (const [cache, file] of [...filesFor(qari, p, k), ...(p < PAGES ? filesFor(qari, p + 1) : [])]) {
-			if (mine.signal.aborted) return;
-			await keep(cache, file, mine.signal);
-		}
+		await keepAll([...filesFor(qari, p, k), ...(p < PAGES ? filesFor(qari, p + 1) : [])], mine.signal);
 	} catch {}
 }
 /** Stops keeping ahead. */

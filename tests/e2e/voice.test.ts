@@ -8,10 +8,11 @@ import { type App, expect, phone, test } from './app.ts';
 
 test.use({ ...phone, serviceWorkers: 'block' });
 
+const EVERY = /^https:\/\/(www\.)?everyayah\.com\//;
 /** Stands in for EveryAyah: silent WAV recordings of a chosen duration. */
 async function everyAyah(app: App, seconds: (file: string) => number) {
 	const asked: string[] = [];
-	await app.page.context().route('https://everyayah.com/**', async (r) => {
+	await app.page.context().route(EVERY, async (r) => {
 		const file = r.request().url().split('/data/')[1];
 		asked.push(file);
 		const n = Math.round(seconds(file) * 8000);
@@ -153,7 +154,7 @@ test('Listen plays the qari through a range with basmala, prev/next stay inside 
 	expect(asked).not.toContain('Ibrahim_Akhdar_32kbps/114003.mp3');
 
 	// Now use longer recordings to verify prev/next clamping, pause/resume, Stop -> setup, and Close -> mushaf
-	await page.context().unroute('https://everyayah.com/**');
+	await page.context().unroute(EVERY);
 	await everyAyah(app, () => 15);
 	await page.locator('#voice .v-go').click();
 	await expect(page.locator('#voice .place')).toContainText('4');

@@ -9,7 +9,15 @@ test('the word being said is the last one begun, through the pauses too', () => 
 test('an ayah has its own recording, and a sura opens with the basmala where it should', () => {
 	expect(fileOf('akhdar', '2:58')).toBe('https://everyayah.com/data/Ibrahim_Akhdar_32kbps/002058.mp3');
 	expect(fileOf('husary', '114:6')).toBe('https://everyayah.com/data/Husary_64kbps/114006.mp3');
+	expect(fileOf('hudhaify', '4:31')).toBe('https://everyayah.com/data/Hudhaify_64kbps/004031.mp3');
+	expect(fileOf('shuraim', '4:30')).toBe('https://everyayah.com/data/Saood_ash-Shuraym_64kbps/004030.mp3');
 	expect(['1:1', '2:1', '9:1', '10:1', '10:11'].map(opens)).toEqual([false, true, false, true, false]);
+});
+
+test('the one ayah of al-Shuraim that the usual host does not have comes from its other name', () => {
+	expect(fileOf('shuraim', '4:31')).toBe(
+		'https://www.everyayah.com/data/Saood_ash-Shuraym_64kbps/004031.mp3',
+	);
 });
 
 test('a missed word is led into from the waqf before it, if that is near', () => {

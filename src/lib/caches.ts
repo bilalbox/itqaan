@@ -10,13 +10,53 @@ async function got(file: string, signal?: AbortSignal): Promise<Response> {
 	if (!r.ok) throw Error(`${file}: ${r.status}`);
 	return r;
 }
+/** files on their way to a cache at this moment */
+const coming = new Map<string, Promise<void>>();
 /** Has a file kept in a cache, unless it is there. Fails if there is no room. */
 export async function keep(name: string, file: string, signal?: AbortSignal): Promise<void> {
-	const cache = await caches.open(name);
-	if (!(await cache.match(file))) await cache.put(file, await got(file, signal));
+	const get = async () => {
+		const cache = await caches.open(name);
+		if (!(await cache.match(file))) await cache.put(file, await got(file, signal));
+	};
+	const one = get();
+	coming.set(file, one);
+	try {
+		await one;
+	} finally {
+		if (coming.get(file) === one) coming.delete(file);
+	}
 }
-/** A file from a cache, or else fetched and kept there. If it cannot be kept it is given all the same. */
+/** how many files are asked for at once: not more until a phone and a whole mushaf have been timed */
+const AT_ONCE = 6;
+/**
+ * Has files kept, each once and several at a time, in the order given; kept: told of each. No further file is begun once one has
+ * failed, or the signal is given: it then fails too.
+ */
+export async function keepAll(
+	files: [cache: string, file: string][],
+	signal: AbortSignal,
+	kept: (file: string) => void = () => {},
+): Promise<void> {
+	const left = new Map(files.map(([cache, file]) => [file, cache])).entries();
+	let failed = false;
+	const get = async () => {
+		for (const [file, cache] of left) {
+			if (failed) return;
+			signal.throwIfAborted();
+			try {
+				await keep(cache, file, signal);
+			} catch (e) {
+				failed = true;
+				throw e;
+			}
+			kept(file);
+		}
+	};
+	await Promise.all(Array.from({ length: AT_ONCE }, get));
+}
+/** A file from a cache or on its way there, or else fetched and kept. If it cannot be kept it is given all the same. */
 export async function through(name: string, file: string): Promise<Response> {
+	await coming.get(file)?.catch(() => {}); // not to ask for it twice
 	const cache = 'caches' in globalThis ? await caches.open(name).catch(() => null) : null;
 	const had = await cache?.match(file);
 	if (had) return had;

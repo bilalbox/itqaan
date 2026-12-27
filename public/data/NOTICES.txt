@@ -68,11 +68,11 @@ License / Terms: Free to use inside apps and research tools with attribution.
 Used for classical ḍabṭ mnemonic anchors and tawjīh rhetorical exegesis.
 
 ------------------------------------------------------------
-Word timings of two recitations (public/data/akhdar, public/data/husary)
+Word timings of four recitations (public/data/akhdar, public/data/husary, public/data/hudhaify, public/data/shuraim)
 Source: Quran Lab, quran-audio, https://huggingface.co/datasets/quranlab/quran-audio
-Recitations: Ibrahim al-Akhdar (timings by Quran Lab), Mahmoud Khalil al-Husary (timings by Collin Fair, https://github.com/cpfair/quran-align, © 2016)
+Recitations: Ibrahim al-Akhdar and Ali al-Hudhaify (timings by Quran Lab), Mahmoud Khalil al-Husary and Saud al-Shuraim (timings by Collin Fair, https://github.com/cpfair/quran-align, © 2016)
 License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
-Changed: counted against the words of these pages, in hundredths of a second, with the corrections listed in tools/build_timings.py.
+Changed: counted against the words of these pages, in hundredths of a second, moved earlier for the 64 kbps files of the last two, with the corrections listed in tools/build_timings.py.
 The recordings themselves are not here. They belong to the reciters and producers, and are played from https://everyayah.com.
 
 ------------------------------------------------------------

@@ -173,9 +173,9 @@ function clear() {
 			<span>{weak.count ? words(weak.count) : t().none}</span>
 			{#if weak.count}<button type="button" data-clear onclick={clear}>{sure ? t().sure : t().clear}</button>{/if}
 		</p>
-		<div class="row" role="radiogroup" aria-labelledby="qari-label">
+		<div class="row tall" role="radiogroup" aria-labelledby="qari-label">
 			<span id="qari-label">{t().qari}</span>
-			<div class="seg">
+			<div class="seg pairs">
 				{#each QARIS as { id }}
 					<label><input type="radio" name="qari" value={id} checked={prefs.qari === id} onchange={() => choose(id)} /><span>{t().short[id]}</span></label>
 				{/each}

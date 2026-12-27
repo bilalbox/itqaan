@@ -1,10 +1,11 @@
 import { type App, expect, phone, test } from './app.ts';
 
 test.use(phone);
+const EVERY = /^https:\/\/(www\.)?everyayah\.com\//;
 /** Stands in for EveryAyah: recordings of silence, as long as asked. Returns what was fetched. */
 async function everyAyah(app: App, seconds: (file: string) => number) {
 	const asked: string[] = [];
-	await app.page.context().route('https://everyayah.com/**', async (r) => {
+	await app.page.context().route(EVERY, async (r) => {
 		const file = r.request().url().split('/data/')[1];
 		asked.push(file);
 		const n = Math.round(seconds(file) * 8000);
@@ -82,6 +83,34 @@ test('goes on to the next ayah and page, with the basmala before a sura', async 
 	expect(asked).toContain('Husary_64kbps/114006.mp3');
 });
 
+test('the qaris added later are chosen in the settings, and play from their own recordings', async ({
+	app,
+	page,
+}) => {
+	const hosts: string[] = [];
+	page.on('request', (r) => {
+		if (EVERY.test(r.url())) hosts.push(r.url());
+	});
+	await everyAyah(app, () => 20);
+	await app.open({ lang: 'en', page: 83 }, undefined, '4:31');
+	await app.choose('settings');
+	const row = page.locator('#recited');
+	const seg = page.locator('.seg', { has: page.locator('[name=qari]') });
+	await seg.getByText('al-Hudhaify').click();
+	await expect(row).toContainText('about 855 MB');
+	await seg.getByText('al-Shuraim').click();
+	await expect(row).toContainText('about 530 MB');
+	expect((await app.prefs()).qari).toBe('shuraim');
+	await page.keyboard.press('Escape');
+	await app.hold('4:31', 3);
+	await page.locator('.play').click();
+	await expect(page.locator('#playing')).toHaveText('Saud al-Shuraim');
+	await expect.poll(() => said(app), often).toEqual(['4:31/0']);
+	expect(hosts[0]).toBe('https://www.everyayah.com/data/Saood_ash-Shuraym_64kbps/004031.mp3');
+	await expect.poll(() => hosts).toContain('https://everyayah.com/data/Saood_ash-Shuraym_64kbps/004032.mp3');
+	await page.click('#playing');
+});
+
 test('in murājaʿah it recites without giving the words away', async ({ app, page }) => {
 	await everyAyah(app, () => 20);
 	await app.open({ lang: 'en' });
@@ -113,7 +142,7 @@ test('a sura that begins on the next page plays on without a connection, basmala
 	await page.evaluate(() => navigator.serviceWorker.ready);
 	await page.reload();
 	await app.ready('2:283');
-	await context.unroute('https://everyayah.com/**');
+	await context.unroute(EVERY);
 	asked = await everyAyah(app, (file) => (/002286|003001/.test(file) ? 4 : 0.4));
 	await app.hold('2:286', 3);
 	await page.locator('.play').click();
@@ -128,7 +157,7 @@ test('a sura that begins on the next page plays on without a connection, basmala
 	expect((await kept()).filter((x) => /001001\.mp3$|akhdar\/p50\.json$/.test(x))).toHaveLength(2);
 	expect(asked.length, 'nothing is fetched twice').toBe(new Set(asked).size);
 	await context.setOffline(true);
-	await context.unroute('https://everyayah.com/**');
+	await context.unroute(EVERY);
 	await expect.poll(() => said(app), { intervals: [250], timeout: 15_000 }).toContain('3:1/0');
 	await page.click('#playing');
 });
@@ -145,7 +174,7 @@ test('what was heard plays without a connection, and can be removed', async ({ a
 	await app.wait(400);
 	await page.click('#playing');
 	await context.setOffline(true);
-	await context.unroute('https://everyayah.com/**');
+	await context.unroute(EVERY);
 	await page.reload();
 	await app.ready();
 	await app.hold('2:60', 8);
