@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { type BrowserContextOptions, test as base, expect, type Locator, type Page } from '@playwright/test';
 
 export { expect };
+/** where the recordings of the qaris come from */
+export const EVERY = /^https:\/\/(www\.)?everyayah\.com\//;
 export const phone: BrowserContextOptions = {
 	viewport: { width: 390, height: 844 },
 	deviceScaleFactor: 2,

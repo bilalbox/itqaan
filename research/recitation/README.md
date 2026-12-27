@@ -180,15 +180,19 @@ Measured on 2026-12-28 the same way, on the 64 kbps files that are played: the s
 | Loudness, 5th to 95th percentile | -16.1 to -12.4 LUFS, loudest -10.9 | -20.2 to -11.6, loudest -9.6 |
 | Ayat with over 0.1% of samples clipped | 6, the worst 0.21% | 13, the worst 0.35% |
 | Word starts, off from a constant offset: median / 90% / 99%, as built | 20 / 80 / 290 ms (1,160 words) | 30 / 110 / 360 ms (1,157 words) |
-| Flags on this correct recitation | 3 | 7 |
+| Flags on this correct recitation | 3 (vowels) | 7 (5 vowels, and a word left out in 14:9 and in 24:35) |
 
 - **Both are taken.** Their word starts are as near as those of the two already played.
 - **al-Shuraim's sound is the weaker.** As many of his ayat are clipped as of Ayman Suwaid's, who was left out, but far less: at worst 0.35% of samples, where Suwaid has five ayat over 0.6% and two at 7% and 11%. His voice still rings where most files end, about 19 dB under it (al-Husary's is 47 under), so one ayah follows the last without a silence. This was measured, not listened to by a person.
 - **He says some ayat twice in one file**, 3:36, 9:48, 14:50 and 44:50 among them, 13 found. The times are of the first; while he says it again the last word stays pointed out.
-- **The 64 kbps files begin earlier than those that were timed** (128 kbps). In the 68 ayat, heard in both, words begin 49 ms earlier for al-Hudhaify (each ayah's mean 26 to 62, 5th to 95th percentile) and 26 ms for al-Shuraim (13 to 34). Laid over each other the sound says 52 and 26: two frames of an mp3, and one. The times are moved by that much.
+- **The 64 kbps files begin earlier than those that were timed** (128 kbps). In the 68 ayat, heard in both, words begin 49 ms earlier for al-Hudhaify (each ayah's mean 26 to 62, 5th to 95th percentile) and 26 ms for al-Shuraim (13 to 34). Laid over each other the sound says 52 and 26: two frames of an mp3, and one. The times are moved by that much, but for 6 ayat of al-Hudhaify and 21 of al-Shuraim that are the same bytes in both folders.
 - **Times that did not belong to the file.** In every ayah the end of the last word was held against the length of the file, and the 77 more than 1.5 s short of it or 0.15 s past it were listened to. Besides pauses and ayat said twice, seven of al-Shuraim's were wrong: 12:76 has no times, 78:40 and 91:14 have few, and 12:50, 12:75, 40:64 and 91:15 have those of another recording. They are now timed by where the model hears each word.
 - **Corrected besides**: 4 words of al-Hudhaify's and 6 of al-Shuraim's, more than a second off or not timed at all, among the ayat listened to. More like them must remain.
 - **Not every word that seems off is.** In 8:16, 20:87, 35:9 and 66:5 al-Hudhaify says words again after a breath. The dataset has the second time and the model reported only the first; given only what follows the breath, it heard them where the dataset has them. Those are left as they were.
+
+**Listened to** here means by the model, on the file that is played. No person has yet heard these two for this check.
+
+The upper loudness given above for al-Husary was his loudest ayah, not the 95th percentile, until it was measured again with these.
 
 Not measured: whether al-Shuraim keeps the separated madd short through the whole mushaf, and a phone.
 

@@ -141,6 +141,7 @@ export async function playFrom(first: AyahKey) {
 	quiet(); // or he would be taken for the reader
 	const mine = begin();
 	const { qari } = prefs;
+	keepNoMore(); // what is kept ahead of another place would hold this one up
 	player.k = first;
 	sounding = true;
 	try {

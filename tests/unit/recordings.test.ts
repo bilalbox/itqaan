@@ -102,6 +102,19 @@ test('an ayah played while it is being kept ahead is not fetched again', async (
 	await ahead;
 	expect(asked.filter((x) => name(x) === '114002')).toHaveLength(1);
 });
+test('a file wanted by two at once is fetched once, and one giving up does not cost the other', async () => {
+	const stop = new AbortController();
+	during = () => new Promise((done) => setTimeout(done, 2));
+	const [one, two] = await Promise.all([recording('akhdar', '2:58'), recording('akhdar', '2:58')]);
+	expect([await one.text(), await two.text()]).toEqual(['002058', '002058']);
+	expect(asked).toHaveLength(1);
+	const gives = keep(recited('akhdar'), 'b', stop.signal);
+	const goesOn = keep(recited('akhdar'), 'b');
+	stop.abort();
+	await expect(gives).rejects.toThrow();
+	await goesOn;
+	expect(names()).toContain('b');
+});
 test('nothing after the last page', async () => {
 	await keepAhead('akhdar', '114:6');
 	expect(names()).toEqual(['114006']);

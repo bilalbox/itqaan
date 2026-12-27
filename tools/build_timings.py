@@ -10,9 +10,13 @@ HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.path.join(os.path.d
 SOURCE = 'https://huggingface.co/datasets/quranlab/quran-audio/resolve/main/{0}/train-00000-of-00001.parquet'
 QARIS = {'akhdar': 'ibrahim-al-akhdar', 'husary': 'husary', 'hudhaify': 'ali-al-hudhaify', 'shuraim': 'saud-al-shuraim'}
 # These two were timed on the 128 kbps files, and are played from the 64 kbps ones, where the same words come this much earlier, in ms
-# (research/recitation/README.md). al-Shuraim's 1:1 is the same file in both.
+# (research/recitation/README.md). Not in SAME, whose files are the same bytes in both folders.
 EARLIER = {'hudhaify': 52, 'shuraim': 26}
-SAME = {('shuraim', '1:1')}
+SAME = {
+    'hudhaify': {'2:167', '6:52', '23:6', '23:117', '32:29', '40:81'},
+    'shuraim': {'1:1', '2:277', '12:25', '12:31', '12:32', '12:50', '12:57', '12:74', '12:75', '12:76', '12:79', '12:81', '34:37', '40:64', '59:4',
+                '63:9', '66:9', '78:40', '81:6', '91:14', '91:15'},
+}
 # Where TajweedFormer hears a word begin more than a second from where the dataset has it, of the ayat listened to: [word, begins, ends], in ms.
 # Not for a word that begins with a long nn or mm, or for the letters that open a sura: those it hears late. Nor for words said again after
 # a breath, when the dataset has the second time. For al-Hudhaify and al-Shuraim: in the 64 kbps file, with EARLIER already taken off.
@@ -78,6 +82,6 @@ for name, config in QARIS.items():
     os.makedirs(f'{DATA}/{name}', exist_ok=True)
     for p in range(1, 605):
         v = json.load(open(f'{DATA}/p{p}.json'))['v']
-        T = {k: [round(t/10) for x in clean(k, len(v[k]['w']), rows[k], FIX.get((name, k), []), 0 if (name, k) in SAME else EARLIER.get(name, 0)) for t in x] for k in v}
+        T = {k: [round(t/10) for x in clean(k, len(v[k]['w']), rows[k], FIX.get((name, k), []), 0 if k in SAME.get(name, ()) else EARLIER.get(name, 0)) for t in x] for k in v}
         json.dump(T, open(f'{DATA}/{name}/p{p}.json', 'w'), separators=(',', ':'))
     print(name, sum(os.path.getsize(f'{DATA}/{name}/p{p}.json') for p in range(1, 605))//1000, 'kB')

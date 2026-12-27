@@ -4,11 +4,10 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { type App, expect, phone, test } from './app.ts';
+import { type App, EVERY, expect, phone, test } from './app.ts';
 
 test.use({ ...phone, serviceWorkers: 'block' });
 
-const EVERY = /^https:\/\/(www\.)?everyayah\.com\//;
 /** Stands in for EveryAyah: silent WAV recordings of a chosen duration. */
 async function everyAyah(app: App, seconds: (file: string) => number) {
 	const asked: string[] = [];
@@ -180,7 +179,7 @@ test('Listen plays the qari through a range with basmala, prev/next stay inside 
 });
 
 test('a missing qari recording stops Listen and says so', async ({ app, page }) => {
-	await page.context().route('https://everyayah.com/**', (r) => r.abort());
+	await page.context().route(EVERY, (r) => r.abort());
 	await app.open({ lang: 'en', page: 9 });
 	await app.choose('voice');
 	await page.locator('#voice .v-go').click();
@@ -192,7 +191,7 @@ test('Listen paused before the recording has arrived goes on when asked to @ever
 	let arrive = () => {};
 	const held = new Promise<void>((ok) => (arrive = ok));
 	await everyAyah(app, () => 15);
-	await page.context().route('https://everyayah.com/**', async (r) => {
+	await page.context().route(EVERY, async (r) => {
 		await held;
 		await r.fallback();
 	});

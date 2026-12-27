@@ -1,7 +1,6 @@
-import { type App, expect, phone, test } from './app.ts';
+import { type App, EVERY, expect, phone, test } from './app.ts';
 
 test.use(phone);
-const EVERY = /^https:\/\/(www\.)?everyayah\.com\//;
 /** Stands in for EveryAyah: recordings of silence, as long as asked. Returns what was fetched. */
 async function everyAyah(app: App, seconds: (file: string) => number) {
 	const asked: string[] = [];
@@ -124,7 +123,7 @@ test('in murājaʿah it recites without giving the words away', async ({ app, pa
 });
 
 test('says so when a recording cannot be fetched', async ({ app, page }) => {
-	await page.context().route('https://everyayah.com/**', (r) => r.abort());
+	await page.context().route(EVERY, (r) => r.abort());
 	await app.open({ lang: 'en' });
 	await app.hold('2:58', 4);
 	await page.locator('.play').click();
