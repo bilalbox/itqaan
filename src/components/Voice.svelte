@@ -3,7 +3,7 @@
 <script lang="ts">
 import { pageOfAyah } from '../lib/data.ts';
 import { ayatN, by, num, pagesN, questionsN, refOf, suraName, t } from '../lib/i18n.ts';
-import { LENS, prefs, UNITS, type VoiceAct } from '../lib/prefs.svelte.ts';
+import { LENS, prefs, SPEEDS, UNITS, type VoiceAct } from '../lib/prefs.svelte.ts';
 import { QARIS, type Qari } from '../lib/qaris.ts';
 import { juzOf } from '../lib/range.ts';
 import type { LenUnit, Unit } from '../lib/types.ts';
@@ -197,6 +197,13 @@ const restatement = $derived.by(() => {
 					</p>
 				{/if}
 			</div>
+			{#if voice.act === 'listen'}
+				<div class="speeds" dir="ltr" role="radiogroup" aria-label={t().vm.speed}>
+					{#each SPEEDS as x (x)}
+						<label><input type="radio" name="speed" value={x} checked={prefs.speed === x} onchange={() => voice.setSpeed(x)} /><span>{num(x)}×</span></label>
+					{/each}
+				</div>
+			{/if}
 			<div class="keys" dir="ltr">
 				{#each voice.keys as key (key.label)}
 					<button type="button" onclick={() => key.press(voice)}><Icon name={key.icon} />{t().vm[key.label]}</button>
@@ -389,6 +396,36 @@ p {
 }
 .marks span {
 	margin-inline-start: 0.4rem;
+}
+.speeds {
+	position: relative;
+	display: flex;
+	margin-bottom: 10px;
+}
+.speeds label {
+	position: relative;
+	flex: 1;
+	min-height: 44px;
+	display: grid;
+	place-items: center;
+	border-radius: 12px;
+	font-variant-numeric: lining-nums tabular-nums;
+	cursor: pointer;
+}
+.speeds input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+.speeds label:has(:checked) {
+	background: color-mix(in srgb, currentColor 22%, transparent);
+	font-weight: 600;
+}
+.speeds label:has(:focus-visible) {
+	outline: 2px solid currentColor;
+	outline-offset: -2px;
 }
 .keys {
 	position: relative;

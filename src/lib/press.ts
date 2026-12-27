@@ -74,7 +74,7 @@ export function handlePresses(mushaf: HTMLElement) {
 				if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLOP) drop();
 				return;
 			}
-			if (prefs.notes === 'fold' || !notes.sel) return;
+			if (!notes.sel) return;
 			// finger still down: slide to a neighbouring word to correct the aim
 			const w = wordAt(document.elementFromPoint(e.clientX, e.clientY));
 			if (!w || w === notes.sel.el || w.matches('.mask,.hid')) return;

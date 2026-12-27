@@ -1,4 +1,3 @@
-export type NotesStyle = 'sheet' | 'fold';
 export type Facet = 'word' | 'ayah' | 'similar';
 export type Lang = 'ar' | 'en' | 'id';
 /** An ayah: "2:58". */

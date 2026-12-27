@@ -141,7 +141,6 @@ svg {
 	color: var(--soft);
 	font-size: 13px;
 	line-height: 20px;
-	transition: opacity 0.25s;
 }
 .head {
 	top: calc(var(--top) + 10px);
@@ -171,7 +170,6 @@ svg {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
-	transition: transform 0.46s var(--ease);
 }
 .fit {
 	display: contents;
@@ -360,7 +358,6 @@ svg {
 	width: calc(var(--em) * 1em);
 	display: grid;
 	place-items: center;
-	transition: transform 0.46s var(--ease);
 }
 .sura span {
 	display: grid;
@@ -653,10 +650,6 @@ button.cr:active {
 	width: 22px;
 	height: 22px;
 }
-.v-fold .play {
-	float: inline-end;
-	margin: -6px -10px 0 0;
-}
 .tabs button {
 	position: relative;
 	min-height: 44px;
@@ -679,13 +672,11 @@ button.cr:active {
 	inset-inline-end: -9px;
 }
 
-/* ---- A: sheet ---- */
+/* ---- the notes ---- */
 #surface {
 	position: fixed;
 	z-index: 5;
 	color: var(--ink);
-}
-.v-sheet {
 	bottom: 0;
 	left: var(--x, 50%);
 	width: min(100%, 560px);
@@ -700,7 +691,7 @@ button.cr:active {
 	flex-direction: column;
 	overflow: hidden;
 }
-.v-sheet .grab {
+.grab {
 	flex: none;
 	display: flex;
 	justify-content: space-between;
@@ -710,7 +701,7 @@ button.cr:active {
 	cursor: grab;
 	position: relative;
 }
-.v-sheet .grab::before {
+.grab::before {
 	content: "";
 	position: absolute;
 	top: 6px;
@@ -721,7 +712,7 @@ button.cr:active {
 	border-radius: 2px;
 	background: var(--line);
 }
-.v-sheet .tabs {
+.tabs {
 	padding-top: 8px;
 }
 .panes {
@@ -746,33 +737,6 @@ button.cr:active {
 }
 .full .pane {
 	overflow-y: auto;
-}
-
-/* ---- B: fold ---- */
-.v-fold {
-	position: absolute !important;
-	inset-inline: 0;
-	top: var(--y);
-	height: var(--fh);
-	background: var(--slit);
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	padding: 12px 20px 18px;
-	z-index: 0 !important;
-	clip-path: inset(var(--cut) 0 calc(100% - var(--cut)) 0);
-	transition: clip-path 0.46s var(--ease);
-	box-shadow:
-		inset 0 9px 12px -9px var(--shadow),
-		inset 0 -9px 12px -9px var(--shadow);
-}
-.v-fold.in {
-	clip-path: inset(0);
-}
-.v-fold section + section {
-	margin-top: 1.05rem;
-}
-.v-fold section > h3 {
-	margin-top: 0;
 }
 
 /* ---- test chooser ---- */
@@ -1134,14 +1098,6 @@ button.cr:active {
 		scale: 0.92;
 	}
 }
-#settings fieldset {
-	border: 0;
-	margin: 0;
-	padding: 0;
-}
-#settings legend {
-	padding: 0;
-}
 .row {
 	display: flex;
 	justify-content: space-between;
@@ -1184,48 +1140,6 @@ button.cr:active {
 	margin: 0;
 	color: var(--soft);
 	font-size: 0.875rem;
-}
-.kinds {
-	display: grid;
-	grid-template-columns: repeat(2, 1fr);
-	gap: 8px;
-	margin: 0.6rem -6px 0.5rem;
-}
-.kinds label {
-	position: relative;
-	display: grid;
-	justify-items: center;
-	gap: 6px;
-	padding: 10px 4px 8px;
-	border-radius: 12px;
-	font-size: 0.875rem;
-	line-height: 1.5;
-	text-align: center;
-	color: var(--soft);
-	cursor: pointer;
-	transition: background 0.15s;
-}
-.kinds svg {
-	width: 46px;
-	height: 60px;
-	stroke: var(--faint);
-	stroke-width: 1.4;
-}
-.kinds .n {
-	fill: var(--raised);
-	stroke: var(--faint);
-}
-.kinds label:has(:checked) {
-	background: var(--here-wash);
-	color: var(--ink);
-	font-weight: 600;
-}
-.kinds label:has(:checked) svg {
-	stroke: var(--here);
-}
-.kinds label:has(:checked) .n {
-	fill: var(--here);
-	stroke: var(--here);
 }
 input[role="switch"] {
 	appearance: none;

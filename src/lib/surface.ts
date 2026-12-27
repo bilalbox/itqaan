@@ -1,10 +1,10 @@
-// Raises the notes from the page, and puts them away again, in one of two styles.
+// Raises the notes at the foot of the page, and puts them away again.
 import { flushSync } from 'svelte';
 import { $, $$, clear, els } from './dom.ts';
 import { dismiss } from './menu.svelte.ts';
 import { facetFor, notes, type Selection, seen, select } from './notes.svelte.ts';
-import { prefs, save } from './prefs.svelte.ts';
-import type { Facet, NotesStyle } from './types.ts';
+import { prefs } from './prefs.svelte.ts';
+import type { Facet } from './types.ts';
 import { ui } from './ui.svelte.ts';
 import { point } from './view.ts';
 
@@ -14,12 +14,11 @@ const lineOf = (el: HTMLElement) => el.closest<HTMLElement>('.l')!;
 const settle = (el: HTMLElement) => void el.offsetHeight;
 
 let hiding: ReturnType<typeof setTimeout>;
-function reset(name: string) {
-	const { surface, home } = els;
+function reset() {
+	const { surface } = els;
 	clearTimeout(hiding);
-	if (surface.parentNode !== home) home.append(surface);
 	surface.removeAttribute('style');
-	surface.className = name;
+	surface.className = '';
 	surface.hidden = false;
 }
 const hideAfter = (ms: number) => {
@@ -28,24 +27,15 @@ const hideAfter = (ms: number) => {
 	}, ms);
 };
 
-interface View {
-	open(s: Selection, fresh: boolean): void;
-	/** another facet was chosen */
-	facet(): void;
-	/** what is written changed its height */
-	refit(s: Selection): void;
-	close(s: Selection): void;
-}
-
 /** Sheet: hugs its content at the foot of the screen; swipe between facets, pull up for more, flick down to dismiss. */
-class Sheet implements View {
+class Sheet {
 	full = false;
 	#height = 0;
 
 	open(s: Selection, fresh: boolean) {
 		const { surface } = els;
 		const paper = $('.paper', s.page)!.getBoundingClientRect();
-		if (fresh || !surface.classList.contains('v-sheet')) reset('v-sheet');
+		if (fresh) reset();
 		px('--x', `${paper.left + paper.width / 2}px`);
 		if (innerWidth < 600) surface.style.marginLeft = `${-innerWidth / 2}px`;
 		this.#show('instant');
@@ -63,10 +53,12 @@ class Sheet implements View {
 			behavior,
 		});
 	}
+	/** another facet was chosen */
 	facet() {
 		this.#show('smooth');
 		if (!this.full) this.rest();
 	}
+	/** what is written changed its height */
 	refit() {
 		if (!this.full) this.rest();
 	}
@@ -127,92 +119,11 @@ class Sheet implements View {
 	}
 }
 
-/** Fold: the page parts at the pressed line and everything about the word is written in the gap, scrolled to what was last read. */
-class Fold implements View {
-	#at = 0;
-
-	open(s: Selection) {
-		const { surface } = els;
-		reset('v-fold');
-		$('.paper', s.page)!.append(surface);
-		this.#part(s);
-		settle(surface);
-		surface.classList.add('in');
-		// the line above stays in view: there is more up there
-		surface.scrollTop =
-			notes.facet === 'word' ? 0 : $(`section[data-f=${notes.facet}]`, surface)!.offsetTop - 26;
-		this.#at = surface.scrollTop;
-	}
-	/** Makes the gap as tall as what is written asks, and moves the lines apart to fit it. */
-	#part(s: Selection) {
-		const { surface } = els;
-		const paper = $('.paper', s.page)!;
-		const line = lineOf(s.el);
-		const P = paper.getBoundingClientRect();
-		const l = line.getBoundingClientRect();
-		// where the line stands when the page is not parted
-		const y = l.bottom - new DOMMatrix(getComputedStyle(line).transform).m42 - P.top;
-		surface.style.height = 'auto';
-		const h = Math.min(surface.offsetHeight, P.height * 0.54);
-		surface.style.height = '';
-		const tail = $('.lines', s.page)!.lastElementChild === line ? 0 : l.height * 1.4;
-		const up = Math.max(0, Math.min(y + h + tail - P.height, y - l.height - 34));
-		px('--y', `${y - up}px`);
-		px('--fh', `${h}px`);
-		px('--cut', `${h ? (up / h) * 100 : 0}%`);
-		const rows = $$('.l,.sura', s.page);
-		const at = rows.indexOf(line);
-		rows.forEach((e, i) => {
-			e.style.transform = `translateY(${i <= at ? -up : h - up}px)`;
-		});
-		$('.head', s.page)!.style.opacity = up ? '0' : '';
-		$('.foot', s.page)!.style.opacity = '0';
-	}
-	facet() {}
-	refit(s: Selection) {
-		const top = els.surface.scrollTop;
-		this.#part(s);
-		els.surface.scrollTop = top;
-	}
-	/** Whichever section the scroll position points at is what is being read. */
-	read() {
-		const { surface: el } = els;
-		const max = el.scrollHeight - el.clientHeight;
-		if (!notes.sel || max < 8 || Math.abs(el.scrollTop - this.#at) < 12) return;
-		this.#at = -99;
-		const y = el.scrollTop + (el.clientHeight * el.scrollTop) / max;
-		const section = $$('section', el).findLast((x) => x.offsetTop <= y + 14);
-		if (section) seen(section.dataset.f as Facet);
-	}
-	#join(s: Selection) {
-		for (const e of $$('.l,.sura', s.page)) e.style.transform = '';
-		$('.head', s.page)!.style.opacity = '';
-		$('.foot', s.page)!.style.opacity = '';
-	}
-	/** closes at once, before the page parts somewhere else */
-	snap(s: Selection) {
-		const rows = $$('.l,.sura', s.page);
-		for (const e of rows) e.style.transition = 'none';
-		this.#join(s);
-		settle(s.page);
-		for (const e of rows) e.style.transition = '';
-	}
-	close(s: Selection) {
-		els.surface.classList.remove('in');
-		this.#join(s);
-		hideAfter(460);
-	}
-}
-
 const sheet = new Sheet();
-const fold = new Fold();
-const VIEW: Record<NotesStyle, View> = { sheet, fold };
-const view = () => VIEW[prefs.notes];
 
 // ---------------------------------------------------------------- open and close
 export async function open(el: HTMLElement, facet?: Facet) {
 	const before = notes.sel;
-	if (before && prefs.notes === 'fold') fold.snap(before);
 	const s = await select(el);
 	const fresh = !before;
 	ui.strip = false;
@@ -225,33 +136,23 @@ export async function open(el: HTMLElement, facet?: Facet) {
 	notes.sel = notes.view = s;
 	els.surface.setAttribute('aria-label', s.w.t);
 	flushSync();
-	view().open(s, fresh);
+	sheet.open(s, fresh);
 }
 export function close() {
-	const s = notes.sel;
-	if (!s) return;
+	if (!notes.sel) return;
 	notes.sel = null;
 	clear('on');
-	view().close(s);
+	sheet.close();
 }
 export function showFacet(f: Facet) {
 	seen(f);
 	flushSync();
-	view().facet();
+	sheet.facet();
 }
 /** what is written changed its height */
 export function refit() {
 	flushSync();
-	if (notes.sel) view().refit(notes.sel);
-}
-export function setStyle(style: NotesStyle) {
-	const s = notes.sel;
-	close();
-	reset('');
-	els.surface.hidden = true;
-	prefs.notes = style;
-	save();
-	if (s) setTimeout(() => open(s.el), 60);
+	if (notes.sel) sheet.refit();
 }
 
 // ---------------------------------------------------------------- touch
@@ -270,7 +171,7 @@ export function handle(surface: HTMLElement) {
 	let swallow = false;
 	let swipe: ReturnType<typeof setTimeout>;
 	const start = (x: number, y: number, target: Element) => {
-		if (prefs.notes !== 'sheet' || !notes.sel) return;
+		if (!notes.sel) return;
 		g = {
 			x,
 			y,
@@ -356,19 +257,16 @@ export function handle(surface: HTMLElement) {
 	on(
 		'scroll',
 		(e) => {
-			if (e.target === surface) {
-				if (prefs.notes === 'fold') fold.read();
-			} else if ((e.target as Element).matches('.panes')) {
-				clearTimeout(swipe);
-				swipe = setTimeout(() => sheet.swiped(), 60);
-			}
+			if (!(e.target as Element).matches('.panes')) return;
+			clearTimeout(swipe);
+			swipe = setTimeout(() => sheet.swiped(), 60);
 		},
 		{ capture: true, passive: true, signal },
 	);
 	on(
 		'toggle',
 		(e) => {
-			if (notes.sel && prefs.notes === 'sheet') sheet.grew((e.target as HTMLDetailsElement).open);
+			if (notes.sel) sheet.grew((e.target as HTMLDetailsElement).open);
 		},
 		{ capture: true, signal },
 	);

@@ -1,5 +1,5 @@
 import { QARIS, type Qari } from './qaris.ts';
-import type { Facet, Lang, LenUnit, NotesStyle, Range, Unit } from './types.ts';
+import type { Facet, Lang, LenUnit, Range, Unit } from './types.ts';
 
 export type Cues = 'silent' | 'pings' | 'reciter';
 export type VoiceAct = 'listen' | 'drill' | 'ask';
@@ -15,7 +15,6 @@ export interface Prefs {
 	lang: Lang;
 	/** '' follows the device */
 	theme: '' | 'light' | 'dark';
-	notes: NotesStyle;
 	/** the facet last looked at: notes open on it */
 	facet: Facet;
 	tajwid: boolean;
@@ -26,6 +25,8 @@ export interface Prefs {
 	cues: Cues;
 	/** whose recording is played */
 	qari: Qari;
+	/** how fast it is played in Voice mode's Listen: 1 as it was recited */
+	speed: Speed;
 	page: number;
 	/** was last at home, the search, and not in the mushaf */
 	home: boolean;
@@ -37,7 +38,9 @@ export interface Prefs {
 
 const KEY = 'itqaan';
 export const PAGES = 604;
-export const STYLES: readonly NotesStyle[] = ['sheet', 'fold'];
+/** how fast the qari may be played in Voice mode's Listen */
+export const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5] as const;
+export type Speed = (typeof SPEEDS)[number];
 const LANGS: readonly Lang[] = ['ar', 'en', 'id'];
 const FACETS: readonly Facet[] = ['word', 'ayah', 'similar'];
 const ACTS: readonly VoiceAct[] = ['listen', 'drill', 'ask'];
@@ -70,13 +73,13 @@ export function readPrefs(text: string | null): Prefs {
 	const p: Prefs = {
 		lang: 'ar',
 		theme: '',
-		notes: 'sheet',
 		facet: 'word',
 		tajwid: false,
 		marks: true,
 		listened: false,
 		cues: 'silent',
 		qari: 'akhdar',
+		speed: 1,
 		page: 1,
 		home: true,
 		held: false,
@@ -89,9 +92,9 @@ export function readPrefs(text: string | null): Prefs {
 	}
 	p.lang = LANGS.find((x) => x === o.lang) ?? p.lang;
 	if (o.theme === 'light' || o.theme === 'dark') p.theme = o.theme;
-	p.notes = STYLES.find((x) => x === o.notes) ?? p.notes;
 	if (o.cues === 'pings' || o.cues === 'reciter') p.cues = o.cues;
 	p.qari = QARIS.find((x) => x.id === o.qari)?.id ?? p.qari;
+	p.speed = SPEEDS.find((x) => x === o.speed) ?? p.speed;
 	p.facet = FACETS.find((x) => x === o.facet) ?? p.facet;
 	for (const k of ['tajwid', 'marks', 'listened', 'held'] as const) {
 		const v = o[k];

@@ -14,10 +14,11 @@ import { Microphone } from './microphone.ts';
 import { fill, goPage, redraw } from './pager.ts';
 import { repaint } from './paint.ts';
 import { beginVoice, end as endPocket, type PocketAction, pause as pausePocket } from './pocket.ts';
-import { prefs, save, type VoiceAct } from './prefs.svelte.ts';
+import { prefs, type Speed, save, type VoiceAct } from './prefs.svelte.ts';
 import {
 	correct,
 	overheard,
+	pace,
 	playVoiceSegment,
 	prime,
 	silence as silenceQari,
@@ -270,6 +271,11 @@ class VoiceMode {
 	setQari(q: Qari) {
 		prefs.qari = q;
 		save();
+	}
+	setSpeed(x: Speed) {
+		prefs.speed = x;
+		save();
+		pace();
 	}
 
 	// ---------------------------------------------------------------- a sitting begins, pauses and ends

@@ -178,6 +178,55 @@ test('Listen plays the qari through a range with basmala, prev/next stay inside 
 	expect(await app.pageNumber()).toBe(604);
 });
 
+test('Listen goes at the speed chosen, at once and for every ayah after, and it is remembered @every', async ({
+	app,
+	page,
+}) => {
+	await everyAyah(app, (file) => (file.endsWith('001001.mp3') ? 4 : 15));
+	await page.addInitScript(() => {
+		const { play } = HTMLMediaElement.prototype;
+		HTMLMediaElement.prototype.play = function () {
+			if (this.src.startsWith('blob:')) Object.assign(window, { player: this });
+			return play.call(this);
+		};
+	});
+	const player = () =>
+		page.evaluate(() => {
+			const { player } = window as unknown as { player?: HTMLAudioElement };
+			return player && [player.playbackRate, player.preservesPitch, player.paused];
+		});
+	const speed = (x: number) => page.locator(`#voice [name=speed][value="${x}"]`);
+	await app.open({ lang: 'en', page: 9 });
+	await app.choose('voice');
+	await page.locator('#voice select[aria-label="Range"]').selectOption('page');
+	await page.locator('#voice .v-go').click();
+	await expect(page.locator('#voice .speeds label')).toHaveText(['0.5×', '0.75×', '1×', '1.25×', '1.5×']);
+	await expect(speed(1)).toBeChecked();
+	await expect.poll(player).toEqual([1, true, false]);
+	const at = await page.locator('#voice .place').textContent();
+	await speed(1.5).check();
+	expect(await player(), 'at once, at the same pitch, without pausing').toEqual([1.5, true, false]);
+	await expect(page.locator('#voice .place'), 'the next ayah').not.toHaveText(at!, { timeout: 8000 });
+	await expect.poll(player).toEqual([1.5, true, false]);
+
+	await page.locator('#voice .whole').click({ position: { x: 195, y: 200 } });
+	await speed(0.5).check();
+	await expect(page.locator('#voice .status'), 'choosing while paused does not go on').toHaveText('Paused');
+	await page.locator('#voice .whole').click({ position: { x: 195, y: 200 } });
+	await expect.poll(player).toEqual([0.5, true, false]);
+	expect(await app.prefs()).toMatchObject({ speed: 0.5 });
+	if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/speed-en.png` });
+
+	await page.locator('#voice .v-close').click();
+	await page.reload();
+	await app.ready();
+	await app.choose('voice');
+	await page.locator('#voice .v-go').click();
+	await expect(speed(0.5)).toBeChecked();
+	await expect.poll(player).toEqual([0.5, true, false]);
+	await page.locator('#voice .v-close').click();
+});
+
 test('a missing qari recording stops Listen and says so', async ({ app, page }) => {
 	await page.context().route(EVERY, (r) => r.abort());
 	await app.open({ lang: 'en', page: 9 });

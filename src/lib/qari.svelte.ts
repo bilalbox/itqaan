@@ -253,6 +253,10 @@ export async function correct(spans: Span[], ready: () => boolean): Promise<'tol
 
 export type VoicePlayResult = 'done' | 'paused' | 'stopped' | 'error';
 
+/** What Voice mode's Listen is playing goes at the chosen speed, at once. Everything else is heard as it was recited. */
+export function pace() {
+	if (audio && heldUrl) audio.playbackRate = prefs.speed;
+}
 /** Plays what is loaded, or a blob it loads first, to its end or until it is paused. It stays loaded, to go on from there. */
 function playHeld(
 	mine: number,
@@ -263,8 +267,9 @@ function playHeld(
 	if (blob) {
 		if (heldUrl) URL.revokeObjectURL(heldUrl);
 		heldUrl = URL.createObjectURL(blob);
-		a.src = heldUrl;
+		a.src = heldUrl; // which also sets the speed back to 1
 	}
+	pace();
 	return new Promise((done, fail) => {
 		const clean = () => {
 			a.onended = a.onpause = a.onerror = a.onloadedmetadata = null;

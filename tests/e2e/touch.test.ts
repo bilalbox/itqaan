@@ -49,7 +49,7 @@ test.describe('on a phone', () => {
 		expect((await app.prefs()).page, 'the page is remembered').toBe(9);
 	});
 
-	test('sheet: pull up, flick down, swipe between facets', async ({ app, page }) => {
+	test('the notes: pull up, flick down, swipe between facets', async ({ app, page }) => {
 		await app.open();
 		const finger = await Finger.on(app);
 		await finger.hold('2:60', 8);
@@ -90,24 +90,16 @@ test.describe('on a phone', () => {
 		expect(await app.pageNumber()).toBe(9);
 	});
 
-	test('fold: opens in the page and closes without a trace', async ({ app, page }) => {
-		await app.open({ notes: 'fold' });
+	test('another word keeps the notes open', async ({ app }) => {
+		await app.open();
 		const finger = await Finger.on(app);
-		await finger.hold('2:61', 55);
-		expect(await app.top()).not.toBeNull();
-		const { x, y } = await app.strike(app.word('2:61', 55));
-		await tap(app, x, y);
-		expect(await app.top()).toBeNull();
-		expect(
-			await page.locator('.l').evaluateAll((ls) => ls.every((l) => !(l as HTMLElement).style.transform)),
-		).toBe(true);
 		await finger.hold('2:58', 5);
 		await finger.hold('2:58', 1);
-		expect(await app.top(), 'another word keeps it open').not.toBeNull();
+		expect(await app.top()).not.toBeNull();
 	});
 
 	test('to a look-alike and back', async ({ app, page }) => {
-		await app.open({ notes: 'fold' });
+		await app.open({ facet: 'similar' });
 		await (await Finger.on(app)).hold('2:61', 51);
 		await page.locator('.there').first().tap();
 		await app.wait(1000);

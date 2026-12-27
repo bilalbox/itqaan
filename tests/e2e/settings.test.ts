@@ -17,23 +17,22 @@ test.describe('on a phone', () => {
 		await expect(page.locator('.sources'), 'the sources').toContainText(
 			'King Fahd Glorious Quran Printing Complex',
 		);
-		await page.locator('[name=notes][value=fold] ~ span').click();
 		await page.mouse.click(195, 60);
 		await app.wait(500);
 		await expect(settings, 'a tap outside closes').toBeHidden();
 		await expect(app.strip()).toHaveCount(0);
 		await app.hold('2:60', 8);
-		await expect(app.surface()).toHaveClass(/v-fold/);
+		await expect(app.surface()).toBeVisible();
 		await page.reload();
 		await app.ready();
-		expect(await app.prefs()).toMatchObject({ lang: 'en', tajwid: true, notes: 'fold' });
+		expect(await app.prefs()).toMatchObject({ lang: 'en', tajwid: true });
 		expect(
 			await page.evaluate(() => getComputedStyle(document.querySelector('.page[data-p="9"] .l')!).fontFamily),
 		).toMatch(/^"?T9/);
 	});
 
-	test('sheet: opens on the facet last looked at', async ({ app, page }) => {
-		await app.open({ notes: 'sheet' });
+	test('the notes open on the facet last looked at', async ({ app, page }) => {
+		await app.open();
 		await app.hold('2:60', 8);
 		expect(await app.tab()).toBe('word');
 		await page.click('[data-f=similar][role=tab]');
@@ -49,23 +48,6 @@ test.describe('on a phone', () => {
 		await app.escape();
 		await app.hold('2:59', -1);
 		expect(await app.tab(), 'an ayah number is about the ayah').toBe('ayah');
-	});
-
-	test('fold: scrolls to the facet last read', async ({ app, page }) => {
-		await app.open({ notes: 'fold', facet: 'similar' });
-		await app.hold('2:60', 8);
-		expect(await app.surface().evaluate((e) => e.scrollTop)).toBeGreaterThan(20);
-		await app.escape();
-		await app.hold('2:58', 5);
-		await app.surface().evaluate((e) => {
-			e.scrollTop = 0;
-		});
-		await app.wait(200);
-		await app.escape();
-		await app.hold('2:59', 3);
-		expect(await app.surface().evaluate((e) => e.scrollTop)).toBe(0);
-		expect((await app.prefs()).facet).toBe('word');
-		expect(page.url()).toMatch(/\/$/);
 	});
 
 	test('the test never shows the colours, nor the masked letters', async ({ app, page }) => {

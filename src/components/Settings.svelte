@@ -6,11 +6,10 @@ import { by, t, words } from '../lib/i18n.ts';
 import { mushaf, offline, recitations } from '../lib/offline.svelte.ts';
 import { redraw } from '../lib/pager.ts';
 import { repaint } from '../lib/paint.ts';
-import { type Cues, PAGES, prefs, STYLES, save } from '../lib/prefs.svelte.ts';
+import { type Cues, PAGES, prefs, save } from '../lib/prefs.svelte.ts';
 import { prime, stop } from '../lib/qari.svelte.ts';
 import { QARIS, type Qari } from '../lib/qaris.ts';
 import { sources } from '../lib/sources.ts';
-import { setStyle } from '../lib/surface.ts';
 import { LEGEND } from '../lib/tajwid.ts';
 import { canShade, setTheme } from '../lib/theme.ts';
 import type { Lang } from '../lib/types.ts';
@@ -21,12 +20,6 @@ import { weak } from '../lib/weak.svelte.ts';
 import { canListen, lab } from '../listen/model.svelte.ts';
 import Icon from './Icon.svelte';
 
-// the page, and where the notes land on it
-const mini = {
-	sheet:
-		'<path d="M9 9h22M9 15h22M9 21h22"/><path class="n" d="M3 30a4 4 0 0 1 4-4h26a4 4 0 0 1 4 4v19H3z"/>',
-	fold: '<path d="M9 9h22M9 15h22M9 39h22M9 45h22"/><path class="n" d="M3 20h34v14H3z"/>',
-};
 const themes = [
 	['', 'auto'],
 	['light', 'day'],
@@ -158,18 +151,6 @@ function clear() {
 				{/each}
 			</div>
 		</div>
-		<fieldset aria-describedby="notes-hint">
-			<legend>{t().notes}</legend>
-			<p class="hint" id="notes-hint">{t().notesHint}</p>
-			<div class="kinds">
-				{#each STYLES as style}
-					<label
-						><input type="radio" name="notes" value={style} checked={prefs.notes === style} onchange={() => setStyle(style)} />
-						<svg viewBox="0 0 40 52" aria-hidden="true"><rect x="1.5" y="1.5" width="37" height="49" rx="4" />{@html mini[style]}</svg><span>{t()[style]}</span></label
-					>
-				{/each}
-			</div>
-		</fieldset>
 		<label class="row"
 			><span
 				>{t().tajwid}{#if ui.mode === 'test'}<small class="hint">{t().tajwidOff}</small>{:else if !canShade}<small class="hint">{t().noNight}</small>{/if}</span

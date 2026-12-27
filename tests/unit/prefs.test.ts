@@ -17,9 +17,16 @@ test('the first visit begins at home, and later ones where the last ended', () =
 	expect(readPrefs('{"page":9,"home":true}').home).toBe(true);
 });
 
-test('a notes style that is no longer offered falls back to the foot of the page', () => {
-	expect(readPrefs('{"notes":"card","page":9}')).toMatchObject({ notes: 'sheet', page: 9 });
-	expect(readPrefs('{"notes":"fold"}').notes).toBe('fold');
+test('the notes style an earlier version kept is forgotten, and nothing else', () => {
+	expect(readPrefs('{"notes":"fold","page":9}')).toMatchObject({ page: 9 });
+	expect(readPrefs('{"notes":"fold"}')).not.toHaveProperty('notes');
+});
+
+test('the speed is one of those offered, or as it was recited', () => {
+	expect(readPrefs(null).speed).toBe(1);
+	expect(readPrefs('{"speed":0.75}').speed).toBe(0.75);
+	expect(readPrefs('{"speed":3}').speed).toBe(1);
+	expect(readPrefs('{"speed":"1.5"}').speed).toBe(1);
 });
 
 test('silent unless pings were asked for', () => {

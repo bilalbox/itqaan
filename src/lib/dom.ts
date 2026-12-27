@@ -11,9 +11,8 @@ export const wide = () => matchMedia('(min-width:900px) and (min-aspect-ratio:11
 /** The fixed parts of the screen, set once by App.svelte before anything can be touched. */
 export const els = {} as {
 	mushaf: HTMLElement;
-	/** the notes; while folded into a page they leave their home for it */
+	/** the notes */
 	surface: HTMLElement;
-	home: HTMLElement;
 	settings: HTMLDialogElement;
 	find: HTMLElement;
 };

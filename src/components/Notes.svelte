@@ -2,7 +2,6 @@
 import { els } from '../lib/dom.ts';
 import { t } from '../lib/i18n.ts';
 import { facetsOf, notes, type Selection } from '../lib/notes.svelte.ts';
-import { prefs } from '../lib/prefs.svelte.ts';
 import { playFrom } from '../lib/qari.svelte.ts';
 import { close, handle, showFacet } from '../lib/surface.ts';
 import type { Facet } from '../lib/types.ts';
@@ -52,24 +51,15 @@ import Word from './Word.svelte';
 	{/if}
 {/snippet}
 
-<!-- surface.ts opens it, places it and puts it away; while folded into a page it stands inside that page -->
-<div bind:this={els.home}>
-	<div id="surface" role="dialog" tabindex="-1" hidden bind:this={els.surface} {@attach handle}>
-		{#key notes.view}
-			{#if notes.view}
-				{const s = $derived(notes.view)}
-				{#if prefs.notes === 'sheet'}
-					<div class="grab">{@render tabs(s)}{@render play(s)}</div>
-					<div class="panes">
-						{#each facetsOf(s) as f}<div class="pane" data-f={f}><div>{@render facet(f, s)}</div></div>{/each}
-					</div>
-				{:else}
-					<section data-f="word">{@render play(s)}<Word {s} brief /></section>
-					<section data-f="ayah">{@render play(s)}<h3>{t().meaning}</h3><Tafsir {s} /></section>
-					<section data-f="ayah"><h3>{t().irab}</h3><Irab {s} /></section>
-					{#if s.v.mt.length}<section data-f="similar"><h3>{t().similar}</h3><Similar {s} /></section>{/if}
-				{/if}
-			{/if}
-		{/key}
-	</div>
+<!-- surface.ts opens it, places it and puts it away -->
+<div id="surface" role="dialog" tabindex="-1" hidden bind:this={els.surface} {@attach handle}>
+	{#key notes.view}
+		{#if notes.view}
+			{const s = $derived(notes.view)}
+			<div class="grab">{@render tabs(s)}{@render play(s)}</div>
+			<div class="panes">
+				{#each facetsOf(s) as f}<div class="pane" data-f={f}><div>{@render facet(f, s)}</div></div>{/each}
+			</div>
+		{/if}
+	{/key}
 </div>

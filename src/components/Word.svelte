@@ -7,7 +7,7 @@ import { refit } from '../lib/surface.ts';
 import { weak } from '../lib/weak.svelte.ts';
 import More from './More.svelte';
 
-let { s, brief = false }: { s: Selection; brief?: boolean } = $props();
+let { s }: { s: Selection } = $props();
 const id = $derived(`${s.k}/${s.wi}`);
 const mark = $derived(prefs.marks ? weak.marks[id] : undefined);
 const root = $derived(s.w.ra ? [...s.w.ra.replace(/ا/g, 'أ')].join(' ') : '');
@@ -33,4 +33,4 @@ function unmark() {
 		{#each entry as x}<p class="body" lang="ar" dir="rtl">{clip(x)}</p>{/each}
 	</More>
 {/if}
-{#if !brief}<p class="src">{t().srcW}</p>{/if}
+<p class="src">{t().srcW}</p>
