@@ -2,4 +2,5 @@
 <resources>
   <string name="listening">إتقان يستمع إلى تلاوتك</string>
   <string name="stop">أوقف الاستماع</string>
+  <string name="lost">انقطع الاستماع</string>
 </resources>

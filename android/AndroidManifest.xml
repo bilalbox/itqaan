@@ -17,7 +17,7 @@
   <application android:label="@string/name" android:icon="@mipmap/icon" android:allowBackup="false" android:supportsRtl="true"
       android:theme="@style/Itqaan" android:usesCleartextTraffic="true" android:enableOnBackInvokedCallback="true">
     <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
-        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|fontWeightAdjustment|locale|layoutDirection|mcc|mnc|touchscreen|colorMode">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />

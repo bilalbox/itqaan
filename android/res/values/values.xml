@@ -3,6 +3,7 @@
   <string name="name">إتقان</string>
   <string name="listening">Itqaan is listening</string>
   <string name="stop">Stop listening</string>
+  <string name="lost">Listening was cut off</string>
   <color name="paper">#fffdf6</color>
   <color name="page">#fffdf6</color>
   <bool name="day">true</bool>

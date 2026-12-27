@@ -5,20 +5,28 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 
 /** Lets the page keep the microphone while the phone is locked, and tells the reciter so. It records nothing itself. */
 public class Listening extends Service {
     static final String STOP = "stop";
+    /** has the page the microphone, as far as this app knows? */
+    static volatile boolean on;
+    private static final int LOST = 2; // the notification; 1 is that itqaan is listening
     private PowerManager.WakeLock awake;
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if (intent != null && STOP.equals(intent.getAction())) {
-            Main.stopListening(); // the page puts the microphone down, then ends this service
+            if (!Main.stopListening()) stopSelf(); // the page puts the microphone down, then ends this service
             return START_NOT_STICKY;
         }
         NotificationManager nm = getSystemService(NotificationManager.class);
@@ -42,6 +50,8 @@ public class Listening extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        on = true;
+        nm.cancel(LOST);
         if (awake == null) {
             awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "itqaan:listening");
             awake.acquire();
@@ -49,7 +59,24 @@ public class Listening extends Service {
         return START_NOT_STICKY;
     }
 
+    /** Listening broke off, and whoever has the phone in a pocket cannot see it: says so aloud. */
+    static void lost(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("lost", c.getString(R.string.lost), NotificationManager.IMPORTANCE_HIGH));
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, Main.class), PendingIntent.FLAG_IMMUTABLE);
+        nm.notify(LOST, new Notification.Builder(c, "lost").setSmallIcon(R.drawable.mic).setContentTitle(c.getString(R.string.lost))
+            .setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PUBLIC).build());
+        try { // notifications may be off, or silent: the sound goes where the pings go
+            ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 70);
+            tone.startTone(ToneGenerator.TONE_PROP_NACK, 600);
+            new Handler(Looper.getMainLooper()).postDelayed(tone::release, 1000);
+        } catch (RuntimeException e) {
+            android.util.Log.w("itqaan", e);
+        }
+    }
+
     @Override public void onDestroy() {
+        on = false;
         if (awake != null) awake.release();
         awake = null;
     }

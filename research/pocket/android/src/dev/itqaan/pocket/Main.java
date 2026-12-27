@@ -172,7 +172,10 @@ public class Main extends Activity {
                 o.put("screen", pm.isInteractive());
                 if (pm.isPowerSaveMode()) o.put("saver", true);
                 o.put("heat", pm.getCurrentThermalStatus());
-                o.put("battery", getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
+                BatteryManager b = getSystemService(BatteryManager.class);
+                o.put("battery", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
+                o.put("mAh", b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) / 1000);
+                if (b.isCharging()) o.put("charging", true);
             } catch (Exception e) {
                 return "{\"error\":\"" + e.getClass().getSimpleName() + "\"}";
             }

@@ -79,6 +79,22 @@ So Chrome cannot do it, for two reasons besides the qari. In the app, watch `beh
 - **The qari:** played to the end, the one time he was due.
 - For about 15 s in the middle (0:37 to 0:52) little was heard, 11 to 38 units a row, though the sound was as loud as before. Whether the reader had paused is not known.
 
+## When something goes wrong while listening (2026-12-27, emulator, Android 16, web view 133)
+
+A page that does nothing but ask for the service, in the app before and after the changes of that day. The page process was killed with the screen off.
+
+| | Before | After |
+|---|---|---|
+| the page is left or loaded again | the service stayed on, and Stop did nothing | the service ends |
+| the page hangs, and Stop is pressed | nothing happened | ends after 3 s, and the page is loaded again |
+| the page's process is killed | the service ended, and nobody was told | the same, with a notification (and a tone, not listened to here) |
+
+## What an hour costs
+
+Not measured: it takes a phone, unplugged. In the app's report `mAh` is what is left in the battery and `heat` the thermal state (0: none): lock it for 30 minutes and take the last `mAh` from the first. `charging` in a row makes it void.
+
+What is known: Quran Lab gives 31 to 38 ms for each 320 ms of sound in WebAssembly, one thread, on a desktop i9-14900KF, and 6 ms for their native engine on a Pixel 10 (`AGENTS.md` of tajweedformer-web and -android 4.1.2; how many threads the 6 ms take is not said). So the web engine is likely most of what listening costs, and the native one much cheaper.
+
 ## So
 
-The thin app is enough: no need of Quran Lab's native SDK for the microphone or for speed. Still open: half an hour or more locked and unplugged, calls and other interruptions, false flags with a headset's microphone, and itqaan itself (judging, turning pages, corrections) while locked.
+The thin app is enough: no need of Quran Lab's native SDK for the microphone or to keep up. For the battery it may be worth it: see above. Still open: half an hour or more locked and unplugged, calls and other interruptions, false flags with a headset's microphone, and itqaan itself (judging, turning pages, corrections) while locked.

@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -23,6 +24,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebViewRenderProcess;
 import android.widget.FrameLayout;
 import android.window.OnBackInvokedDispatcher;
 import java.util.ArrayList;
@@ -31,6 +33,7 @@ import java.util.List;
 /** Itqaan's site in a web view. All it adds is listening while the phone is locked: src/lib/pocket.ts is the other side of it. */
 public class Main extends Activity {
     private static final String SITE = "https://itqaan.23p.dev/";
+    private static final int ANSWER = 3000; // ms the page has to stop listening in
     private static Main now;
     private FrameLayout frame;
     private WebView web;
@@ -82,8 +85,12 @@ public class Main extends Activity {
                 }
                 return true;
             }
+            @Override public void onPageStarted(WebView v, String url, Bitmap icon) {
+                release(); // the page that was listening has been left, or loaded again
+            }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-                stopService(new Intent(Main.this, Listening.class)); // nobody is listening any more
+                if (Listening.on) Listening.lost(Main.this);
+                release(); // nobody is listening any more
                 frame.removeView(v);
                 v.destroy();
                 load();
@@ -140,15 +147,34 @@ public class Main extends Activity {
 
     @Override public void onBackPressed() { back(); } // before Android 13
 
-    /** Stop was pressed in the notification. The page may be hidden: it still hears this. */
-    static void stopListening() {
+    private void release() { stopService(new Intent(this, Listening.class)); }
+
+    /** Stop was pressed in the notification. The page may be hidden: it still hears this. False when there is no page. */
+    static boolean stopListening() {
         Main m = now;
-        if (m != null) m.runOnUiThread(() -> m.web.evaluateJavascript("dispatchEvent(new Event('itqaan-stop'))", null));
+        if (m != null) m.runOnUiThread(m::stop);
+        return m != null;
+    }
+
+    private void stop() {
+        WebView asked = web;
+        Runnable hung = () -> { // it does not answer: Stop has to stop it all the same
+            if (web != asked) return;
+            release();
+            Listening.on = false; // the reader wanted this: no alarm
+            WebViewRenderProcess page = asked.getWebViewRenderProcess();
+            if (page != null) page.terminate();
+        };
+        frame.postDelayed(hung, ANSWER);
+        asked.evaluateJavascript("dispatchEvent(new Event('itqaan-stop'))", done -> {
+            frame.removeCallbacks(hung);
+            release();
+        });
     }
 
     @Override protected void onDestroy() {
         if (now == this) now = null;
-        stopService(new Intent(this, Listening.class));
+        release();
         web.destroy();
         super.onDestroy();
     }
