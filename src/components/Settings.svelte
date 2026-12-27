@@ -6,6 +6,7 @@ import { by, t, words } from '../lib/i18n.ts';
 import { mushaf, offline, recitations } from '../lib/offline.svelte.ts';
 import { redraw } from '../lib/pager.ts';
 import { repaint } from '../lib/paint.ts';
+import { APP, appOffer } from '../lib/pocket.ts';
 import { type Cues, PAGES, prefs, save } from '../lib/prefs.svelte.ts';
 import { prime, stop } from '../lib/qari.svelte.ts';
 import { QARIS, type Qari } from '../lib/qaris.ts';
@@ -30,6 +31,7 @@ const langs: [Lang, string][] = [
 	['en', 'English'],
 	['id', 'Indonesia'],
 ];
+const app = appOffer();
 let copied = $state<boolean | null>(null);
 let sure = $state(false); // clearing cannot be undone, so it takes two taps
 
@@ -202,6 +204,12 @@ function clear() {
 					{@render get(recitation)}
 					{#if recitation.any && recitation.state !== 'getting'}<button type="button" class="act" onclick={remove}>{removing ? t().removeSure : t().remove}</button>{/if}
 				</span>
+			</div>
+		{/if}
+		{#if canListen && app}
+			<div class="row" id="app-offer">
+				<span>{app === 'get' ? t().app : t().appNewer}<small class="hint">{app === 'get' ? t().appHint : t().appNewerHint}</small></span>
+				<a class="act" href={APP}>{t().appGet}</a>
 			</div>
 		{/if}
 		<details class="sources" bind:open={credits}>

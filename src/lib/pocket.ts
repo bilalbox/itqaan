@@ -39,6 +39,22 @@ const EVENTS: readonly [string, PocketAction][] = [
 
 export const appVersion = () => shell()?.version?.() ?? null;
 
+/** always the newest one */
+export const APP = 'https://github.com/bilalbox/itqaan/releases/latest/download/itqaan.apk';
+/**
+ * Is the Android app worth offering: to a browser on Android, or in place of an older app? released: the build there is to
+ * download, 0 for none.
+ */
+export function appOffer(
+	released = Number(import.meta.env.VITE_ANDROID_BUILD) || 0,
+	agent = navigator.userAgent,
+): 'get' | 'update' | null {
+	if (!released) return null;
+	if (!shell()) return /Android/.test(agent) ? 'get' : null;
+	const build = Number(/\((\d+)/.exec(appVersion() ?? '')?.[1] ?? 0); // "0.2 (29972492, 318fbe5)"; the first ones do not say
+	return build < released ? 'update' : null;
+}
+
 let listeners: [string, () => void][] = [];
 let carries = false;
 /** may listening go on while the page cannot be seen? */

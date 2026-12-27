@@ -1346,8 +1346,14 @@ quranlab-sharing-settings {
 	color: var(--here);
 	font-size: 0.9375rem;
 }
+a.act {
+	display: inline-flex;
+	align-items: center;
+	text-decoration: none;
+}
 #away small,
-#recited small {
+#recited small,
+#app-offer small {
 	display: block;
 	line-height: 1.4;
 }

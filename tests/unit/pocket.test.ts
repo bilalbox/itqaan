@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+	appOffer,
 	beginVoice,
 	end,
 	inPocket,
@@ -122,5 +123,27 @@ test('Voice mode pocket contract: notifies shell, forwards lock-screen actions, 
 		globalThis.addEventListener = prevAdd;
 		globalThis.removeEventListener = prevRemove;
 		g.Shell = prevShell;
+	}
+});
+
+test('the Android app is offered to browsers on Android, and to older apps', () => {
+	const g = globalThis as { Shell?: unknown };
+	const android = 'Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0.0.0 Mobile';
+	const at = (Shell: unknown, released: number, agent = android) => {
+		g.Shell = Shell;
+		return appOffer(released, agent);
+	};
+	const app = (version: string) => ({ version: () => version });
+	try {
+		expect(at(undefined, 0), 'nothing to download yet').toBe(null);
+		expect(at(undefined, 100)).toBe('get');
+		expect(at(undefined, 100, 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)')).toBe(null);
+		expect(at(app('0.2 (99, 318fbe5)'), 100)).toBe('update');
+		expect(at(app('0.2 (100, 318fbe5)'), 100)).toBe(null);
+		expect(at(app('0.2 (101, 318fbe5+)'), 100), 'built since').toBe(null);
+		expect(at({}, 100), 'too old to say').toBe('update');
+		expect(at(app('0.2 (99, 318fbe5)'), 0)).toBe(null);
+	} finally {
+		delete g.Shell;
 	}
 });

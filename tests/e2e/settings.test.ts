@@ -144,11 +144,56 @@ test.describe('on a phone', () => {
 		await app.open({ lang: 'en' });
 		await app.choose('settings');
 		await expect(page.locator('#version bdi')).toHaveText(/^itqaan \d{4}-\d\d-\d\d.* · Android 0\.2 \(7\)$/);
+		await expect(page.locator('#app-offer'), 'an older app').toContainText('A newer Android app');
 		await page.click('#version button');
 		await expect(page.locator('#version button')).toHaveText('Copied');
 		const copied = await page.evaluate(() => (window as unknown as { copied: string }).copied);
 		expect(copied).toContain('Android 0.2 (7)');
 		expect(copied).toContain('Mozilla/');
+	});
+
+	test.describe('in a browser on Android', () => {
+		test.use({
+			userAgent:
+				'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36',
+		});
+
+		test('the Android app is offered, in each language', async ({ app, page }) => {
+			await app.open();
+			await app.choose('settings');
+			const offer = page.locator('#app-offer');
+			for (const [lang, get] of [
+				['ar', 'نزّل'],
+				['id', 'Unduh'],
+				['en', 'Download'],
+			]) {
+				await page.locator(`[name=lang][value=${lang}] + span`).click();
+				await expect(offer.locator('a')).toHaveText(get);
+				const settings = page.locator('#settings');
+				expect(await settings.evaluate((e) => e.scrollWidth <= e.clientWidth), 'no sideways scroll').toBe(
+					true,
+				);
+			}
+			await expect(offer.locator('a')).toHaveAttribute('href', /releases\/latest\/download\/itqaan\.apk$/);
+		});
+	});
+
+	test('the Android app is not offered elsewhere, nor in the app when it is the newest', async ({
+		app,
+		page,
+	}) => {
+		await app.open();
+		await app.choose('settings');
+		await expect(page.locator('#version')).toBeAttached();
+		await expect(page.locator('#app-offer')).toHaveCount(0);
+		await page.addInitScript(() => {
+			Object.assign(window, { Shell: { listening: () => false, version: () => '0.2 (100, abc)' } });
+		});
+		await page.reload();
+		await app.ready();
+		await app.choose('settings');
+		await expect(page.locator('#version bdi')).toContainText('Android 0.2 (100');
+		await expect(page.locator('#app-offer')).toHaveCount(0);
 	});
 
 	test('privacy follows the language chosen', async ({ app, page }) => {
