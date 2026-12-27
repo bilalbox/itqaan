@@ -1,4 +1,4 @@
-package io.github.bilalbox.itqaan;
+package dev.twenty3p.itqaan;
 
 import android.app.Notification;
 import android.app.NotificationChannel;

@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
@@ -7,7 +8,19 @@ import { CACHE } from './src/lib/caches.ts';
 
 const at = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
+/** the day it was built and the commit; +: with changes not committed */
+function version() {
+	const day = new Date().toISOString().slice(0, 10);
+	try {
+		const git = (args: string) => execSync(`git ${args}`, { encoding: 'utf8' }).trim();
+		return `${day} (${git('rev-parse --short HEAD')}${git('status --porcelain') ? '+' : ''})`;
+	} catch {
+		return day; // not in a clone
+	}
+}
+
 export default defineConfig({
+	define: { __SITE__: JSON.stringify(version()) },
 	plugins: [
 		svelte(),
 		cloudflare(), // `cf deploy` builds through this, as cloudflare.config.ts says

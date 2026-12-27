@@ -15,6 +15,7 @@ import { LEGEND } from '../lib/tajwid.ts';
 import { canShade, setTheme } from '../lib/theme.ts';
 import type { Lang } from '../lib/types.ts';
 import { ui } from '../lib/ui.svelte.ts';
+import { copyDetails, versions } from '../lib/versions.ts';
 import { weak } from '../lib/weak.svelte.ts';
 import { canListen, lab } from '../listen/model.svelte.ts';
 import Icon from './Icon.svelte';
@@ -35,6 +36,7 @@ const langs: [Lang, string][] = [
 	['en', 'English'],
 	['id', 'Indonesia'],
 ];
+let copied = $state<boolean | null>(null);
 let sure = $state(false); // clearing cannot be undone, so it takes two taps
 
 const awayNote = $derived(noteOf(mushaf, t().awayAll, t().awayHint(prefs.tajwid ? 175 : 125)));
@@ -214,6 +216,7 @@ function clear() {
 		<footer class="about">
 			<p>{t().helper}</p>
 			<p><a href={`${import.meta.env.BASE_URL}privacy/`}>{t().privacy}</a></p>
+			<p id="version"><bdi dir="ltr">{versions().join(' · ')}</bdi> <button type="button" class="act" onclick={async () => (copied = await copyDetails())}>{copied === null ? t().copy : copied ? t().copied : t().copyFail}</button></p>
 		</footer>
 	</form>
 </dialog>

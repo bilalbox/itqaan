@@ -44,7 +44,9 @@ A browser gives a page silence once the phone is locked, so listening stops ther
 
     android/build.sh          # android/dist/itqaan-debug.apk, with JDK 17 or later and the Android SDK alone (platform and build-tools 36)
 
-It shows what is online: `src/lib/pocket.ts` has to be deployed for the app to use it. A debug build can be pointed at `pnpm dev`: `adb reverse tcp:4180 tcp:4180`, then `adb shell am start -n io.github.bilalbox.itqaan/.Main --es url http://localhost:4180/`.
+To give it to others, build it with `android/build.sh release`: it asks for the password of `~/keys/itqaan-upload.jks`. Every update has to be signed with that key, or a phone refuses it. A debug build is for trying things only: it can be inspected, and another app can have it open any page.
+
+It shows what is online: `src/lib/pocket.ts` has to be deployed for the app to use it. A debug build can be pointed at `pnpm dev`: `adb reverse tcp:4180 tcp:4180`, then `adb shell am start -n dev.twenty3p.itqaan.debug/dev.twenty3p.itqaan.Main --es url http://localhost:4180/`.
 
 ## Put it online
 

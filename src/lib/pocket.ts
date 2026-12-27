@@ -5,9 +5,13 @@
 interface Shell {
 	/** Listening begins, or is over. Says whether it may go on while the phone is locked. */
 	listening(on: boolean): boolean;
+	/** which build of the app this is; the first ones do not say */
+	version?(): string;
 }
 const shell = () => (globalThis as { Shell?: Shell }).Shell;
 const STOP = 'itqaan-stop'; // the app sends it to the page when Stop is pressed in the notification
+
+export const appVersion = () => shell()?.version?.() ?? null;
 
 let stop: (() => void) | null = null;
 let carries = false;

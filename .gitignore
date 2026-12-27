@@ -4,6 +4,8 @@
 __pycache__/
 tools/cache/
 dist/
+# the file Google asks for to prove whose app this is
+android/assets/
 test-results/
 playwright-report/
 .cloudflare/

@@ -4,6 +4,11 @@
   <string name="listening">Itqaan is listening</string>
   <string name="stop">Stop listening</string>
   <string name="lost">Listening was cut off</string>
+  <string name="offline">Itqaan needs a connection the first time it is opened. Check yours, then try again.</string>
+  <string name="again">Try again</string>
+  <string name="old">This phone’s web view is too old to show Itqaan. Update it, then open Itqaan again.</string>
+  <string name="update">Update</string>
+  <string name="anyway">Open anyway</string>
   <color name="paper">#fffdf6</color>
   <color name="page">#fffdf6</color>
   <bool name="day">true</bool>

@@ -3,4 +3,9 @@
   <string name="listening">إتقان يستمع إلى تلاوتك</string>
   <string name="stop">أوقف الاستماع</string>
   <string name="lost">انقطع الاستماع</string>
+  <string name="offline">يحتاج إتقان إلى اتصال عند فتحه أول مرة. تحقّق من اتصالك ثم حاول ثانية.</string>
+  <string name="again">حاول ثانية</string>
+  <string name="old">عارض الويب في هذا الهاتف أقدم من أن يعرض إتقان. حدّثه ثم افتح إتقان من جديد.</string>
+  <string name="update">حدّثه</string>
+  <string name="anyway">افتحه على كل حال</string>
 </resources>

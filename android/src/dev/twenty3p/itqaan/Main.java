@@ -1,16 +1,19 @@
-package io.github.bilalbox.itqaan;
+package dev.twenty3p.itqaan;
 
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.net.Uri;
+import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -19,13 +22,19 @@ import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebViewRenderProcess;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,9 +43,13 @@ import java.util.List;
 public class Main extends Activity {
     private static final String SITE = "https://itqaan.23p.dev/";
     private static final int ANSWER = 3000; // ms the page has to stop listening in
+    private static final int WEBVIEW = 123; // the oldest that can show the site: its colours need light-dark()
     private static Main now;
     private FrameLayout frame;
     private WebView web;
+    /** in place of the site, when it cannot be shown */
+    private View trouble;
+    private boolean failed;
     private Uri site;
     /** the page's wish for the microphone, while the reciter is asked */
     private PermissionRequest asking;
@@ -62,10 +75,89 @@ public class Main extends Activity {
         }
         if (Build.VERSION.SDK_INT >= 33)
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
-        load();
+        int least = debug ? getIntent().getIntExtra("webview", WEBVIEW) : WEBVIEW;
+        int have = webView();
+        if (have >= least) load();
+        else tell(R.string.old, R.string.update, this::update, have > 0 ? this::load : null);
+    }
+
+    /** The version of Chromium in this phone's web view, 0 if it has none; a name that cannot be read is given the benefit of the doubt. */
+    private static int webView() {
+        PackageInfo p = WebView.getCurrentWebViewPackage();
+        if (p == null) return 0;
+        try {
+            return Integer.parseInt(p.versionName.split("\\.")[0]);
+        } catch (RuntimeException e) {
+            return Integer.MAX_VALUE;
+        }
+    }
+
+    private void update() {
+        PackageInfo p = WebView.getCurrentWebViewPackage();
+        String id = p == null ? "com.google.android.webview" : p.packageName;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + id)));
+        } catch (ActivityNotFoundException e) {
+            open(Uri.parse("https://play.google.com/store/apps/details?id=" + id));
+        }
+    }
+
+    private void open(Uri to) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, to));
+        } catch (ActivityNotFoundException e) {
+            android.util.Log.w("itqaan", e);
+        }
+    }
+
+    /** Says what is wrong in place of the site, and what can be done. anyway: also offers to go on, unless null. */
+    private void tell(int what, int act, Runnable then, Runnable anyway) {
+        if (trouble != null) frame.removeView(trouble);
+        LinearLayout all = new LinearLayout(this);
+        all.setOrientation(LinearLayout.VERTICAL);
+        all.setGravity(Gravity.CENTER);
+        all.setBackgroundColor(getColor(R.color.page));
+        all.setClickable(true); // nothing under it is to be touched
+        int gap = Math.round(24 * getResources().getDisplayMetrics().density);
+        all.setPadding(gap, gap, gap, gap);
+        TextView text = new TextView(this);
+        text.setText(what);
+        text.setTextSize(18);
+        text.setGravity(Gravity.CENTER);
+        text.setPadding(0, 0, 0, gap);
+        all.addView(text);
+        all.addView(button(act, then));
+        if (anyway != null) all.addView(button(R.string.anyway, anyway));
+        trouble = all;
+        if (web != null) web.setVisibility(View.INVISIBLE); // or a screen reader reads it out too
+        frame.addView(all, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private Button button(int name, Runnable then) {
+        Button b = new Button(this);
+        b.setText(name);
+        b.setOnClickListener(v -> then.run());
+        b.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return b;
+    }
+
+    private void fine() {
+        if (trouble != null) frame.removeView(trouble);
+        trouble = null;
+        if (web != null) web.setVisibility(View.VISIBLE);
+    }
+
+    private void unreachable() {
+        failed = true;
+        tell(R.string.offline, R.string.again, () -> {
+            failed = false;
+            web.loadUrl(site.toString());
+        }, null);
     }
 
     private void load() {
+        fine();
+        failed = false;
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -78,15 +170,26 @@ public class Main extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (!r.isForMainFrame() || same(r.getUrl())) return false;
                 String scheme = r.getUrl().getScheme();
-                if ("https".equals(scheme) || "http".equals(scheme) || "mailto".equals(scheme)) try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl()));
-                } catch (ActivityNotFoundException e) {
-                    android.util.Log.w("itqaan", e);
-                }
+                if ("https".equals(scheme) || "http".equals(scheme) || "mailto".equals(scheme)) open(r.getUrl());
                 return true;
             }
             @Override public void onPageStarted(WebView v, String url, Bitmap icon) {
                 release(); // the page that was listening has been left, or loaded again
+            }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                if (r.isForMainFrame()) unreachable(); // never opened before, or the site is saved and opens without a connection
+            }
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
+                if (r.isForMainFrame() && e.getStatusCode() >= 500) unreachable();
+            }
+            @Override public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
+                h.cancel(); // a network that wants a sign-in first, often
+                if (site.toString().equals(e.getUrl())) unreachable();
+            }
+            @Override public void onPageFinished(WebView v, String url) {
+                v.evaluateJavascript("location.protocol", at -> { // may be the last of the web view's own error page
+                    if (!failed && web == v && !"\"chrome-error:\"".equals(at)) fine();
+                });
             }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
                 if (Listening.on) Listening.lost(Main.this);
@@ -141,7 +244,7 @@ public class Main extends Activity {
     }
 
     private void back() {
-        if (web.canGoBack()) web.goBack();
+        if (web != null && trouble == null && web.canGoBack()) web.goBack();
         else moveTaskToBack(true);
     }
 
@@ -152,8 +255,9 @@ public class Main extends Activity {
     /** Stop was pressed in the notification. The page may be hidden: it still hears this. False when there is no page. */
     static boolean stopListening() {
         Main m = now;
-        if (m != null) m.runOnUiThread(m::stop);
-        return m != null;
+        if (m == null || m.web == null) return false;
+        m.runOnUiThread(m::stop);
+        return true;
     }
 
     private void stop() {
@@ -175,12 +279,20 @@ public class Main extends Activity {
     @Override protected void onDestroy() {
         if (now == this) now = null;
         release();
-        web.destroy();
+        if (web != null) web.destroy();
         super.onDestroy();
     }
 
     /** what the page can ask of the app */
     private class Shell {
+        /** for a tester's report */
+        @JavascriptInterface public String version() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (PackageManager.NameNotFoundException e) {
+                return "?";
+            }
+        }
         @JavascriptInterface public boolean listening(boolean on) {
             Intent i = new Intent(Main.this, Listening.class);
             try {

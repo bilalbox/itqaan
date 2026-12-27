@@ -109,6 +109,9 @@ const ar = {
 	book: 'المصحف',
 	helper: 'إتقان عونٌ على المراجعة، ولا يغني عن التعلّم والمراجعة مع معلّم مُجاز.',
 	privacy: 'الخصوصية',
+	copy: 'انسخ التفاصيل للإبلاغ عن مشكلة',
+	copied: 'نُسخت',
+	copyFail: 'تعذّر النسخ',
 	waqf: 'حركة تتغيّر عند الوقف',
 	away: 'القراءة بلا اتصال',
 	awayHint: (mb: number) => `ما فتحته من الصفحات محفوظ. لتنزيل المصحف كاملًا: ${arNum(mb)} م.ب تقريبًا.`,
@@ -223,6 +226,9 @@ const en: typeof ar = {
 	helper:
 		'Itqaan is here to help you review. It doesn’t replace learning and reviewing with a certified teacher.',
 	privacy: 'Privacy',
+	copy: 'Copy details for a report',
+	copied: 'Copied',
+	copyFail: 'Couldn’t copy',
 	waqf: 'Vowel changes if you stop here',
 	awayPart: (n: number) => `${n} of 604 pages saved`,
 	away: 'Reading offline',
@@ -338,6 +344,9 @@ const id: typeof ar = {
 	helper:
 		'Itqaan membantu Anda muraja’ah. Aplikasi ini tidak menggantikan belajar dan muraja’ah bersama guru yang bersanad.',
 	privacy: 'Privasi',
+	copy: 'Salin rincian untuk laporan',
+	copied: 'Tersalin',
+	copyFail: 'Gagal menyalin',
 	waqf: 'Harakat berubah jika berhenti di sini',
 	away: 'Membaca luring',
 	awayHint: (mb: number) =>

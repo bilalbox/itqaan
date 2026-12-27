@@ -144,6 +144,28 @@ test.describe('on a phone', () => {
 		await expect(page.locator('.pane[data-f=ayah] .body[lang=ar]').first()).toBeVisible();
 	});
 
+	test('says which version it is, the app’s too, and copies what a report needs', async ({ app, page }) => {
+		await page.addInitScript(() => {
+			const w = window as unknown as { copied: string };
+			Object.defineProperty(navigator, 'clipboard', {
+				value: {
+					writeText: async (x: string) => {
+						w.copied = x;
+					},
+				},
+			});
+			Object.assign(window, { Shell: { listening: () => false, version: () => '0.2 (7)' } });
+		});
+		await app.open({ lang: 'en' });
+		await app.choose('settings');
+		await expect(page.locator('#version bdi')).toHaveText(/^itqaan \d{4}-\d\d-\d\d.* · Android 0\.2 \(7\)$/);
+		await page.click('#version button');
+		await expect(page.locator('#version button')).toHaveText('Copied');
+		const copied = await page.evaluate(() => (window as unknown as { copied: string }).copied);
+		expect(copied).toContain('Android 0.2 (7)');
+		expect(copied).toContain('Mozilla/');
+	});
+
 	test('privacy follows the language chosen', async ({ app, page }) => {
 		await app.open({ lang: 'en', theme: 'dark' });
 		await app.choose('settings');
