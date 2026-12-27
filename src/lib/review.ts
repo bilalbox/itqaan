@@ -113,7 +113,9 @@ export async function checkMenu(el: HTMLElement) {
 	const here = check.prev.map((x) => v[k].w[Number(x.id.split('/')[1])].t).join(' ');
 	if (recitation.isHidden(k, at)) recitation.uncover(k, at); // a gap: tapping it shows the word
 	clearForMenu(el);
-	raiseMenu({ kind: 'check', id, el, check, here });
+	const first = Number(check.prev[0].id.split('/')[1]);
+	const rule = !!check.alt && v[k].mt.some((m) => m.i === first);
+	raiseMenu({ kind: 'check', id, el, check, here, rule });
 }
 /** "I said it right" */
 export function takeBack() {

@@ -75,13 +75,16 @@ const PAUSE = 0.7; // and that end a take inside one
 const SETTLED = 15; // frames into a pause at which the last word is over: less than PAUSE, so nothing said after it
 const LEAD = 12; // frames kept before the first word of a take
 const IDLE = 1500; // frames with nothing of the text in them, after which a take begins again
-const LONG = 15_000; // the longest take, in frames: the SDK allows 20 minutes
+const FULL = 750; // frames after which a take also ends where only the model hears a stop: noise can hide the silence
+const LONG = 3000; // the longest take, in frames: what judging needs grows with its square
+const BACK = 10; // seconds: the most that is listened to again after so long a take
 const BEHIND = 8; // seconds
 const LOST = 80; // ms of sound lost, after which a take is not judged: the holes would pass for slips
 
 interface Open {
 	session: Session;
 	audio: Float32Array[];
+	loudness: Loudness;
 	samples: number;
 	frames: number;
 	heard: Heard[];
@@ -195,6 +198,7 @@ export class Listener {
 	#lag = () => (this.#lags.length ? Math.min(...this.#lags) : Number.NaN);
 	#feed(take: Open, x: Float32Array) {
 		take.audio.push(x);
+		take.loudness.push(x);
 		take.samples += x.length;
 		take.session.push(x);
 	}
@@ -214,6 +218,7 @@ export class Listener {
 				const take: Open = {
 					session: this.#to.open(),
 					audio: [],
+					loudness: new Loudness(this.#to.rate),
 					samples: 0,
 					frames: 0,
 					heard: [],
@@ -260,7 +265,7 @@ export class Listener {
 			if (take.frames < IDLE) return;
 			this.#next(async () => {
 				await this.#drop(take);
-				return [join(take.audio).slice(-2 * this.#to.rate)];
+				return [since(take.audio, take.samples - 2 * this.#to.rate)];
 			});
 			return;
 		}
@@ -270,7 +275,7 @@ export class Listener {
 			const next = last.i + (last.type === 'swap' ? last.n : 1);
 			const whole = this.#text.words[next]?.a ?? true;
 			const from = (last.t1 - 2) * perFrame;
-			return { whole, at: silence(take.audio, this.#to.rate, from, heardTo, whole ? QUIET : PAUSE) };
+			return { whole, at: take.loudness.silence(from, heardTo, whole ? QUIET : PAUSE) };
 		};
 		let { whole, at: quiet } = stop();
 		if (quiet !== null && !whole) {
@@ -280,8 +285,15 @@ export class Listener {
 				quiet = null; // where they are is not clear yet
 			else if (take.heard.length > n) ({ whole, at: quiet } = stop());
 		}
+		const said = take.heard.at(-1)!.t1;
+		if (quiet === null && whole && take.frames >= FULL) {
+			// too noisy to hear a silence, but nothing more of the text has been said since the ayah ended
+			const f = this.#follower;
+			if (!f.unsure && !f.stray && take.frames - said >= QUIET * 25) quiet = said * perFrame;
+		}
 		if (quiet === null && take.frames < LONG) return;
-		const at = quiet ?? heardTo;
+		// cut off: between two words, so that neither take has half of one
+		const at = quiet ?? Math.max(said * perFrame, heardTo - BACK * this.#to.rate);
 		take.over = true;
 		take.paused = quiet !== null;
 		take.stray = this.#follower.stray;
@@ -293,11 +305,11 @@ export class Listener {
 					await take.session.cancel().catch(() => {}); // or the SDK would not open another
 					throw e;
 				});
-				look(h, Math.ceil((at + 0.25 * this.#to.rate) / perFrame));
+				look(h, Math.ceil((at + (take.paused ? 0.25 : 0) * this.#to.rate) / perFrame));
 			} finally {
 				void this.#judging.then(() => this.#due--);
 			}
-			return [join(take.audio).slice(Math.round(at + 0.1 * this.#to.rate))];
+			return [since(take.audio, Math.round(at + (take.paused ? 0.1 : 0) * this.#to.rate))];
 		});
 	}
 	/** Tells the SDK which ayat were recited, so that it need not search for them. */
@@ -403,40 +415,55 @@ export class Listener {
 	}
 }
 
-function join(xs: Float32Array[]): Float32Array {
-	const out = new Float32Array(xs.reduce((n, x) => n + x.length, 0));
-	let o = 0;
-	for (const x of xs) {
-		out.set(x, o);
-		o += x.length;
+/** The sound from this sample on. */
+function since(xs: Float32Array[], from: number): Float32Array {
+	const out = new Float32Array(Math.max(0, xs.reduce((n, x) => n + x.length, 0) - Math.max(0, from)));
+	let end = out.length;
+	for (let i = xs.length - 1; i >= 0 && end > 0; i--) {
+		const x = xs[i].length > end ? xs[i].subarray(xs[i].length - end) : xs[i];
+		end -= x.length;
+		out.set(x, end);
 	}
 	return out;
 }
-/** The sample where the first silence from `from` on begins, if it is long enough to be a stop. */
-export function silence(
-	audio: Float32Array[],
-	rate: number,
-	from: number,
-	to: number,
-	least = QUIET,
-): number | null {
-	const x = join(audio).subarray(0, to);
-	const hop = Math.round(rate / 50);
-	const n = Math.floor(x.length / hop);
-	const rms = new Float32Array(n);
-	for (let i = 0; i < n; i++) {
-		let s = 0;
-		for (let j = i * hop; j < i * hop + hop; j++) s += x[j] * x[j];
-		rms[i] = Math.sqrt(s / hop);
+/** How loud a take is, in steps of 20 ms, reckoned once as the sound arrives: it is asked for after every chunk of the model. */
+export class Loudness {
+	#hop: number;
+	#rms = new Float32Array(1024);
+	#n = 0;
+	/** the step that is not full yet */
+	#sum = 0;
+	#in = 0;
+	constructor(rate: number) {
+		this.#hop = Math.round(rate / 50);
 	}
-	const by = rms.slice().sort();
-	const loud = by[Math.floor(n * 0.8)];
-	const hush = Math.min(loud * 0.25, Math.max(loud * 0.1, by[Math.floor(n * 0.04)] * 2.2)); // allows for an echoing room
-	for (let i = Math.max(0, Math.floor(from / hop)), run = 0; i < n; i++) {
-		// one faint sound in the middle, a click or a breath drawn, does not make two silences of it
-		const blip = run > 0 && rms[i] < hush * 2 && rms[i + 1] < hush;
-		run = rms[i] < hush || blip || !loud ? run + 1 : 0;
-		if (run >= least * 50) return (i - run + 1) * hop;
+	push(x: Float32Array) {
+		for (const v of x) {
+			this.#sum += v * v;
+			if (++this.#in < this.#hop) continue;
+			if (this.#n === this.#rms.length) {
+				const more = new Float32Array(2 * this.#n);
+				more.set(this.#rms);
+				this.#rms = more;
+			}
+			this.#rms[this.#n++] = Math.sqrt(this.#sum / this.#hop);
+			this.#sum = this.#in = 0;
+		}
 	}
-	return null;
+	/** The sample where the first silence from `from` on begins, if it is long enough to be a stop. Only what comes before `to` counts. */
+	silence(from: number, to: number, least = QUIET): number | null {
+		const hop = this.#hop;
+		const n = Math.min(this.#n, Math.floor(to / hop));
+		const rms = this.#rms.subarray(0, n);
+		const by = rms.slice().sort();
+		const loud = by[Math.floor(n * 0.8)];
+		const hush = Math.min(loud * 0.25, Math.max(loud * 0.1, by[Math.floor(n * 0.04)] * 2.2)); // allows for an echoing room
+		for (let i = Math.max(0, Math.floor(from / hop)), run = 0; i < n; i++) {
+			// one faint sound in the middle, a click or a breath drawn, does not make two silences of it
+			const blip = run > 0 && rms[i] < hush * 2 && rms[i + 1] < hush;
+			run = rms[i] < hush || blip || !loud ? run + 1 : 0;
+			if (run >= least * 50) return (i - run + 1) * hop;
+		}
+		return null;
+	}
 }

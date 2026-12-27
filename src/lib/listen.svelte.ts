@@ -35,6 +35,9 @@ class Ear {
 }
 export const ear = new Ear();
 
+const IDLE = 5 * 60_000; // ms with no word of the text heard, after which listening ends: a forgotten phone would run itself flat
+let recited = 0; // when the last word was heard
+
 const script = new Script(pageData, recitation, wait);
 let aimed = 0; // only the text asked for last counts
 let aiming = false; // the script has moved on and the listener has not been given its text yet
@@ -128,7 +131,7 @@ export async function listen() {
 		if (over()) return;
 		if (ear.on === 'wait') say('stop'); // or quiet() says it
 		quiet();
-		showTip(why, 4000);
+		showTip(why, why === t().idle ? 20_000 : 4000);
 	};
 	const ctx = new AudioContext();
 	void ctx.resume(); // inside the tap, or Safari keeps it asleep
@@ -161,7 +164,11 @@ export async function listen() {
 		else hideTip();
 		seek(); // what was said meanwhile was not heard: that is no slip
 	};
-	const watch = setInterval(() => inPocket() && told(line.still(performance.now())), 1000);
+	const watch = setInterval(() => {
+		const now = performance.now();
+		if (ear.on === 'on' && now - recited >= IDLE) off(t().idle);
+		else if (inPocket()) told(line.still(now));
+	}, 1000);
 	stop = () => {
 		clearInterval(watch);
 		letGo();
@@ -195,6 +202,7 @@ export async function listen() {
 		});
 		await Promise.all([mic(), model]);
 		if (over()) return;
+		recited = performance.now();
 		ear.on = 'on';
 		line = new Lifeline(performance.now()); // what happened before is not told of
 		if (!prefs.listened) {
@@ -209,6 +217,7 @@ export async function listen() {
 			open: () => openSession(ctx.sampleRate),
 			judge: judgeTake,
 			onHeard: (events, turn) => {
+				recited = performance.now();
 				if (turn !== round || aiming || ui.mode !== 'review') return;
 				const last = events.at(-1);
 				if (last) notices.at(script.ends(last.i));

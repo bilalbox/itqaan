@@ -16,8 +16,8 @@ export type Menu =
 			picked: Place | null;
 	  }
 	| { kind: 'reveal'; k: AyahKey; el: HTMLElement }
-	/** here: the words as the ayah has them */
-	| { kind: 'check'; id: WordId; el: HTMLElement; check: Check; here: string };
+	/** here: the words as the ayah has them; rule: the notes say how to tell them from the look-alike */
+	| { kind: 'check'; id: WordId; el: HTMLElement; check: Check; here: string; rule: boolean };
 
 class Chooser {
 	now = $state<Menu | null>(null);

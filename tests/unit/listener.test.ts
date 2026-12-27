@@ -5,7 +5,7 @@ import { expect, test } from 'vitest';
 import type { Calibration, Head } from '../../src/listen/feedback.ts';
 import type { Swap, Word } from '../../src/listen/follower.ts';
 import { judge } from '../../src/listen/judge.ts';
-import { type Event, Listener, type Session, type Sound, silence } from '../../src/listen/listener.ts';
+import { type Event, Listener, Loudness, type Session, type Sound } from '../../src/listen/listener.ts';
 import { spoken } from '../../src/listen/spoken.ts';
 
 const FRAME = 640;
@@ -371,6 +371,11 @@ test('a take with sound missing is followed but not judged; a block that only co
 });
 
 test('a stop is a silence long enough, after the word', () => {
+	const silence = (xs: Float32Array[], rate: number, from: number, to: number) => {
+		const l = new Loudness(rate);
+		for (const x of xs) l.push(x);
+		return l.silence(from, to);
+	};
 	const at = (frames: number[], from = 0) => silence([sound(frames)], 16000, from, 1e9);
 	expect(at([...say(0), ...quiet(4), ...say(1)])).toBeNull();
 	expect(at([...say(0), ...quiet(10), ...say(1)])).toBe((say(0).length - 1) * FRAME);
@@ -384,6 +389,52 @@ test('a stop is a silence long enough, after the word', () => {
 	expect(click(0.08, 320), 'a faint click in it').toBe((say(0).length - 1) * FRAME);
 	expect(click(0.5, 320), 'a sound in it').toBeNull();
 	expect(click(0.08, 960), 'a longer one').toBeNull();
+});
+
+test('in noise that hides every silence, a long take still ends with an ayah', async () => {
+	const x = begin();
+	const noise = (frames: number) => sound(new Array(frames).fill(-0.001)); // loud, and no word to the model
+	const recite = async (...xs: Float32Array[]) => {
+		for (const y of xs)
+			for (let o = 0; o < y.length; o += 8 * FRAME) {
+				x.listener.push(y.slice(o, o + 8 * FRAME));
+				await new Promise((ok) => setTimeout(ok, 1));
+			}
+		await new Promise((ok) => setTimeout(ok, 30));
+	};
+	await recite(noise(760), sound(say(0, 1, 3, 4)), noise(24));
+	expect(x.log.judged, 'judged without waiting for a silence').toEqual([{ type: 'skip', i: 2 }]);
+	await recite(sound(say(5, 6)), noise(3100), sound(say(7, 8)));
+	expect(x.log.told, 'and never longer than can be judged').toEqual([
+		[2, 1, 1],
+		[2, 2, 2],
+	]);
+	await x.listener.stop();
+	expect(x.live()).toEqual([0, 1, 3, 4, 5, 6, 7, 8]);
+	expect([x.log.judged.length, x.log.sounds, x.errors]).toEqual([1, [], []]);
+	expect([x.log.most, x.log.open]).toEqual([1, 0]);
+});
+
+test('gone on from a place further on that reads alike, then back to where they were: followed again, however far', async () => {
+	// an ayah of thirty words, where words 2 and 3 come again as 24 and 25; then another of nine
+	const at = (i: number) => (i === 24 || i === 25 ? i - 22 : i);
+	const spell = (i: number) => {
+		const n = at(i);
+		return word(2 + (n % 28), 2 + ((n * 5 + 3 * Math.floor(n / 28) + 1) % 28), i === 0 || i === 30); // no two alike
+	};
+	const long = Array.from({ length: 39 }, (_, i) => spell(i));
+	const { log, listener, recite } = begin();
+	listener.text(
+		{ words: long, swaps: [], page: long.map((w, i) => ({ t: `${i}`, a: w.a, k: i < 30 ? '7:1' : '7:2' })) },
+		0,
+		2,
+	);
+	const say = (from: number, to: number) => units(long.slice(from, to + 1).flatMap((w) => w.say.mid));
+	await recite([...quiet(10), ...say(0, 3), ...say(26, 29), ...quiet(30)]);
+	expect(log.live.at(-1), 'taken to be further on').toEqual({ type: 'word', i: 29 });
+	log.live.length = 0;
+	await recite([...say(2, 29), ...quiet(20), ...say(30, 38), ...quiet(30)]);
+	expect(log.live.map((e) => e.i)).toEqual(Array.from({ length: 37 }, (_, n) => n + 2));
 });
 
 test('the page’s words meet the reference’s', () => {

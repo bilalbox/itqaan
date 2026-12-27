@@ -93,7 +93,7 @@ base('a recitation is followed, and only what was wrong in it is pointed out', a
 				await expect.poll(() => slips.tones(), what).toContain(tones);
 			await gap.click();
 			await expect(gap, 'a tap shows it').not.toHaveClass(/hid/);
-			await expect(slips.chooser(), 'and says what it is about').toContainText('As in another ayah');
+			await expect(slips.chooser(), 'and says what it is about').toContainText('As in another place');
 			await expect(slips.chooser(), 'what it heard').toContainText('بَجَ');
 			await expect(slips.chooser(), 'and what the ayah has').toContainText('فَجَ');
 			await slips.page.screenshot({ path: 'test-results/swap.png' });
@@ -262,6 +262,59 @@ base(
 		expect(await app.tones(), 'each said once').not.toContain('523 784 523 784');
 		await page.evaluate(() => dispatchEvent(new Event('itqaan-stop')));
 		await expect(page.locator('[data-ear]')).toHaveAttribute('data-ear', '');
+		await page.close();
+	},
+);
+
+base(
+	'locked in the Android app: five minutes with nothing recited end it, and not a pause shorter than that',
+	async () => {
+		const app = new App(await browser.newPage());
+		const { page } = app;
+		await page.goto('/privacy/');
+		await page.evaluate(() => localStorage.clear());
+		await page.addInitScript(() => {
+			const now = performance.now.bind(performance);
+			let on = 0;
+			performance.now = () => now() + on;
+			const told: boolean[] = [];
+			const later = (s: number) => {
+				on += s * 1000;
+			};
+			Object.assign(window, { later, told });
+		});
+		await app.microphone('tests/audio/turn.wav', { at: 0, long: 6, hiss: true });
+		await app.hearTones();
+		await lockable(page, true);
+		await page.addInitScript(() => {
+			const { told } = window as unknown as { told: boolean[] };
+			Object.assign(window, { Shell: { listening: (on: boolean) => told.push(on) > 0 && on } });
+		});
+		await app.open({ lang: 'en', cues: 'pings' });
+		await app.choose('review');
+		for (let i = 0; i < 3; i++) await app.plus();
+		await app.listen();
+		await lock(page);
+		const later = (s: number) =>
+			page.evaluate((s) => (window as unknown as { later(s: number): void }).later(s), s);
+		const ear = page.locator('[data-ear]');
+		await later(280);
+		await app.wait(2500);
+		await expect(ear, 'a long pause is not the end').toHaveAttribute('data-ear', 'on');
+		await expect.poll(() => said(app, '2:61'), { timeout: 40_000 }).toBeGreaterThan(3);
+		await later(280);
+		await app.wait(2500);
+		await expect(ear, 'reckoned from the last word').toHaveAttribute('data-ear', 'on');
+		await page.evaluate(() =>
+			(window as unknown as { tracks: MediaStreamTrack[] }).tracks.map((x) => (x.enabled = false)),
+		);
+		await app.wait(4000); // what was said last is still heard
+		await later(301);
+		await expect(ear).toHaveAttribute('data-ear', '');
+		await expect(app.tip()).toContainText('no recitation for 5 minutes');
+		expect(await app.tones(), 'and it is heard').toMatch(/523 349$/);
+		const told = await page.evaluate(() => (window as unknown as { told: boolean[] }).told);
+		expect(told.at(-1), 'the app lets the phone sleep').toBe(false);
 		await page.close();
 	},
 );

@@ -39,6 +39,33 @@ Seven ways of pausing and going back, 10 clips each, cut out of three reciters' 
 
 **The word a sound is shown in** (2026-12-27, `src/listen/written.ts`). A changed vowel or a letter not heard is shown in its whole word. The spelling was laid beside the reference's units for every word of the mushaf in each of its forms, 521,315 letters: 95.5% could be placed, each on a letter that is said so. Most of the rest are the alif that begins a word and the n of a tanwin, which have no letter with a sign to show, and the letter names that open suras: those are still shown by themselves. One word, بِأَيۡيْدٖ, can be laid two ways, on one ya or the other.
 
+**Noise that hides the pauses** (2026-12-27, al-Akhdar, the app's own listener with the real model, faster than real time). With steady noise about 10 dB under the voice no silence was found: 4 minutes of 2:1 onwards became one take, judged only at the end, in 8 s on this laptop; finding silences took 12.9 s of the page's main thread, and grew with the square of the take. Loudness is now reckoned once, and after 30 s a take also ends where an ayah is over and the model has heard nothing of the text for 0.3 s. A take is cut at 2 minutes at the latest (it was 10, for which the judge's tables alone would come to about 3 GB).
+
+| | Takes | Words followed | Wrong flags |
+|---|---|---|---|
+| 4 min, no noise: before, after | 15, the same 15 | 140, 140 | 0, 0 |
+| 4 min, noise: before, after | 1, 7 (the longest 47 s) | 140, 140 | 0, 0 |
+| 200 s from 2:60 on, not looked at before, noise | 4 (the longest 89 s) | 138 | 0 |
+| the same with 7 words planted in the text, and with louder noise | 4 and 4 | 137, 137 | 0 and 1 (a sound); 7 of 7 planted words found left out in both |
+
+Not measured: other reciters in noise, and pauses inside an ayah in noise, which are not seen: what was missed is then told at the end of the ayah.
+
+**An ayah that says the same words twice** (2026-12-27). A reader said 7:187 with عند الله, which is how it goes on the second time, where it has عند ربي the first, put it right, and was not followed again for several ayat. The follower could go back 14 words only: once it had gone on to the second place the right one was out of reach, and it caught at likenesses further and further on. It now reaches back to where the ayah opens, and to where a leap ahead was made from. And where two words lead on two ways within one ayah (274 ayat, 686 places) each way is listened for at the other, by the same comparison and margin as the look-alikes of other ayat.
+
+| | Before | After |
+|---|---|---|
+| Made-up sound of that slip, with errors, stops and ways back at random: the rest of 7:187 lost | 98 of 300 | 0 of 144 |
+| of those, the ayat after it lost too | 7 | 0 |
+
+With the real model, al-Akhdar and al-Husary, after:
+
+| | |
+|---|---|
+| Correct recitation: 43 recordings of ayat with such places, and 2:1-50 | 1,520 of 1,520 words followed, no flags |
+| The other way's word put in, a stop, then right from two words back (34 clips) | 34 told of as another word; 587 of 590 words followed; 1 other flag |
+
+Whoever goes on past the other way's word, for several words, is taken to have moved there: they are followed back, but not always told. Not measured: ordinary readers.
+
 **A short stop at the end of an ayah.** In `slips.wav` the breath after 2:59 has a faint sound in it, and after a few seconds of digital silence it was taken for two silences too short to be a stop: 2:59 was then judged only with 2:60. One faint 20 ms sound no longer divides a silence. On the 652 words not looked at before, the flags stayed at 2.
 
 Not measured: ordinary readers, a phone, and people really correcting themselves. In the word paused on, only a changed vowel is pointed out, as it may have been cut short.

@@ -50,6 +50,7 @@ const LAG = 6, // frames before a word counts as finished
 	AHEAD = 80, // words in reach: a reader may start well into an ayah
 	REST = 12, // frames of silence that settle an ayah's last word
 	LEADIN = 5, // words before a corrected one that may be said with it
+	SETTLED = 12, // words since a leap, after which the reader is taken to have meant it
 	NEAR = 3, // words: a reader who puts something right goes back about this far
 	MAX = 300; // the longest window, in frames
 
@@ -75,6 +76,8 @@ export class Follower {
 	#rows: Float32Array[] = [];
 	/** the frame the first row is */
 	#at = 0;
+	/** Where the reader was before a leap ahead, and the words heard since: they may have slipped into a place that reads alike. */
+	#leapt: { from: number; since: number } | null = null;
 	/** Words the reader was just corrected on: where saying them again may begin, where it ends, and where they had got to. */
 	#recall: { home: number; into: Set<number>; out: Set<number> } | null = null;
 
@@ -90,7 +93,7 @@ export class Follower {
 	}
 	/** Points at word i: what follows, from frame at on, is new. */
 	seek(i: number, at: number) {
-		this.#recall = null;
+		this.#recall = this.#leapt = null;
 		this.pos = i;
 		this.again(at);
 	}
@@ -119,9 +122,15 @@ export class Follower {
 		if (r && x === r.home && y < x && r.into.has(y)) return -1;
 		return y - x;
 	}
+	/** The first word of the ayah this one is in: whoever puts something right may begin there. */
+	#opening(i: number): number {
+		while (i > 0 && !this.#words[i]?.a) i--;
+		return i;
+	}
 	#graph() {
 		const r = this.#recall;
-		const a = Math.max(0, Math.min(this.pos - BACK, ...(r?.into ?? [])));
+		const back = Math.min(this.#opening(this.pos - 1), this.#opening(this.#leapt?.from ?? this.pos));
+		const a = Math.max(0, Math.min(this.pos - BACK, back, ...(r?.into ?? [])));
 		const z = Math.min(this.#words.length, Math.max(this.pos, r?.home ?? 0) + AHEAD);
 		const units: Unit[] = [];
 		const add = (from: number, to: number, ks: number[][], cost: number, swap = -1, alt = -1) => {
@@ -345,6 +354,10 @@ export class Follower {
 			const at = { t0: this.#at + t0, t1: this.#at + t1 + 1, units: u.k, ...(stray ? { stray } : {}) };
 			if (u.swap < 0) out.push({ type: 'word', i: a + u.from, ...at });
 			else out.push({ type: 'swap', i: a + u.from, n: u.to - u.from, swap: u.swap, alt: u.alt, ...at });
+			const far = a + u.from - this.pos;
+			if (far > 3) this.#leapt = { from: Math.min(this.pos, this.#leapt?.from ?? this.pos), since: 0 };
+			else if (this.#leapt && (a + u.from <= this.#leapt.from || ++this.#leapt.since > SETTLED))
+				this.#leapt = null;
 			this.pos = a + u.to;
 			cut = t1 + 1;
 		}

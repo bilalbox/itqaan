@@ -47,7 +47,7 @@ export class Script {
 			if (p > PAGES) break;
 			const d = await this.#page(p);
 			for (const k of Object.keys(d.v).sort(before)) {
-				swaps.push(...rivals(d.v[k], words.length));
+				swaps.push(...rivals(d.v[k], words.length, k, p));
 				d.v[k].w.forEach((w, i) => {
 					items.push({ k, w: i, p });
 					words.push({ t: w.t, a: i === 0, k });

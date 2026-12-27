@@ -82,9 +82,8 @@ export function openModel(onPart: (part: number) => void): Promise<void> {
 		const m = await client.model();
 		if (!m.calibration || !m.reference) throw Error('this model has no calibration or reference'); // then nothing may be judged
 		await m.reference.fetch();
-		worker = new Worker(new URL('./judge-worker.ts', import.meta.url), { type: 'module' });
-		worker.postMessage({ calibration: m.calibration.text, context: m.defaultContext } satisfies JudgeRequest);
 		model = m;
+		worker = judging();
 	})().catch((e) => {
 		opening = null;
 		throw e;
@@ -95,14 +94,30 @@ export function openModel(onPart: (part: number) => void): Promise<void> {
 export const openSession = (sampleRate: number): Session =>
 	model!.session({ sampleRate, context: model!.defaultContext, heads: HEADS });
 
+function judging(): Worker {
+	const w = new Worker(new URL('./judge-worker.ts', import.meta.url), { type: 'module' });
+	const calibration = model!.calibration!.text;
+	w.postMessage({ calibration, context: model!.defaultContext } satisfies JudgeRequest);
+	return w;
+}
+const PATIENCE = 60_000; // ms: far more than the longest take needs, on a slow phone too
 let n = 0; // tells the answers apart
 export const judgeTake = (take: Take): Promise<Slip[]> =>
 	new Promise((ok, no) => {
 		const id = ++n;
 		const w = worker!;
-		w.onerror = () => no(Error('worker'));
+		// it broke down, or will never answer: without another, no later take would be judged, and listening could not end
+		const lost = (why: string) => {
+			clearTimeout(timer);
+			w.terminate();
+			worker = judging();
+			no(Error(why));
+		};
+		const timer = setTimeout(() => lost('the judge does not answer'), PATIENCE);
+		w.onerror = () => lost('the judge broke down');
 		w.onmessage = ({ data }: MessageEvent<JudgeAnswer>) => {
 			if (data.id !== id) return;
+			clearTimeout(timer);
 			if ('error' in data) no(Error(data.error));
 			else ok(data.slips);
 		};

@@ -38,8 +38,13 @@ const sound = (w: string) =>
 		.replace(/ي+/g, 'ي');
 const say = (ws: string[]) => ws.map(sound).join(' ');
 
-/** at: where the ayah's words start in the script */
-export function rivals(v: { mt: LookAlike[] }, at: number): Rival[] {
+/** v: an ayah on page p; at: where its words start in the script */
+export function rivals(
+	v: { mt: LookAlike[]; w: { t: string }[] },
+	at: number,
+	k: AyahKey,
+	p: number,
+): Rival[] {
 	const out: Rival[] = [];
 	for (const m of v.mt) {
 		if (!m.n || m.n > 4) continue;
@@ -53,6 +58,33 @@ export function rivals(v: { mt: LookAlike[] }, at: number): Rival[] {
 			alts.push({ text: words.join(' '), k: `${r.s}:${r.a}`, p: r.p, at: r.at, n: words.length });
 		}
 		if (alts.length) out.push({ i: at + m.i, n: m.n, alts });
+	}
+	return [
+		...out,
+		...twins(
+			v.w.map((x) => x.t),
+			at,
+			k,
+			p,
+			out,
+		),
+	];
+}
+
+/** Places in an ayah that two words lead up to which it also has elsewhere, going on otherwise: the reader may take the other way. */
+function twins(ws: string[], at: number, k: AyahKey, p: number, known: Rival[]): Rival[] {
+	const heard = ws.map(sound);
+	const out: Rival[] = [];
+	for (let i = 2; i < ws.length; i++) {
+		const seen = new Set([heard[i], '']);
+		for (const r of known) if (r.i === at + i) for (const x of r.alts) seen.add(say(x.text.split(' ')));
+		const alts: Rival['alts'] = [];
+		for (let j = 2; j < ws.length; j++) {
+			if (heard[j - 1] !== heard[i - 1] || heard[j - 2] !== heard[i - 2] || seen.has(heard[j])) continue;
+			seen.add(heard[j]);
+			alts.push({ text: ws[j], k, p, at: j, n: 1 });
+		}
+		if (alts.length) out.push({ i: at + i, n: 1, alts });
 	}
 	return out;
 }

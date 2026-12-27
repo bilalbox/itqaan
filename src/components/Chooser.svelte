@@ -53,7 +53,7 @@ function hear(c: Check) {
 			</p>
 			<button class="opt do" data-r="fine" onclick={takeBack}>{t().fine}</button>
 			<button class="opt do" data-r="qari" onclick={() => hear(c)}>{t().playWords}</button>
-			{#if c.alt}<button class="opt do" data-r="rule" onclick={showRule}>{t().rule}</button>{/if}
+			{#if m.rule}<button class="opt do" data-r="rule" onclick={showRule}>{t().rule}</button>{/if}
 			{#if what === 'skip' || what === 'swap'}<button class="opt do" data-r="ping" onclick={() => play([what])}>{t().ping}</button>{/if}
 		{/if}
 	</div>
