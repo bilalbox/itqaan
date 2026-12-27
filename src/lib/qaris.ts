@@ -22,7 +22,7 @@ export function wordAt(times: number[], at: number): number {
 }
 
 /** the signs of a place to stop, but not the one that forbids it */
-export const WAQF = /[\u06D6\u06D7\u06D8\u06DA\u06DB]/;
+const WAQF = /[\u06D6\u06D7\u06D8\u06DA\u06DB]/;
 /**
  * Where an Ask me opening ends: the first stopping sign at or after the fourth word, or the last word if there is none.
  */

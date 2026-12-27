@@ -2,18 +2,9 @@
 <script lang="ts">
 import { ayatOf, mushafIndex, pageOfAyah } from '../lib/data.ts';
 import { by, num, refOf, suraName, t } from '../lib/i18n.ts';
-import { prefs } from '../lib/prefs.svelte.ts';
-import {
-	ayahCount,
-	ayatIn,
-	endOf,
-	foldSearch,
-	hizbOf,
-	juzOf,
-	MAX,
-	startOf,
-	type Unit,
-} from '../lib/range.ts';
+import { MAX, prefs } from '../lib/prefs.svelte.ts';
+import { ayahCount, ayatIn, endOf, foldSearch, hizbOf, juzOf, startOf } from '../lib/range.ts';
+import type { Unit } from '../lib/types.ts';
 import { voice } from '../lib/voice.svelte.ts';
 
 let { side, onclose }: { side: 'from' | 'to' | 'a0' | 'a1'; onclose: () => void } = $props();
@@ -22,9 +13,15 @@ let box: HTMLDialogElement | undefined = $state();
 let find: HTMLInputElement | undefined = $state();
 
 const ayahSide = $derived(side === 'a0' || side === 'a1');
-const surah = $derived(side === 'a0' ? voice.from : voice.to);
+const surah = $derived(side === 'a0' ? voice.range.from : voice.range.to);
 const current = $derived(
-	side === 'from' ? voice.from : side === 'to' ? voice.to : side === 'a0' ? voice.a0 : voice.a1,
+	side === 'from'
+		? voice.range.from
+		: side === 'to'
+			? voice.range.to
+			: side === 'a0'
+				? voice.range.a0
+				: voice.range.a1,
 );
 const title = $derived(ayahSide ? t().ayah : side === 'from' ? t().vm.from : t().vm.to);
 
@@ -67,7 +64,7 @@ const rows = $derived.by(() => {
 			const hint = `${t().page(pageOfAyah(k))} · ${t().vm.units.juz} ${num(juzOf(k))}`;
 			out.push({ n, name: t().vm.ayah(n), hint, find: `${n} ${t().vm.ayah(n)}` });
 		}
-	} else if (voice.unit === 'sura') {
+	} else if (voice.range.unit === 'sura') {
 		for (let n = 1; n <= 114; n++) {
 			const hint = landmark('sura', n);
 			out.push({
@@ -78,7 +75,7 @@ const rows = $derived.by(() => {
 			});
 		}
 	} else {
-		const unit = voice.unit;
+		const unit = voice.range.unit;
 		const edge = side === 'to' ? 'end' : 'start';
 		for (let n = 1; n <= MAX[unit]; n++) {
 			const hint = landmark(unit, n, edge);

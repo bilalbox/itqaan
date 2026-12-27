@@ -3,18 +3,16 @@
 <script lang="ts">
 import { pageOfAyah } from '../lib/data.ts';
 import { ayatN, by, num, pagesN, questionsN, refOf, suraName, t } from '../lib/i18n.ts';
-import { prefs, type VoiceAct } from '../lib/prefs.svelte.ts';
+import { LENS, prefs, UNITS, type VoiceAct } from '../lib/prefs.svelte.ts';
 import { QARIS, type Qari } from '../lib/qaris.ts';
-import { juzOf, type Unit } from '../lib/range.ts';
+import { juzOf } from '../lib/range.ts';
+import type { LenUnit, Unit } from '../lib/types.ts';
 import { voice } from '../lib/voice.svelte.ts';
 import { canListen } from '../listen/model.svelte.ts';
 import Icon from './Icon.svelte';
 import RangePick from './RangePick.svelte';
 
 const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
-const UNITS: readonly Unit[] = ['juz', 'sura', 'hizb', 'page', 'all'];
-const AYAH_LENS = [1, 2, 3, 5, 7, 10];
-const PAGE_LENS = [1, 2, 3, 5];
 
 let pick = $state<'from' | 'to' | 'a0' | 'a1' | null>(null);
 let holding = $state(false);
@@ -61,13 +59,6 @@ const restatement = $derived.by(() => {
 	const juz = j0 === j1 ? `${t().vm.units.juz} ${num(j0)}` : `${t().vm.units.juz} ${num(j0)}–${num(j1)}`;
 	return [`${refOf(a)} – ${refOf(b)}`, `${juz} · ${pages}`];
 });
-
-const leftLabel = $derived(
-	voice.act === 'listen' ? t().vm.prev : voice.act === 'ask' ? t().vm.again : t().vm.back,
-);
-const rightLabel = $derived(voice.act === 'listen' ? t().vm.next : t().vm.help);
-const leftIcon = $derived(({ listen: 'before', drill: 'back', ask: 'again' } as const)[voice.act]);
-const rightIcon = $derived(voice.act === 'listen' ? 'after' : 'help');
 </script>
 
 {#if voice.covering}
@@ -99,25 +90,25 @@ const rightIcon = $derived(voice.act === 'listen' ? 'after' : 'help');
 				{/if}
 				<select
 					aria-label={t().vm.range}
-					value={voice.unit}
+					value={voice.range.unit}
 					onchange={(e) => voice.useUnit(e.currentTarget.value as Unit)}
 				>
 					{#each UNITS as u (u)}<option value={u}>{t().vm.sayUnits[u]}</option>{/each}
 				</select>
-				{#if voice.unit === 'sura'}
+				{#if voice.range.unit === 'sura'}
 					<span class="pair">
-						<button type="button" class="pick" data-pick="from" onclick={() => (pick = 'from')}>{suraName(voice.from)}</button>
-						<button type="button" class="pick" data-pick="a0" onclick={() => (pick = 'a0')}>{num(voice.a0)}</button>
+						<button type="button" class="pick" data-pick="from" onclick={() => (pick = 'from')}>{suraName(voice.range.from)}</button>
+						<button type="button" class="pick" data-pick="a0" onclick={() => (pick = 'a0')}>{num(voice.range.a0)}</button>
 					</span>
 					{t().vm.to}
 					<span class="pair">
-						<button type="button" class="pick" data-pick="to" onclick={() => (pick = 'to')}>{suraName(voice.to)}</button>
-						<button type="button" class="pick" data-pick="a1" onclick={() => (pick = 'a1')}>{num(voice.a1)}</button>
+						<button type="button" class="pick" data-pick="to" onclick={() => (pick = 'to')}>{suraName(voice.range.to)}</button>
+						<button type="button" class="pick" data-pick="a1" onclick={() => (pick = 'a1')}>{num(voice.range.a1)}</button>
 					</span>
-				{:else if voice.unit !== 'all'}
-					<button type="button" class="pick" data-pick="from" onclick={() => (pick = 'from')}>{num(voice.from)}</button>
+				{:else if voice.range.unit !== 'all'}
+					<button type="button" class="pick" data-pick="from" onclick={() => (pick = 'from')}>{num(voice.range.from)}</button>
 					{t().vm.to}
-					<button type="button" class="pick" data-pick="to" onclick={() => (pick = 'to')}>{num(voice.to)}</button>
+					<button type="button" class="pick" data-pick="to" onclick={() => (pick = 'to')}>{num(voice.range.to)}</button>
 				{/if}
 				{#if voice.act === 'ask'}
 					{t().vm.goOn}
@@ -126,11 +117,11 @@ const rightIcon = $derived(voice.act === 'listen' ? 'after' : 'help');
 						value={`${voice.len} ${voice.lenUnit}`}
 						onchange={(e) => {
 							const [n, u] = e.currentTarget.value.split(' ');
-							voice.setLength(Number(n), u as 'ayah' | 'page');
+							voice.setLength(Number(n), u as LenUnit);
 						}}
 					>
-						{#each AYAH_LENS as i}<option value={`${i} ayah`}>{ayatN(i)}</option>{/each}
-						{#each PAGE_LENS as i}<option value={`${i} page`}>{pagesN(i)}</option>{/each}
+						{#each LENS.ayah as i}<option value={`${i} ayah`}>{ayatN(i)}</option>{/each}
+						{#each LENS.page as i}<option value={`${i} page`}>{pagesN(i)}</option>{/each}
 					</select>
 				{/if}
 				{t().vm.withQari}
@@ -207,8 +198,9 @@ const rightIcon = $derived(voice.act === 'listen' ? 'after' : 'help');
 				{/if}
 			</div>
 			<div class="keys" dir="ltr">
-				<button type="button" onclick={() => voice.leftAction()}><Icon name={leftIcon} />{leftLabel}</button>
-				<button type="button" onclick={() => voice.rightAction()}><Icon name={rightIcon} />{rightLabel}</button>
+				{#each voice.keys as key (key.label)}
+					<button type="button" onclick={() => key.press(voice)}><Icon name={key.icon} />{t().vm[key.label]}</button>
+				{/each}
 			</div>
 			<div class="last">
 				{#if voice.act === 'ask'}

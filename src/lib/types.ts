@@ -75,3 +75,16 @@ export interface MushafIndex {
 	/** the ayah each juzʾ begins with */
 	juz: [number, number][];
 }
+
+/** What a stretch of the mushaf can be named by. */
+export type Unit = 'page' | 'hizb' | 'juz' | 'sura' | 'all';
+export interface Range {
+	unit: Unit;
+	from: number;
+	to: number;
+	/** ayah bounds, used when unit is 'sura' */
+	a0: number;
+	a1: number;
+}
+/** How the length of an Ask me question is counted. */
+export type LenUnit = 'ayah' | 'page';

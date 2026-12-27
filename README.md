@@ -7,6 +7,8 @@ Hold a word for its meaning, the ayah's tafsīr and iʿrāb, and the ayat it is 
 
 Any ayah can be played on from, recited by Ibrahim al-Akhdar or Mahmoud Khalil al-Husary, with the word being said pointed out. A mark in murājaʿah can be heard as it is recited.
 
+Voice mode puts the page away. Choose a stretch by juzʾ, ḥizb, page, or surah and ayah, then hear a reciter through it, recite it from memory, or be asked from it as in a competition: the reciter opens at a place you don't know beforehand, and you go on. What may have been a slip is listed at the end, and each opens on the page.
+
 Itqaan helps you review. It does not replace learning and reviewing with a certified teacher, and its automatic checks can be wrong.
 
 All 604 pages of the Madīnah muṣḥaf are here. It opens where you left it, and going back from a page leads home, to the search. Search goes to a sura, a page, an ayah (2:255) or the words of one, typed in today's spelling. The interface is in Arabic, English and Indonesian. Pages you have opened work offline, and the settings can download the rest.
@@ -28,7 +30,7 @@ The tests that listen use the real model, and recordings that are not ours to pu
 
 | | |
 |---|---|
-| `src/lib/` | the muṣḥaf itself: pages, gestures, review, missed words. `layout.ts` decides how a page is set |
+| `src/lib/` | the muṣḥaf itself: pages, gestures, review, missed words. `layout.ts` decides how a page is set. `voice.svelte.ts` is Voice mode, `sitting.ts` what it asks of the reader, and `microphone.ts` and `hearing.ts` what it shares with murājaʿah |
 | `src/components/` | the notes, menus and settings, in Svelte |
 | `src/listen/` | following a recitation and pointing out possible slips. How it was measured: [research/recitation](research/recitation/README.md) |
 | `android/` | the Android app: the site, and listening while the phone is locked. `src/lib/pocket.ts` is its other half |
@@ -40,7 +42,7 @@ To rebuild the data (it reads the Lenses project beside this one): `python3 tool
 
 ## On Android, with the phone locked
 
-A browser gives a page silence once the phone is locked, so listening stops there. The app in `android/` opens the same site in a web view, beside a service that keeps the microphone, and listening goes on until it is stopped, in itqaan or in the notification, or until 5 minutes pass with nothing recited. How that was tried: [research/pocket](research/pocket/README.md). Why itqaan is a web app first, and what may go in this one: [ADR 1](docs/adr/0001-web-first-with-optional-native-wrapper.md).
+A browser gives a page silence once the phone is locked, so listening stops there. The app in `android/` opens the same site in a web view, beside a service that keeps the microphone, and listening goes on until it is paused or stopped, in itqaan or in the notification, or until 5 minutes pass with nothing recited. How that was tried: [research/pocket](research/pocket/README.md). Why itqaan is a web app first, and what may go in this one: [ADR 1](docs/adr/0001-web-first-with-optional-native-wrapper.md).
 
     android/build.sh          # android/dist/itqaan-debug.apk, with JDK 17 or later and the Android SDK alone (platform and build-tools 36)
 

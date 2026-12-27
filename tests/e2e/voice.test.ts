@@ -187,6 +187,32 @@ test('a missing qari recording stops Listen and says so', async ({ app, page }) 
 	await expect(page.locator('#voice .v-go')).toBeVisible();
 });
 
+test('Listen paused before the recording has arrived goes on when asked to @every', async ({ app, page }) => {
+	let arrive = () => {};
+	const held = new Promise<void>((ok) => (arrive = ok));
+	await everyAyah(app, () => 15);
+	await page.context().route('https://everyayah.com/**', async (r) => {
+		await held;
+		await r.fallback();
+	});
+	await app.open({ lang: 'en', page: 9 });
+	await app.choose('voice');
+	await page.locator('#voice .v-go').click();
+	await page.locator('#voice .whole').click();
+	await expect(page.locator('#voice .status')).toHaveText('Paused');
+	await page.evaluate(() => {
+		const { play } = HTMLMediaElement.prototype;
+		HTMLMediaElement.prototype.play = function () {
+			if (this.src.startsWith('blob:')) Object.assign(window, { heard: true });
+			return play.call(this);
+		};
+	});
+	await page.locator('#voice .whole').click();
+	arrive();
+	await page.waitForFunction(() => (window as unknown as { heard?: boolean }).heard);
+	await expect(page.locator('#voice .status')).toHaveText('Reciting');
+});
+
 test('hidden browser page stops Hear me recite, and Android Shell receives pocket controls and stop', async ({
 	app,
 	page,
@@ -294,6 +320,14 @@ test('hidden browser page stops Hear me recite, and Android Shell receives pocke
 	const logBefore = await page.evaluate(() => (window as unknown as { shellLog: unknown[][] }).shellLog);
 	expect(logBefore).toContainEqual(['listening', true]);
 	expect(logBefore.some((x) => x[0] === 'controls' && String(x[1]).includes('58'))).toBe(true);
+
+	// Paused from the lock screen: the service and its controls stay, to go on without unlocking
+	await page.evaluate(() => dispatchEvent(new Event('itqaan-toggle')));
+	await expect(page.locator('#voice .status')).toHaveText('Paused');
+	const logPaused = await page.evaluate(() => (window as unknown as { shellLog: unknown[][] }).shellLog);
+	expect(logPaused.at(-1)).toMatchObject({ 0: 'controls', 3: true, 6: 'Go on' });
+	await page.evaluate(() => dispatchEvent(new Event('itqaan-toggle')));
+	await expect(page.locator('#voice .status')).toHaveText('Listening to you');
 
 	await page.evaluate(() => dispatchEvent(new Event('itqaan-stop')));
 	await expect(page.locator('#voice .fine')).toContainText('Review with your teacher');

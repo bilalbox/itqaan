@@ -5,6 +5,7 @@ import {
 	inPocket,
 	Lifeline,
 	type PocketAction,
+	pause,
 	updateControls,
 } from '../../src/lib/pocket.ts';
 
@@ -89,6 +90,17 @@ test('Voice mode pocket contract: notifies shell, forwards lock-screen actions, 
 		target.dispatchEvent(new Event('itqaan-prev'));
 		expect(actions, 'listeners removed on end').toEqual([]);
 
+		// Paused: the service and its controls stay, and going on does not begin a new one, which a locked phone may refuse
+		beginVoice((x) => actions.push(x));
+		calls.length = 0;
+		pause();
+		expect(inPocket()).toBe(true);
+		target.dispatchEvent(new Event('itqaan-toggle'));
+		beginVoice((x) => actions.push(x));
+		target.dispatchEvent(new Event('itqaan-toggle'));
+		expect([actions.splice(0), calls]).toEqual([['toggle', 'toggle'], []]);
+		end();
+
 		// Older wrapper without controls() still carries and handles stop
 		g.Shell = { listening: (on: boolean) => on };
 		beginVoice((a) => actions.push(a));
@@ -104,7 +116,8 @@ test('Voice mode pocket contract: notifies shell, forwards lock-screen actions, 
 		});
 		target.dispatchEvent(new Event('itqaan-stop'));
 		expect(actions).toEqual(['stop']);
-		end();
+		pause();
+		expect(inPocket(), 'nothing there to go on with').toBe(false);
 	} finally {
 		globalThis.addEventListener = prevAdd;
 		globalThis.removeEventListener = prevRemove;

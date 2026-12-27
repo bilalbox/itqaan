@@ -2,31 +2,25 @@
 // runs in this browser; Quran Lab gets only what a reader agrees to share with them, and anonymous counts.
 
 import { type Event, Listener, type Sound } from '../listen/listener.ts';
-import { canListen, judgeTake, openModel, openSession, voice, write } from '../listen/model.svelte.ts';
-import { type Marked, written } from '../listen/written.ts';
-import { beat } from './beat.ts';
-import { play, rest, ringing, wake } from './cues.ts';
-import { asset, ayatOf, pageData } from './data.ts';
+import { canListen, judgeTake, openModel, openSession } from '../listen/model.svelte.ts';
+import { rest, wake } from './cues.ts';
+import { ayatOf, pageData } from './data.ts';
 import { wait } from './dom.ts';
+import { IDLE, Lit, loud, noticesOf, say, shown, spokenText } from './hearing.ts';
 import { refOf, t } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
-import { Notices } from './notices.ts';
+import { Microphone } from './microphone.ts';
 import { open } from './pager.ts';
-import { begin, end, inPocket, Lifeline } from './pocket.ts';
+import { begin, end } from './pocket.ts';
 import { prefs, save } from './prefs.svelte.ts';
-import { correct, stop as hush, overheard, prime, silence } from './qari.svelte.ts';
+import { correct, stop as hush, overheard, prime } from './qari.svelte.ts';
 import { recitation, type Heard as Slips } from './recitation.ts';
 import { keepAhead } from './recordings.ts';
-import { Script, type Text } from './script.ts';
+import { Script } from './script.ts';
 import { onRest, turn } from './turn.ts';
 import { hideTip, showTip, ui } from './ui.svelte.ts';
 import { ayat, explain } from './view.ts';
 
-/** a tenth of a second from the microphone, and how far the sound is behind the clock */
-interface Block {
-	x: Float32Array<ArrayBuffer>;
-	lag: number;
-}
 class Ear {
 	/** wait: for permission, or the model */
 	on = $state<'' | 'wait' | 'on'>('');
@@ -35,7 +29,6 @@ class Ear {
 }
 export const ear = new Ear();
 
-const IDLE = 5 * 60_000; // ms with no word of the text heard, after which listening ends: a forgotten phone would run itself flat
 let recited = 0; // when the last word was heard
 
 const script = new Script(pageData, recitation, wait);
@@ -44,43 +37,20 @@ let aiming = false; // the script has moved on and the listener has not been giv
 let textRound = 0;
 let round = 0; // answers from before the follower was last pointed somewhere do not count
 let go: object | null = null; // this time of listening; another one, or none, once it is over
-let stop: (() => void) | null = null;
+let mic: Microphone | null = null;
 let last: Promise<unknown> = Promise.resolve(); // the end of the listening before this one
-let lock: WakeLockSentinel | null = null;
+const lit = new Lit();
 
 let listener: Listener | null = null;
-const loud = () => prefs.cues !== 'silent';
-const notices = new Notices({
-	wants: () => prefs.cues,
-	ping: play,
-	afterPings: (ms) => wait(ringing() + ms),
+const notices = noticesOf({
+	listener: () => (aiming ? null : listener),
+	find: script.find,
 	correct,
-	silence,
-	rested: () => !aiming && !!listener?.rested,
-	inQuestion(k, w) {
-		const c = recitation.check(k, w);
-		return !!c && !c.sound;
-	},
-	corrected(spans) {
-		const found = spans.map(({ k, from, to }): [number, number] => [
-			script.find(k, from),
-			script.find(k, to),
-		]);
-		listener?.recall(found.filter(([i]) => i >= 0));
-	},
 });
 /** Keeps what may be needed for a correction on these pages. */
 const ahead = (p: number) => {
 	if (prefs.cues === 'reciter') void keepAhead(prefs.qari, ayatOf(p)[0]);
 };
-/** One of the sounds that say whether itqaan is listening. */
-function say(cue: 'start' | 'stop') {
-	if (loud()) play([cue]);
-}
-/** the script as it sounds */
-const spokenText = (x: Text) =>
-	voice(x.words, x.swaps, async (k, p) => (await pageData(p)).v[k].w.map((w) => w.t));
-
 /** Makes the model ready before it is asked for, for a reader who has used it. */
 export function ready() {
 	if (canListen && prefs.listened) openModel(() => {}).catch((e) => console.warn('listen: model', e));
@@ -133,78 +103,46 @@ export async function listen() {
 		quiet();
 		showTip(why, why === t().idle ? 20_000 : 4000);
 	};
-	const ctx = new AudioContext();
-	void ctx.resume(); // inside the tap, or Safari keeps it asleep
+	const source = new Microphone({
+		deaf: overheard, // to the listener he is a pause
+		hears(rms, qari) {
+			ear.level = Math.max(ear.level * 0.7, Math.min(1, rms * 9));
+			notices.hears(rms, qari);
+		},
+		/** The microphone was taken away while nobody looks, or came back. */
+		line(what) {
+			if (ear.on !== 'on') return;
+			say(what === 'gone' ? 'stop' : 'start');
+			if (what === 'gone') showTip(t().noMic, 20_000);
+			else hideTip();
+			seek(); // what was said meanwhile was not heard: that is no slip
+		},
+		lost: () => off(t().noMic),
+		tick(now) {
+			if (ear.on === 'on' && now - recited >= IDLE) off(t().idle);
+		},
+	});
+	mic = source;
 	if (loud()) wake();
 	if (prefs.cues === 'reciter') prime();
 	notices.begin();
-	let stream: MediaStream;
 	try {
-		stream = await navigator.mediaDevices.getUserMedia({
-			audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-		});
+		if (!(await source.open())) return;
 	} catch (e) {
 		console.warn('listen: microphone', e);
-		void ctx.close();
 		off(t().noMic);
 		return;
 	}
-	const letGo = () => {
-		for (const x of stream.getTracks()) x.stop();
-		void ctx.close();
-	};
-	if (over()) return letGo();
 	begin(quiet);
-	let line = new Lifeline(performance.now());
-	/** The microphone was taken away while nobody looks, or came back. */
-	const told = (what: 'gone' | 'back' | null) => {
-		if (!what || over() || ear.on !== 'on') return;
-		say(what === 'gone' ? 'stop' : 'start');
-		if (what === 'gone') showTip(t().noMic, 20_000);
-		else hideTip();
-		seek(); // what was said meanwhile was not heard: that is no slip
-	};
-	const watch = setInterval(() => {
-		const now = performance.now();
-		if (ear.on === 'on' && now - recited >= IDLE) off(t().idle);
-		else if (inPocket()) told(line.still(now));
-	}, 1000);
-	stop = () => {
-		clearInterval(watch);
-		letGo();
-	};
-	stream.getAudioTracks()[0].onended = () => off(t().noMic);
 	try {
-		let early: Block[] | null = []; // what is said while the model loads is kept, then followed
-		const mic = async () => {
-			await ctx.audioWorklet.addModule(asset('listen/recorder.js'));
-			if (over()) return;
-			const node = new AudioWorkletNode(ctx, 'mic', { numberOfOutputs: 0 });
-			node.port.onmessage = ({ data }: MessageEvent<Block>) => {
-				if (over()) return;
-				const { x, lag } = data;
-				if (inPocket()) told(line.hears(!x.some(Boolean), x.length / ctx.sampleRate, performance.now()));
-				beat();
-				const qari = overheard();
-				if (qari) x.fill(0); // to the listener he is a pause
-				let sum = 0;
-				for (const v of x) sum += v * v;
-				const rms = Math.sqrt(sum / x.length);
-				ear.level = Math.max(ear.level * 0.7, Math.min(1, rms * 9));
-				notices.hears(rms, qari);
-				if (early) early.push(data);
-				else listener?.push(x, lag);
-			};
-			ctx.createMediaStreamSource(stream).connect(node);
-		};
 		const model = openModel((part) => {
 			if (ear.on === 'wait' && !over() && part < 1) showTip(t().getting(Math.floor(part * 100)), 20000);
 		});
-		await Promise.all([mic(), model]);
+		await Promise.all([source.start(), model]);
 		if (over()) return;
 		recited = performance.now();
 		ear.on = 'on';
-		line = new Lifeline(performance.now()); // what happened before is not told of
+		source.fresh();
 		if (!prefs.listened) {
 			prefs.listened = true;
 			save();
@@ -213,8 +151,8 @@ export async function listen() {
 		// before there is a listener: pointing it again after aim() would drop the take that holds what was said while loading
 		recitation.restart();
 		listener = new Listener({
-			rate: ctx.sampleRate,
-			open: () => openSession(ctx.sampleRate),
+			rate: source.rate,
+			open: () => openSession(source.rate),
 			judge: judgeTake,
 			onHeard: (events, turn) => {
 				recited = performance.now();
@@ -236,8 +174,7 @@ export async function listen() {
 		});
 		await aim();
 		if (over()) return;
-		for (const { x, lag } of early.slice(-120)) listener.push(x, lag);
-		early = null;
+		source.follow((x, lag) => listener?.push(x, lag));
 		say('start');
 		showTip(t().listenTip, 4500);
 		keepLit();
@@ -247,18 +184,9 @@ export async function listen() {
 		off(t().noEar);
 	}
 }
-/** Keeps the screen on while listening. The browser lets go of it whenever the page is hidden. */
+/** Keeps the screen on while listening: again whenever the page is seen again. */
 export function keepLit() {
-	const mine = go;
-	if (ear.on !== 'on') return;
-	navigator.wakeLock
-		?.request('screen')
-		.then((l) => {
-			if (go !== mine) return void l.release();
-			void lock?.release().catch(() => {});
-			lock = l;
-		})
-		.catch(() => {});
+	if (ear.on === 'on') lit.on();
 }
 export function quiet() {
 	if (!ear.on) return;
@@ -272,11 +200,10 @@ export function quiet() {
 	ear.on = '';
 	ear.level = 0;
 	go = null;
-	stop?.();
-	stop = null;
+	mic?.close();
+	mic = null;
 	end();
-	lock?.release().catch(() => {});
-	lock = null;
+	lit.off();
 	hideTip();
 }
 /** Says that something may have been a slip. */
@@ -310,17 +237,6 @@ async function onward(when: 'soon' | 'now') {
 	ahead(from.at(-1)! + 1);
 	listener?.more(text); // even if the reader has turned by hand meanwhile: the script counts these words
 	if (from.includes(prefs.page)) turn(1);
-}
-/** What sounded otherwise in its word as the page writes it, or by itself where it cannot be placed there. */
-function shown(x: Sound): { was: Marked; heard: Marked | null } {
-	const gone = x.cls === 'cons_del';
-	const alone = (text: string): Marked => ['', text, ''];
-	return (
-		written(x.t, x.units, x.at, gone ? [] : x.heard) ?? {
-			was: alone(gone ? write(x.was.slice(0, 1)).replace('\u0652', '') : write(x.was)),
-			heard: gone ? null : alone(write(x.heard)),
-		}
-	);
 }
 /** Letters and vowels that sounded otherwise, a moment after the ayah was recited. */
 function sounds(xs: Sound[]) {

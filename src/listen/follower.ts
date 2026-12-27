@@ -45,9 +45,10 @@ export const COST = {
 	other: 5,
 	frame: 1,
 };
+/** words in reach: a reader may start well into an ayah */
+export const AHEAD = 80;
 const LAG = 6, // frames before a word counts as finished
 	BACK = 14,
-	AHEAD = 80, // words in reach: a reader may start well into an ayah
 	REST = 12, // frames of silence that settle an ayah's last word
 	LEADIN = 5, // words before a corrected one that may be said with it
 	SETTLED = 12, // words since a leap, after which the reader is taken to have meant it

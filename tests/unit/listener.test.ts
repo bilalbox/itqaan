@@ -59,7 +59,7 @@ function begin(swaps: Swap[] = [], pos = 0, slow = 0) {
 		live: [] as Event[],
 		judged: [] as Event[],
 		sounds: [] as Sound[],
-		settled: [] as number[],
+		settled: [] as number[][],
 		told: [] as number[][],
 		open: 0,
 		most: 0,
@@ -119,7 +119,7 @@ function begin(swaps: Swap[] = [], pos = 0, slow = 0) {
 		onHeard: (e) => log.live.push(...e),
 		onJudged: (e) => log.judged.push(...e),
 		onSounds: (s) => log.sounds.push(...s),
-		onSettled: (turn) => log.settled.push(turn),
+		onSettled: (...x) => log.settled.push(x),
 		onLate: () => errors.push('late'),
 		onError: (e) => errors.push(e),
 	});
@@ -460,6 +460,13 @@ test('onSettled fires after each take is judged, even when no slip is found', as
 	const x = begin();
 	await x.recite([...quiet(10), ...say(0, 1, 2, 3, 4), ...quiet(20)]);
 	expect(x.log.judged).toEqual([]);
-	expect(x.log.settled).toEqual([1]);
+	expect(x.log.settled, 'the take, and the word after its last').toEqual([[1, 5]]);
+	await x.recite([...say(5, 6), ...quiet(4)]);
+	x.listener.seek(0, 2);
+	await x.recite([...quiet(10), ...say(0, 1), ...quiet(4)]);
 	await x.listener.stop();
+	expect(x.log.settled, 'one dropped by moving on does not count; the one open at the end does').toEqual([
+		[1, 5],
+		[2, 2],
+	]);
 });

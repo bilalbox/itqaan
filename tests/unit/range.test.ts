@@ -71,6 +71,13 @@ test('switching units preserves the stretch', () => {
 	expect(hizbOf('2:74')).toBe(1);
 });
 
+test('a juz that begins mid-page is the juz of its own ayat, not of the page', () => {
+	expect([juzOf('3:92', idx), juzOf('3:93', idx)]).toEqual([3, 4]);
+	expect([juzOf('45:37', idx), juzOf('46:1', idx)]).toEqual([25, 26]);
+	const juz26 = { unit: 'juz' as const, from: 26, to: 26, a0: 1, a1: 1 };
+	expect(switchUnit(switchUnit(juz26, 'sura', idx), 'juz', idx)).toMatchObject({ from: 26, to: 26 });
+});
+
 test('normalizeRange swaps inverted bounds and clamps ayah counts', () => {
 	expect(normalizeRange({ unit: 'page', from: 15, to: 9, a0: 1, a1: 1 }, idx)).toMatchObject({
 		from: 9,
@@ -137,4 +144,29 @@ test('drawQuestions in page units runs through the same position on the page N p
 	const short = ayatIn({ unit: 'page', from: 9, to: 9, a0: 1, a1: 1 }, idx);
 	const capped = drawQuestions(short, 1, 2, 'page', idx, () => 0);
 	expect(capped).toEqual([{ from: 0, to: short.length - 1 }]);
+});
+
+test('drawQuestions never overlaps when the questions fit, however tightly', () => {
+	const from = (n: number) => ayatIn({ unit: 'sura', from: 2, to: 2, a0: 1, a1: n }, idx);
+	for (const [n, count, len] of [
+		[25, 5, 5],
+		[83, 10, 7],
+		[12, 4, 3],
+		[23, 5, 5], // four whole ones, and what remains
+	])
+		for (let i = 0; i < 200; i++) {
+			const qs = drawQuestions(from(n), count, len, 'ayah', idx).sort((a, b) => a.from - b.from);
+			expect(qs).toHaveLength(count);
+			for (const [j, q] of qs.entries()) if (j) expect(q.from).toBeGreaterThan(qs[j - 1].to);
+		}
+	expect(drawQuestions(from(6), 3, 5, 'ayah', idx), 'too short for three').toHaveLength(3);
+});
+
+test('drawQuestions can begin anywhere, and does not always ask in the order of the mushaf', () => {
+	const ayat = ayatIn({ unit: 'sura', from: 2, to: 2, a0: 1, a1: 20 }, idx);
+	const draws = Array.from({ length: 2000 }, () => drawQuestions(ayat, 2, 5, 'ayah', idx));
+	expect(new Set(draws.flat().map((q) => q.from)).size).toBe(16);
+	const forwards = draws.filter(([a, b]) => a.from < b.from).length;
+	expect(forwards).toBeGreaterThan(800);
+	expect(forwards).toBeLessThan(1200);
 });

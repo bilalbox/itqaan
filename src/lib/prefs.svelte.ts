@@ -1,20 +1,14 @@
 import { QARIS, type Qari } from './qaris.ts';
-import type { Facet, Lang, NotesStyle } from './types.ts';
+import type { Facet, Lang, LenUnit, NotesStyle, Range, Unit } from './types.ts';
 
 export type Cues = 'silent' | 'pings' | 'reciter';
 export type VoiceAct = 'listen' | 'drill' | 'ask';
-export type VoiceUnit = 'page' | 'hizb' | 'juz' | 'sura' | 'all';
 /** What Voice mode remembers between visits. */
-export interface VoicePrefs {
+export interface VoicePrefs extends Range {
 	act: VoiceAct;
-	unit: VoiceUnit;
-	from: number;
-	to: number;
-	a0: number;
-	a1: number;
 	count: number;
 	len: number;
-	lenUnit: 'ayah' | 'page';
+	lenUnit: LenUnit;
 }
 /** What itqaan remembers about how the reader likes it, and where they were. */
 export interface Prefs {
@@ -47,17 +41,19 @@ export const STYLES: readonly NotesStyle[] = ['sheet', 'fold'];
 const LANGS: readonly Lang[] = ['ar', 'en', 'id'];
 const FACETS: readonly Facet[] = ['word', 'ayah', 'similar'];
 const ACTS: readonly VoiceAct[] = ['listen', 'drill', 'ask'];
-const UNITS: readonly VoiceUnit[] = ['page', 'hizb', 'juz', 'sura', 'all'];
-const UNIT_MAX: Record<VoiceUnit, number> = { page: PAGES, hizb: 60, juz: 30, sura: 114, all: 1 };
-const AYAH_LENS = [1, 2, 3, 5, 7, 10];
-const PAGE_LENS = [1, 2, 3, 5];
+/** in the order they are offered */
+export const UNITS: readonly Unit[] = ['juz', 'sura', 'hizb', 'page', 'all'];
+/** how many there are of each */
+export const MAX: Record<Unit, number> = { page: PAGES, hizb: 60, juz: 30, sura: 114, all: 1 };
+/** how long an Ask me question can be */
+export const LENS: Record<LenUnit, readonly number[]> = { ayah: [1, 2, 3, 5, 7, 10], page: [1, 2, 3, 5] };
 
 function readVoice(raw: unknown): VoicePrefs | undefined {
 	if (!raw || typeof raw !== 'object') return undefined;
 	const o = raw as Partial<Record<keyof VoicePrefs, unknown>>;
 	const act = ACTS.find((x) => x === o.act) ?? 'listen';
 	const unit = UNITS.find((x) => x === o.unit) ?? 'juz';
-	const max = UNIT_MAX[unit];
+	const max = MAX[unit];
 	const int = (v: unknown, lo: number, hi: number, fallback: number) =>
 		Number.isInteger(v) && Number(v) >= lo && Number(v) <= hi ? Number(v) : fallback;
 	const from = int(o.from, 1, max, 1);
@@ -66,8 +62,7 @@ function readVoice(raw: unknown): VoicePrefs | undefined {
 	const a1 = int(o.a1, 1, 286, 1);
 	const count = int(o.count, 1, 20, 5);
 	const lenUnit = o.lenUnit === 'page' ? 'page' : 'ayah';
-	const allowed = lenUnit === 'page' ? PAGE_LENS : AYAH_LENS;
-	const len = allowed.includes(Number(o.len)) ? Number(o.len) : lenUnit === 'page' ? 1 : 5;
+	const len = LENS[lenUnit].includes(Number(o.len)) ? Number(o.len) : lenUnit === 'page' ? 1 : 5;
 	return { act, unit, from, to, a0, a1, count, len, lenUnit };
 }
 

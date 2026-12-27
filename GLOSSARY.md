@@ -5,14 +5,14 @@ A muṣḥaf for strengthening Quran memorisation, especially for catching subtl
 ## Language
 
 **Recitation**:
-Everything from entering murājaʿah to leaving it: the ayāt revealed, the words recited and the possible slips.
+Everything from entering murājaʿah to leaving it, or one sitting in Voice mode: the ayāt revealed, the words recited and the possible slips.
 _Avoid_: session
 
 **Attempt**:
 One try at one ayah within a recitation. Hiding the ayah again begins a new one.
 
 **Script**:
-The words expected to be recited, in order, over the pages being followed.
+The words expected to be recited, in order, over the pages being followed, or over the stretch in Voice mode.
 
 **Follower**:
 What places recited audio against the script. It says where the reciter is, never whether they were right.
@@ -35,6 +35,24 @@ A qari saying a word that was left out or swapped, with the words leading into i
 What the reciter is told by sound about a possible slip: a ping or a correction.
 _Avoid_: prompt, cue
 
+**Voice mode**:
+The full screen without the page, where a stretch is heard, recited from memory, or asked about.
+_Avoid_: player, pocket mode, which is listening while locked
+
+**Sitting**:
+One go at an activity in Voice mode, from starting it to its end list. Reciting in one is a recitation of its own.
+_Avoid_: session
+
+**Stretch**:
+The ayāt in a row that are to be heard or recited: the whole chosen range, or one question of Ask me.
+
+**Opening**:
+What the qari recites to begin a question in Ask me. The reciter goes on from the word after it.
+
+**Prompt me**:
+Asking the qari for the next words when stuck. It counts as a miss.
+_Avoid_: hint, correction, which comes unasked
+
 **Pocket mode**:
 Listening that goes on while the phone is locked. Only the Android app can.
 _Avoid_: background mode
@@ -44,7 +62,7 @@ Someone whose recording of the Quran can be played. In the interface, "Reciter".
 _Avoid_: reciter, which here is the person using itqaan
 
 **Miss**:
-Evidence that the reciter does not yet know a word: a peek, a possible slip not taken back, or a wrong answer in the look-alike test.
+Evidence that the reciter does not yet know a word: a peek, a prompt asked for, a possible slip not taken back, or a wrong answer in the look-alike test.
 _Avoid_: slip
 
 **Weak word**:

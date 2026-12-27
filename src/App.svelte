@@ -95,8 +95,10 @@ function onresize() {
 <svelte:window {onkeydown} {onresize} />
 <svelte:document
 	onvisibilitychange={() => {
-		if (!document.hidden) keepLit();
-		else if (!inPocket()) {
+		if (!document.hidden) {
+			keepLit();
+			voice.onSeen();
+		} else if (!inPocket()) {
 			quiet(); // a browser is not to listen from the background, and would hear nothing
 			voice.onHidden();
 		}

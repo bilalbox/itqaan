@@ -15,6 +15,7 @@ import android.media.ToneGenerator;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -59,6 +60,7 @@ public class Listening extends Service {
             @Override public void onSkipToPrevious() { Main.sendAction("itqaan-prev"); }
             @Override public void onSkipToNext() { Main.sendAction("itqaan-next"); }
             @Override public void onStop() { if (!Main.stopListening()) stopSelf(); }
+            @Override public void onCustomAction(String action, Bundle extras) { if (STOP.equals(action)) onStop(); }
         });
         media.setActive(true);
     }
@@ -83,6 +85,7 @@ public class Listening extends Service {
             | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_STOP;
         media.setPlaybackState(new PlaybackState.Builder()
             .setActions(actions)
+            .addCustomAction(STOP, stop, R.drawable.stop) // from Android 13 the lock screen shows these, not the notification's own
             .setState(paused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, paused ? 0f : 1f)
             .build());
         Notification.Builder n = baseNotification(title, subtitle)
@@ -92,6 +95,17 @@ public class Listening extends Service {
             .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.stop), stop, actionIntent(1, STOP)).build())
             .setStyle(new Notification.MediaStyle().setMediaSession(media.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
         getSystemService(NotificationManager.class).notify(1, n.build());
+        stayAwake(!paused); // a pause may be long, and a press on the controls wakes the phone
+    }
+
+    private void stayAwake(boolean yes) {
+        if (yes && awake == null) {
+            awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "itqaan:listening");
+            awake.acquire();
+        } else if (!yes && awake != null) {
+            awake.release();
+            awake = null;
+        }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
@@ -131,10 +145,7 @@ public class Listening extends Service {
         }
         on = true;
         nm.cancel(LOST);
-        if (awake == null) {
-            awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "itqaan:listening");
-            awake.acquire();
-        }
+        stayAwake(true);
         return START_NOT_STICKY;
     }
 
@@ -161,8 +172,7 @@ public class Listening extends Service {
             media.release();
             media = null;
         }
-        if (awake != null) awake.release();
-        awake = null;
+        stayAwake(false);
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }

@@ -65,8 +65,11 @@ export interface Listening {
 	/** Once a take is over: what was left out or said otherwise, and words that were missed while following. turn: of the text. */
 	onJudged(events: Event[], turn: number): void;
 	onSounds(sounds: Sound[]): void;
-	/** Called after a take has been judged (and any onJudged/onSounds delivered), even when no slip was found. */
-	onSettled?(turn: number): void;
+	/**
+	 * A take has been judged, and what was found passed on, even if that is nothing. turn: the pointing it was recited under.
+	 * reached: the word after the furthest one in it.
+	 */
+	onSettled?(turn: number, reached: number): void;
 	/** the device has fallen behind the reader */
 	onLate(): void;
 	onError(e: unknown): void;
@@ -325,23 +328,27 @@ export class Listener {
 	#looker(take: Open) {
 		const text = this.#text;
 		const turn = this.#textTurn;
+		const under = this.#turn;
+		const settled = () => {
+			if (!take.heard.length) return;
+			const reached = Math.max(...take.heard.map((x) => x.i + (x.type === 'swap' ? x.n : 1)));
+			this.#judging = this.#judging.then(() => this.#to.onSettled?.(under, reached));
+		};
 		return (h: Outputs, to: number) => {
 			this.#report(take, text.page);
 			if (this.#lag() - take.lag > LOST) {
 				this.#to.onLate();
-				this.#judging = this.#judging.then(() => this.#to.onSettled?.(turn));
+				settled();
 				return;
 			}
 			this.#look(take, h, to, text, turn);
+			settled();
 		};
 	}
 	#look(take: Open, h: Outputs, to: number, { page, words, swaps }: Text, turn: number) {
 		const A = h.get('log_probs');
 		const B = h.get('inter1_log_probs');
-		if (!take.heard.length || !A || !B) {
-			if (take.heard.length) this.#judging = this.#judging.then(() => this.#to.onSettled?.(turn));
-			return;
-		}
+		if (!take.heard.length || !A || !B) return;
 		const from = take.from === undefined ? Math.max(0, take.heard[0].t0 - LEAD) : 0;
 		const cut = (x: Head): Head => {
 			const end = Math.min(x.frames, to);
@@ -416,8 +423,6 @@ export class Listener {
 				if (sounds.length) this.#to.onSounds(sounds);
 			} catch (e) {
 				console.warn('listen: judge', e);
-			} finally {
-				this.#to.onSettled?.(turn);
 			}
 		});
 	}

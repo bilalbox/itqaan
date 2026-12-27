@@ -9,9 +9,12 @@ import type { AyahKey } from './types.ts';
 import { type Arrival, pointed, showTip, ui } from './ui.svelte.ts';
 
 /** the ayat of the pages on screen, in reading order, also of one that is not drawn yet */
-export const ayat = (): AyahKey[] => open().flatMap(ayatOf);
+export const ayat = (): AyahKey[] => open().flatMap((p) => ayatOf(p));
 /** those of them that can be seen */
-export const inSight = (): AyahKey[] => open().filter(isDrawn).flatMap(ayatOf);
+export const inSight = (): AyahKey[] =>
+	open()
+		.filter(isDrawn)
+		.flatMap((p) => ayatOf(p));
 
 /** Draws what changed. */
 export function refresh() {

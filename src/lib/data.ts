@@ -47,21 +47,21 @@ export async function loadIndex() {
 export const mushafIndex = () => index!;
 
 /** the ayah after this one, or null after the last */
-export function following(k: AyahKey): AyahKey | null {
+export function following(k: AyahKey, { surahs } = index!): AyahKey | null {
 	const [s, a] = k.split(':').map(Number);
-	if (a < index!.surahs[s - 1][2]) return `${s}:${a + 1}`;
-	return s < index!.surahs.length ? `${s + 1}:1` : null;
+	if (a < surahs[s - 1][2]) return `${s}:${a + 1}`;
+	return s < surahs.length ? `${s + 1}:1` : null;
 }
-export function pageOfAyah(k: AyahKey): number {
+export function pageOfAyah(k: AyahKey, idx = index!): number {
 	const [s, a] = k.split(':').map(Number);
-	return pageOf(index!, s, a);
+	return pageOf(idx, s, a);
 }
 /** the ayat of a page: none runs over onto the next */
-export function ayatOf(p: number): AyahKey[] {
-	const { pages } = index!;
+export function ayatOf(p: number, idx = index!): AyahKey[] {
+	const { pages } = idx;
 	const next = pages[p] && `${pages[p].s}:${pages[p].a}`;
 	const all: AyahKey[] = [];
-	for (let k: AyahKey | null = `${pages[p - 1].s}:${pages[p - 1].a}`; k && k !== next; k = following(k))
+	for (let k: AyahKey | null = `${pages[p - 1].s}:${pages[p - 1].a}`; k && k !== next; k = following(k, idx))
 		all.push(k);
 	return all;
 }

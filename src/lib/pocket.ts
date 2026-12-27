@@ -44,26 +44,30 @@ let carries = false;
 /** may listening go on while the page cannot be seen? */
 export const inPocket = () => carries;
 
-/** To be called while the page is on screen, once the microphone may be used: Android allows it at no other time. */
+function hear(to: [string, () => void][]) {
+	for (const [event, f] of listeners) removeEventListener(event, f);
+	listeners = to;
+	for (const [event, f] of to) addEventListener(event, f);
+}
+/**
+ * Listening begins. To be called while the page is on screen, once the microphone may be used: Android allows it at no other time.
+ * onStop: Stop was pressed in the notification.
+ */
 export function begin(onStop: () => void) {
 	end();
 	carries = shell()?.listening(true) === true;
-	if (!carries) return;
-	listeners = [['itqaan-stop', onStop]];
-	addEventListener('itqaan-stop', onStop);
+	if (carries) hear([['itqaan-stop', onStop]]);
 }
-/** Starts pocket mode for Voice mode, receiving pause, previous/back, next/prompt, and stop from the Android wrapper. */
+/** The same for Voice mode, whose notification has more to press. Also goes on after pause(): a locked phone may not begin anew. */
 export function beginVoice(onAction: (action: PocketAction) => void) {
-	end();
-	carries = shell()?.listening(true) === true;
-	if (!carries) return;
-	listeners = EVENTS.map(([ev, action]) => {
-		const fn = () => onAction(action);
-		addEventListener(ev, fn);
-		return [ev, fn];
-	});
+	carries ||= shell()?.listening(true) === true;
+	if (carries) hear(EVENTS.map(([event, action]) => [event, () => onAction(action)]));
 }
-/** Updates the Android lock-screen and notification controls while Voice mode is listening in pocket mode. */
+/** Voice mode is paused: the controls stay, to go on from a locked phone. An app too old to show them stops instead. */
+export function pause() {
+	if (!shell()?.controls) end();
+}
+/** Updates the Android lock-screen and notification controls of Voice mode. */
 export function updateControls(state: PocketState) {
 	if (!carries) return;
 	shell()?.controls?.(
@@ -77,8 +81,7 @@ export function updateControls(state: PocketState) {
 	);
 }
 export function end() {
-	for (const [ev, fn] of listeners) removeEventListener(ev, fn);
-	listeners = [];
+	hear([]);
 	carries = false;
 	shell()?.listening(false);
 }

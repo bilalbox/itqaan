@@ -11,7 +11,7 @@ export const ui = $state({
 	trail: null as { p: number; k: AyahKey; w: number } | null,
 	/** there is a revealed ayah on this page to hide again */
 	canHide: false,
-	/** visiting the mushaf from the Voice mode end list to check a possible slip */
+	/** visiting the mushaf from the Voice mode end list to look at a possible slip */
 	inspecting: false,
 });
 

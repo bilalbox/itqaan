@@ -27,8 +27,9 @@ let audio: HTMLAudioElement | null = null;
 let round = 0; // whatever was asked for before the last play or stop no longer counts
 let sounding = false;
 let mutedTo = 0;
+/** Voice mode: the recording loaded now, kept through a pause, and those that follow it */
 let heldUrl: string | null = null;
-let pausedQueue: Blob[] = [];
+let queue: Blob[] = [];
 let pausing = false;
 /** What the microphone hears now is the qari, not the reader. */
 export const overheard = () => sounding || performance.now() < mutedTo;
@@ -36,7 +37,7 @@ export const overheard = () => sounding || performance.now() < mutedTo;
 function dropHeld() {
 	if (heldUrl) URL.revokeObjectURL(heldUrl);
 	heldUrl = null;
-	pausedQueue = [];
+	queue = [];
 }
 
 /** Makes it possible to play later on: to be called inside the tap. */
@@ -68,13 +69,14 @@ export function silence() {
 	audio?.pause();
 	dropHeld();
 }
-/** Pauses Voice mode playback without discarding the loaded position so resumeVoice() can continue. */
-export function pauseVoice() {
+/** Pauses Voice mode playback where it is. False when nothing was loaded yet: then there is nothing for resumeVoice() to go on with. */
+export function pauseVoice(): boolean {
 	pausing = true;
 	round++;
 	if (sounding) mutedTo = performance.now() + 300;
 	sounding = false;
 	audio?.pause();
+	return heldUrl !== null;
 }
 function failed(mine: number, e: unknown) {
 	if (mine !== round) return;
@@ -174,6 +176,11 @@ export async function playFrom(first: AyahKey) {
 	}
 }
 
+/** When words of an ayah are said, in seconds, with a little room around them. times: as timesOf() has them, for that ayah. */
+const between = (times: number[], from: number, to: number): [from: number, to: number] => [
+	Math.max(0, times[2 * from] - 5) / 100,
+	Math.min(times[2 * to + 1] + 12, times[2 * to + 2] ?? Infinity) / 100,
+];
 /** A part of an ayah, ready to be played, with each word pointed out. */
 async function clip(qari: Qari, spans: Span[]) {
 	const { k } = spans[0];
@@ -188,13 +195,11 @@ async function clip(qari: Qari, spans: Span[]) {
 		for (const [n, { from, to }] of parts.entries()) {
 			if (n) await wait(400);
 			if (mine !== round) return;
-			const end = Math.min(of[2 * to + 1] + 12, of[2 * to + 2] ?? Infinity);
 			await sound(
 				mine,
 				blob,
 				(now) => point(k, Math.max(from, wordAt(of, now * 100))),
-				Math.max(0, of[2 * from] - 5) / 100,
-				end / 100,
+				...between(of, from, to),
 			);
 		}
 	};
@@ -247,8 +252,8 @@ export async function correct(spans: Span[], ready: () => boolean): Promise<'tol
 
 export type VoicePlayResult = 'done' | 'paused' | 'stopped' | 'error';
 
-/** Plays a blob for Voice mode Listen, keeping its URL alive if paused so resumeVoice can continue from the same spot. */
-async function voiceBlob(
+/** Plays what is loaded, or a blob it loads first, to its end or until it is paused. It stays loaded, to go on from there. */
+function playHeld(
 	mine: number,
 	blob: Blob | null,
 	onExternalPause?: () => void,
@@ -259,7 +264,7 @@ async function voiceBlob(
 		heldUrl = URL.createObjectURL(blob);
 		a.src = heldUrl;
 	}
-	return new Promise<'done' | 'paused' | 'stopped'>((done, fail) => {
+	return new Promise((done, fail) => {
 		const clean = () => {
 			a.onended = a.onpause = a.onerror = a.onloadedmetadata = null;
 		};
@@ -276,86 +281,63 @@ async function voiceBlob(
 			if (a.ended) return;
 			if (pausing) return finish('paused');
 			if (mine !== round) return finish('stopped');
-			// external pause (headset unplugged, OS call)
-			pausing = true;
-			round++;
-			if (sounding) mutedTo = performance.now() + 300;
-			sounding = false;
+			pauseVoice(); // a call, or headphones pulled out
 			finish('paused');
 			onExternalPause?.();
 		};
-		const startPlay = () => {
-			if (mine !== round) return finish('stopped');
+		const start = () => {
+			if (mine !== round) return finish(pausing ? 'paused' : 'stopped');
 			a.play().catch((e) => {
 				clean();
 				fail(e);
 			});
 		};
-		if (blob) a.onloadedmetadata = startPlay;
-		else startPlay();
+		if (blob) a.onloadedmetadata = start;
+		else start();
 	});
 }
-
-/** Plays one ayah (and its basmala when opening a surah) for Voice mode Listen. */
-export async function playVoiceAyah(
-	k: AyahKey,
-	withBasmala: boolean,
+/** Plays what is loaded, or first, and then the queue. */
+async function playQueue(
+	mine: number,
+	first: Blob | null,
 	onExternalPause?: () => void,
 ): Promise<VoicePlayResult> {
+	for (let blob: Blob | null | undefined = first; blob !== undefined; blob = queue.shift()) {
+		const how = await playHeld(mine, blob, onExternalPause);
+		if (how !== 'done') return how;
+		if (mine !== round) return 'stopped';
+	}
+	sounding = false;
+	dropHeld();
+	return 'done';
+}
+
+/** Plays one ayah, and its basmala when it opens a surah, for Voice mode Listen. */
+export async function playVoiceAyah(k: AyahKey, onExternalPause?: () => void): Promise<VoicePlayResult> {
 	const mine = begin();
 	const { qari } = prefs;
 	sounding = true;
 	try {
 		const [blob, basmala] = await Promise.all([
 			recording(qari, k),
-			withBasmala && opens(k) ? recording(qari, BASMALA) : null,
+			opens(k) ? recording(qari, BASMALA) : null,
 		]);
-		if (mine !== round) return pausing ? 'paused' : 'stopped';
-		const queue = basmala ? [basmala, blob] : [blob];
-		for (let i = 0; i < queue.length; i++) {
-			const res = await voiceBlob(mine, queue[i], onExternalPause);
-			if (res === 'paused') {
-				pausedQueue = queue.slice(i + 1);
-				return 'paused';
-			}
-			if (res !== 'done' || mine !== round) return 'stopped';
-		}
-		if (mine === round) {
-			sounding = false;
-			dropHeld();
-		}
-		return 'done';
+		if (mine !== round) return 'stopped';
+		queue = basmala ? [blob] : [];
+		return await playQueue(mine, basmala ?? blob, onExternalPause);
 	} catch (e) {
 		failed(mine, e);
 		return 'error';
 	}
 }
-
-/** Resumes a paused Voice mode Listen ayah from where it paused. */
+/** Goes on from where pauseVoice() left off. */
 export async function resumeVoice(onExternalPause?: () => void): Promise<VoicePlayResult> {
 	if (!audio || !heldUrl) return 'stopped';
 	pausing = false;
 	const mine = ++round;
 	sounding = true;
 	try {
-		const first = await voiceBlob(mine, null, onExternalPause);
-		if (first === 'paused') return 'paused';
-		if (first !== 'done' || mine !== round) return 'stopped';
-		const rest = pausedQueue;
-		pausedQueue = [];
-		for (let i = 0; i < rest.length; i++) {
-			const res = await voiceBlob(mine, rest[i], onExternalPause);
-			if (res === 'paused') {
-				pausedQueue = rest.slice(i + 1);
-				return 'paused';
-			}
-			if (res !== 'done' || mine !== round) return 'stopped';
-		}
-		if (mine === round) {
-			sounding = false;
-			dropHeld();
-		}
-		return 'done';
+		return await playQueue(mine, null, onExternalPause);
 	} catch (e) {
 		failed(mine, e);
 		return 'error';
@@ -363,23 +345,20 @@ export async function resumeVoice(onExternalPause?: () => void): Promise<VoicePl
 }
 
 /**
- * Plays an exact word span [from..to] of an ayah (with optional basmala before a surah's first ayah), with no lead-in.
- * Used for Ask me openings and Prompt me. Microphone ignores the qari via overheard().
+ * Says words of an ayah and no more, for an Ask me opening or Prompt me. withBasmala: says it first where the ayah opens a surah.
+ * The microphone ignores the qari: see overheard().
  */
 export async function playVoiceSegment(
-	k: AyahKey,
-	from: number,
-	to: number,
+	{ k, from, to }: Span,
 	withBasmala = false,
 ): Promise<'done' | 'stopped' | 'error'> {
 	const mine = begin();
 	const { qari } = prefs;
 	sounding = true;
 	try {
-		const p = pageOfAyah(k);
 		const [blob, times, basmala] = await Promise.all([
 			recording(qari, k),
-			timesOf(qari, p),
+			timesOf(qari, pageOfAyah(k)),
 			withBasmala && opens(k) ? recording(qari, BASMALA) : null,
 		]);
 		if (mine !== round) return 'stopped';
@@ -387,11 +366,9 @@ export async function playVoiceSegment(
 			await sound(mine, basmala);
 			if (mine !== round) return 'stopped';
 		}
-		const of = times[k] ?? [];
-		const whole = from === 0 && (!of.length || 2 * to + 2 >= of.length);
-		const start = whole ? 0 : Math.max(0, (of[2 * from] ?? 0) - 5) / 100;
-		const end = whole ? Infinity : Math.min((of[2 * to + 1] ?? 9e9) + 12, of[2 * to + 2] ?? Infinity) / 100;
-		await sound(mine, blob, undefined, start, end);
+		const of = times[k];
+		const whole = from === 0 && 2 * to + 2 >= of.length;
+		await sound(mine, blob, undefined, ...(whole ? [] : between(of, from, to)));
 		if (mine !== round) return 'stopped';
 		silence();
 		return 'done';
