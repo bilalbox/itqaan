@@ -14,7 +14,6 @@ import { dismiss } from './menu.svelte.ts';
 import { Microphone } from './microphone.ts';
 import { fill, goPage, redraw } from './pager.ts';
 import { repaint } from './paint.ts';
-import { planning } from './planning.svelte.ts';
 import { beginVoice, end as endPocket, type PocketAction, pause as pausePocket } from './pocket.ts';
 import { prefs, type Speed, save, type VoiceAct } from './prefs.svelte.ts';
 import {
@@ -36,7 +35,8 @@ import {
 	switchUnit,
 } from './range.ts';
 import { Recital } from './recital.ts';
-import { type Heard, type PossibleSlip, recitation, type Spot } from './recitation.ts';
+import type { Heard, PossibleSlip, Spot } from './recitation.ts';
+import { reciting } from './reciting.ts';
 import { keepAhead } from './recordings.ts';
 import { type OpenSlip, Sitting } from './sitting.ts';
 import { close as closeNotes } from './surface.ts';
@@ -107,12 +107,12 @@ class VoiceMode {
 	#lent = false;
 	/** goes up whenever the sitting takes another turn: what was under way before then goes no further */
 	#step = 0;
-	#sitting = new Sitting(pageData, recitation);
+	#sitting = new Sitting(pageData, reciting.now);
 	#mic: Microphone | null = null;
 	/** the model is loaded, and a stretch can be followed */
 	#ready = false;
 	#listener: Listener | null = null;
-	/** Whose words count. A listener that was let go still judges its last take, and that counts too, until this is another. */
+	/** Whose words are shown and told of. What a listener that was let go still judges counts for its sitting even when this is another. */
 	#heeded: object | null = null;
 	#turn = 0;
 	/** the last take of this stretch has been judged */
@@ -136,7 +136,7 @@ class VoiceMode {
 	});
 	#notices = noticesOf({
 		listener: () => this.#listener,
-		find: this.#sitting.find,
+		find: (k, w) => this.#sitting.find(k, w),
 		correct: async (spans, ready) => {
 			const how = await correct(spans, () => {
 				const ok = ready();
@@ -149,7 +149,7 @@ class VoiceMode {
 	});
 
 	constructor() {
-		recitation.onChange(() => {
+		reciting.onChange(() => {
 			if (this.open) this.slips = this.#sitting.openSlips();
 		});
 	}
@@ -166,7 +166,7 @@ class VoiceMode {
 		this.#returnPage = prefs.page;
 		if (ui.mode !== 'read') {
 			ui.mode = 'read';
-			recitation.begin();
+			reciting.end();
 			redraw();
 		}
 		const saved = prefs.voice;
@@ -189,7 +189,7 @@ class VoiceMode {
 		this.q = this.n = this.#w = 0;
 		this.slips = [];
 	}
-	/** Whatever is going on ends here, and nothing more comes of it. */
+	/** Whatever is going on ends here. What was said last is still judged, and counts, but nothing is told of it. */
 	#drop() {
 		this.#step++;
 		this.#ending = false;
@@ -200,23 +200,25 @@ class VoiceMode {
 		endPocket();
 		clearControls();
 	}
-	/** Drops Voice mode immediately when another mushaf mode takes over. */
-	abandon() {
+	/**
+	 * Voice mode is left at once, for home or another mode of the mushaf. The sitting is over, and its pages count. ask: whether the
+	 * reader is asked how it went.
+	 */
+	abandon(ask = false) {
 		if (!this.open) return;
 		this.#drop();
 		this.open = false;
 		ui.inspecting = false;
 		this.phase = 'setup';
 		liftVoice();
+		reciting.end(ask ? { back: this.#lent, free: () => false } : undefined);
 	}
 	#closeToMushaf() {
-		this.abandon();
+		this.abandon(true);
 		point(null);
-		recitation.begin();
 		ui.mode = 'read';
 		goPage(this.#returnPage);
 		redraw();
-		planning.ask();
 	}
 	/** Stop during Listen, and "change" on the end list: back to the setup sentence. */
 	stopToSetup() {
@@ -302,7 +304,7 @@ class VoiceMode {
 			void this.#recital.play(this.ayat, 0);
 			return;
 		}
-		this.#sitting.begin();
+		this.#sitting = new Sitting(pageData, reciting.begin());
 		this.#complete = false;
 		this.#opened = this.act === 'drill';
 		if (this.act === 'ask') {
@@ -510,6 +512,7 @@ class VoiceMode {
 		}
 	}
 	#hear({ rate }: Microphone): Listener {
+		const sitting = this.#sitting;
 		const heeded = {};
 		this.#heeded = heeded;
 		const counts = () => this.#heeded === heeded;
@@ -524,8 +527,9 @@ class VoiceMode {
 			judge: judgeTake,
 			onHeard: (events, turn) => {
 				this.#recitedAt = performance.now();
-				if (!counts() || turn !== this.#turn) return;
-				const out = this.#sitting.heard(events);
+				if (turn !== this.#turn) return;
+				const out = sitting.heard(events);
+				if (!counts()) return;
 				this.#notices.at(out.endedAyah);
 				mind(out);
 				if (this.#listener !== l) return;
@@ -534,10 +538,12 @@ class VoiceMode {
 				if (out.needMore) void this.#readOn(l);
 			},
 			onJudged: (events) => {
-				if (counts()) mind(this.#sitting.judged(events));
+				const out = sitting.judged(events);
+				if (counts()) mind(out);
 			},
 			onSounds: (xs) => {
-				if (counts()) mind(this.#sitting.sounds(xs.map((x) => ({ k: x.k, w: x.w, ...shown(x) }))));
+				const out = sitting.sounds(xs.map((x) => ({ k: x.k, w: x.w, ...shown(x) })));
+				if (counts()) mind(out);
 			},
 			onSettled: (turn, reached) => {
 				if (!counts() || turn !== this.#turn || !this.#sitting.finishedBy(reached)) return;

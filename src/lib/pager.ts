@@ -113,6 +113,12 @@ export function beside(by: number): number | null {
 	return p >= 1 && p <= PAGES ? p : null;
 }
 
+/** Is this page on the screen after the next turn? */
+export function isNext(p: number): boolean {
+	const next = beside(1);
+	return next !== null && p >= next && p < next + open().length;
+}
+
 /** After a swipe: which page came to rest at the right edge? */
 export function settled(): boolean {
 	const { mushaf } = els;

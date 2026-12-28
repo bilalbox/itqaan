@@ -9,17 +9,19 @@ function begin() {
 	const weak = new Weak();
 	weak.clear();
 	let time = 0;
+	let moves = 0;
+	const told: string[][] = [];
 	const r = new Recitation(
 		weak,
 		() => 3,
+		{ changed: (ks) => told.push([...ks]), moved: () => moves++ },
 		() => time,
 	);
-	let moves = 0;
-	r.onMove(() => moves++);
-	r.begin();
 	return {
 		r,
 		weak,
+		/** the ayat that changed, each time */
+		told,
 		moves: () => moves,
 		wait: (ms: number) => {
 			time += ms;
@@ -161,13 +163,11 @@ test('letters and vowels are questioned only in words already said, once for eac
 	expect(x.r.doubted('2:1', said).slips).toBe(0);
 });
 
-test('hiding from an ayah hides it and those after, and leaving forgets', () => {
+test('hiding from an ayah hides it and those after', () => {
 	const { r } = begin();
 	r.reveal(['2:1', '2:2', '2:10']);
 	r.hideFrom('2:2');
 	expect(['2:1', '2:2', '2:10'].map(r.isShown)).toEqual([true, false, false]);
-	r.begin();
-	expect(r.isShown('2:1')).toBe(false);
 });
 
 test('openSlips lists each open possible slip once in mushaf order, and updates when put right or taken back', () => {
@@ -192,16 +192,13 @@ test('openSlips lists each open possible slip once in mushaf order, and updates 
 });
 
 test('says which ayat changed, so that no more than those are drawn again', () => {
-	const { r } = begin();
-	const told: (string[] | undefined)[] = [];
-	r.onChange((ks) => told.push(ks && [...ks]));
+	const { r, told } = begin();
 	r.heard([word(0), slip(1), word(2), word(0, '2:2')]);
 	r.takeBack(r.slipAt('2:1', 1)!);
 	r.peek('2:3', 0);
 	r.recited('2:4');
 	r.hide(['2:1', '2:2']);
-	r.begin();
-	expect(told).toEqual([['2:1', '2:2'], ['2:1'], ['2:3'], ['2:4'], ['2:1', '2:2'], undefined]);
+	expect(told).toEqual([['2:1', '2:2'], ['2:1'], ['2:3'], ['2:4'], ['2:1', '2:2']]);
 });
 
 test('what another tab kept is not undone by the next miss here', () => {

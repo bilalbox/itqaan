@@ -1,5 +1,5 @@
 // Words the reader keeps missing. A peek or a wrong answer strengthens the mark; getting the word right without help weakens
-// it, at most once a session.
+// it, at most once in a recitation.
 import { Kept } from './kept.svelte.ts';
 import type { AyahKey, WordId } from './types.ts';
 
@@ -21,8 +21,6 @@ export function readMarks(text: string | null): Marks {
 export class Weak {
 	#kept = new Kept(KEY, readMarks);
 	count = $derived(Object.keys(this.marks).length);
-	/** already moved up or down this session */
-	#touched = new Set<WordId>();
 
 	get marks(): Marks {
 		return this.#kept.now;
@@ -31,22 +29,19 @@ export class Weak {
 	onTaken(f: () => void) {
 		this.#kept.onTaken(f);
 	}
-	newSession() {
-		this.#touched.clear();
-	}
-	/** Returns what changed: nothing, something, or the very first mark. */
-	missed(k: AyahKey, ws: number[]): 'no' | 'yes' | 'first' {
+	/** counted: the words that were missed or known before in the same recitation. Returns what changed: nothing, something, or the very first mark. */
+	missed(k: AyahKey, ws: number[], counted: Set<WordId>): 'no' | 'yes' | 'first' {
 		const first = !this.count;
 		if (!ws.length) return 'no';
 		const ids = ws.map((w) => `${k}/${w}`);
-		for (const id of ids) this.#touched.add(id);
+		for (const id of ids) counted.add(id);
 		const today = new Date().toLocaleDateString('en-CA');
 		this.#change(ids, ([level, times] = [0, 0, '']) => [Math.min(3, level + 1), times + 1, today]);
 		return first ? 'first' : 'yes';
 	}
-	gotRight(k: AyahKey, ws: number[]): boolean {
-		const ids = ws.map((w) => `${k}/${w}`).filter((id) => this.marks[id] && !this.#touched.has(id));
-		for (const id of ids) this.#touched.add(id);
+	gotRight(k: AyahKey, ws: number[], counted: Set<WordId>): boolean {
+		const ids = ws.map((w) => `${k}/${w}`).filter((id) => this.marks[id] && !counted.has(id));
+		for (const id of ids) counted.add(id);
 		this.#change(ids, (m) => (m && m[0] > 1 ? [m[0] - 1, m[1], m[2]] : undefined));
 		return ids.length > 0;
 	}

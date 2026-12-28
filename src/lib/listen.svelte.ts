@@ -10,16 +10,16 @@ import { ended, IDLE, Lit, letGo, loud, noticesOf, say, shown, spokenText } from
 import { refOf, t } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
 import { Microphone } from './microphone.ts';
-import { beside, goPage, open } from './pager.ts';
-import { planning } from './planning.svelte.ts';
+import { goPage, isNext, open } from './pager.ts';
 import { begin, end } from './pocket.ts';
 import { prefs, save } from './prefs.svelte.ts';
 import { correct, stop as hush, overheard, prime } from './qari.svelte.ts';
-import { recitation, type Heard as Slips } from './recitation.ts';
+import type { Recitation, Heard as Slips } from './recitation.ts';
+import { reciting } from './reciting.ts';
 import { keepAhead } from './recordings.ts';
 import { Script } from './script.ts';
 import { onRest, turn } from './turn.ts';
-import { hideTip, showTip, ui } from './ui.svelte.ts';
+import { hideTip, showTip } from './ui.svelte.ts';
 import { ayat, explain } from './view.ts';
 
 class Ear {
@@ -32,7 +32,7 @@ export const ear = new Ear();
 
 let recited = 0; // when the last word was heard
 
-const script = new Script(pageData, recitation, wait);
+let script = new Script(pageData, reciting.now, wait);
 let aimed = 0; // only the text asked for last counts
 let aiming = false; // the script has moved on and the listener has not been given its text yet
 let textRound = 0;
@@ -44,7 +44,7 @@ const lit = new Lit();
 let listener: Listener | null = null;
 const notices = noticesOf({
 	listener: () => (aiming ? null : listener),
-	find: script.find,
+	find: (k, w) => script.find(k, w),
 	correct,
 });
 /** Keeps what may be needed for a correction on these pages. */
@@ -85,8 +85,8 @@ function lost(e: unknown) {
 	quiet();
 	showTip(t().noEar, 4000);
 }
-recitation.onMove(seek);
-recitation.onMove(() => notices.moved());
+reciting.onMove(seek);
+reciting.onMove(() => notices.moved());
 
 export async function listen() {
 	if (ear.on) return;
@@ -150,23 +150,29 @@ export async function listen() {
 		await ended(); // the SDK has one take open at a time
 		if (over()) return;
 		// before there is a listener: pointing it again after aim() would drop the take that holds what was said while loading
+		const recitation = reciting.now;
 		recitation.restart();
+		script = new Script(pageData, recitation, wait);
+		const followed: Followed = { recitation, script };
 		listener = new Listener({
 			rate: source.rate,
 			open: () => openSession(source.rate),
 			judge: judgeTake,
 			onHeard: (events, turn) => {
 				recited = performance.now();
-				if (turn !== round || aiming || ui.mode !== 'review') return;
+				if (turn !== round || aiming) return;
 				const last = events.at(-1);
-				if (last) notices.at(script.ends(last.i));
-				heard(events);
+				if (last && goesOn(followed)) notices.at(followed.script.ends(last.i));
+				heard(followed, events);
 			},
 			onJudged: (events, turn) => {
-				if (turn === textRound && !aiming && ui.mode === 'review')
-					heard(events.filter((e) => script.begun(e.i)));
+				if (turn === textRound && !aiming)
+					heard(
+						followed,
+						events.filter((e) => followed.script.begun(e.i)),
+					);
 			},
-			onSounds: sounds,
+			onSounds: (xs) => sounds(followed, xs),
 			onLate: () => showTip(t().late, 5000),
 			onError: (e) => {
 				console.warn('listen:', e);
@@ -212,10 +218,18 @@ function mind(o: Slips) {
 	explain(o.first);
 	notices.heard(o);
 }
-function heard(events: Event[]) {
+/** What a listening follows. Its last words are judged once it has stopped, and still count, though nothing more is shown of them. */
+interface Followed {
+	recitation: Recitation;
+	script: Script;
+}
+/** Or the recitation is over, and this is what was still to be judged of it. */
+const goesOn = (x: Followed) => x.recitation === reciting.now;
+function heard(x: Followed, events: Event[]) {
 	if (!events.length) return;
+	const out = x.script.heard(events, ayat);
+	if (!goesOn(x)) return;
 	hideTip();
-	const out = script.heard(events, ayat);
 	mind(out);
 	if (out.turn) void onward(out.turn);
 }
@@ -225,10 +239,9 @@ let leaving = false;
 async function onward(when: 'soon' | 'now') {
 	const from = open();
 	const mine = go;
-	if (when === 'soon' && planning.route) {
-		const next = planning.after(from);
-		const beyond = beside(1);
-		if (next === null || beyond === null || next < beyond || next >= beyond + from.length) {
+	if (when === 'soon' && reciting.route) {
+		const next = reciting.after(from);
+		if (next === null || !isNext(next)) {
 			if (leaving) return;
 			leaving = true;
 			await wait(1500); // the reader has to look for the place, and the last words are still being judged
@@ -256,14 +269,14 @@ async function onward(when: 'soon' | 'now') {
 	if (from.includes(prefs.page)) turn(1);
 }
 /** Letters and vowels that sounded otherwise, a moment after the ayah was recited. */
-function sounds(xs: Sound[]) {
-	if (ui.mode !== 'review') return;
-	const by = Map.groupBy(xs, (x) => x.k);
+function sounds(x: Followed, xs: Sound[]) {
+	const by = Map.groupBy(xs, (s) => s.k);
 	for (const [k, of] of by) {
-		const o = recitation.doubted(
+		const o = x.recitation.doubted(
 			k,
-			of.map((x) => ({ word: x.w, ...shown(x) })),
+			of.map((s) => ({ word: s.w, ...shown(s) })),
 		);
+		if (!goesOn(x)) continue;
 		mind(o);
 		if (o.slips && !ayat().includes(k)) showTip(t().soundAt(refOf(k)), 4000);
 	}

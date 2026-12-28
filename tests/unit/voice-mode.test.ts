@@ -100,9 +100,10 @@ vi.mock('../../src/lib/view.ts', () => ({ explain() {}, point() {} }));
 vi.mock('../../src/lib/recordings.ts', () => ({ keepAhead: async () => {}, recording: async () => null }));
 vi.stubGlobal('fetch', async (path: string) => new Response(readFileSync(`public${path}`)));
 
-const { loadIndex } = await import('../../src/lib/data.ts');
+const { ayahSize, ayatOf, loadIndex } = await import('../../src/lib/data.ts');
 await loadIndex();
 const { voice } = await import('../../src/lib/voice.svelte.ts');
+const { planning } = await import('../../src/lib/planning.svelte.ts');
 const { weak } = await import('../../src/lib/weak.svelte.ts');
 const { ui } = await import('../../src/lib/ui.svelte.ts');
 
@@ -375,4 +376,42 @@ test('back leads from the mushaf to the end list, and from a sitting as Close do
 	expect(voice.covering).toBe(true);
 	voice.stepOut();
 	expect(voice.open).toBe(false);
+});
+
+/** recites a page of the plan in Voice mode, but for its last word: that is found only when the take is judged */
+async function reciteDue() {
+	planning.clear();
+	planning.set(new Map([[604, 'firm']]), 30);
+	voice.enter({ unit: 'page', from: 604, to: 604, a0: 1, a1: 1 });
+	voice.start();
+	await following(1);
+	await settle();
+	const l = now();
+	const size = ayatOf(604).reduce((n, k) => n + ayahSize(k), 0);
+	l.to.onHeard(words(0, size - 1), l.turn);
+	l.last = () => l.to.onHeard(words(size - 1, size), l.turn);
+}
+const waiting = () => planning.waiting.map((x) => x.p);
+
+test('a sitting that is left for home counts, with the last word that was still being judged, and nothing is asked', async () => {
+	await reciteDue();
+	voice.abandon();
+	await settle();
+	expect([waiting(), planning.asking]).toEqual([[604], false]);
+});
+
+test('so does one that is left from the end list, over the mushaf', async () => {
+	await reciteDue();
+	await voice.finish();
+	expect(voice.phase).toBe('done');
+	voice.abandon();
+	expect([waiting(), planning.asking]).toEqual([[604], false]);
+});
+
+test('Close asks how it went, and leads back to the plan', async () => {
+	await reciteDue();
+	await voice.finish();
+	await voice.leave();
+	expect([waiting(), planning.asking, planning.back]).toEqual([[604], true, true]);
+	planning.later();
 });

@@ -77,19 +77,6 @@ export class Sitting {
 		return { k: last.k, w: last.w + 1, ayahIndex: this.#stretch.indexOf(last.k) };
 	}
 
-	/** Starts a new sitting (Hear me recite or Ask me): clears prior slips, and words can be missed or known afresh. */
-	begin() {
-		this.#aimed++;
-		this.#recitation.begin();
-		this.#wordText.clear();
-		this.#heardAny = false;
-		this.#stretch = [];
-		this.#pages = [];
-		this.#read = 0;
-		this.#passage.items = [];
-		this.#start = this.#cursor = 0;
-	}
-
 	async #pagesOf(ps: number[], stretch: readonly AyahKey[]) {
 		const wanted = new Set(stretch);
 		const x = await this.#passage.read(ps, (k) => wanted.has(k));

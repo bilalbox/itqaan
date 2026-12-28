@@ -8,6 +8,10 @@ A muṣḥaf for strengthening Quran memorisation, especially for catching subtl
 Everything from entering murājaʿah to leaving it, or one sitting in Voice mode: the ayāt revealed, the words recited and the possible slips. Going home leaves murājaʿah open to come back to. A sitting is over however Voice mode is left.
 _Avoid_: session
 
+**Route**:
+The pages a recitation begun from the plan goes through, in order. + leads from one to the next, wherever they are.
+_Avoid_: portion, queue
+
 **Attempt**:
 One try at one ayah within a recitation. Hiding the ayah again begins a new one.
 

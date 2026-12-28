@@ -2,8 +2,8 @@
 import { $, wait } from './dom.ts';
 import { dismiss } from './menu.svelte.ts';
 import { notes } from './notes.svelte.ts';
-import { beside, fill, goPage, pageEl, settled, open as shown } from './pager.ts';
-import { recitation } from './recitation.ts';
+import { beside, fill, goPage, isNext, pageEl, settled } from './pager.ts';
+import { reciting } from './reciting.ts';
 import { close, open } from './surface.ts';
 import type { AyahKey, Place } from './types.ts';
 import { ui } from './ui.svelte.ts';
@@ -20,8 +20,7 @@ export function turn(by: 1 | -1) {
 /** To a page that may be far off: turned to if it is the next one, and gone to otherwise. */
 export function onTo(p: number) {
 	close();
-	const next = beside(1);
-	if (next !== null && p >= next && p < next + shown().length) turn(1);
+	if (isNext(p)) turn(1);
 	else goPage(p);
 }
 
@@ -60,7 +59,7 @@ export async function jump(r: Place) {
 	await go(r.p);
 	jumping = false;
 	point({ k, from: r.at, to: r.at + Math.max(1, r.mid.length) });
-	if (ui.mode === 'review') recitation.reveal([k]);
+	if (ui.mode === 'review') reciting.now.reveal([k]);
 	ui.trail = from;
 }
 /** Goes to a place that was searched for, and points it out: an ayah, or n of its words from i. */

@@ -1,4 +1,4 @@
-// The plan and the pages that wait, as two tabs share them.
+// The plan and the pages that wait, as two tabs share them, and where + leads.
 import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 import type { Firmness } from '../../src/lib/passes.ts';
@@ -15,21 +15,21 @@ async function tab() {
 	const { ayatOf, loadIndex } = await import('../../src/lib/data.ts');
 	await loadIndex();
 	const { planning } = await import('../../src/lib/planning.svelte.ts');
-	const { recitation } = await import('../../src/lib/recitation.ts');
+	const { reciting } = await import('../../src/lib/reciting.ts');
 	const sizes = await import('../../src/lib/data.ts');
 	for (const p of [A, B]) await sizes.pageData(p);
 	const say = (p: number) => {
 		for (const k of ayatOf(p))
-			recitation.heard(Array.from({ length: sizes.ayahSize(k) }, (_, w) => ({ type: 'word', k, w })));
+			reciting.now.heard(Array.from({ length: sizes.ayahSize(k) }, (_, w) => ({ type: 'word', k, w })));
 	};
 	return {
 		planning,
-		recitation,
+		reciting,
 		say,
 		/** recites a page, and is done */
 		recite(p: number) {
 			say(p);
-			recitation.begin();
+			reciting.begin();
 		},
 		told: () => {
 			for (const key of ['itqaan-plan', 'itqaan-recited']) dispatch(key);
@@ -112,16 +112,49 @@ test('what was secured when the page was hidden is found again, and counts once 
 	browser();
 	const one = await tab();
 	one.planning.set(firm(A, B), 30);
-	one.recitation.peek('112:1', 0);
+	one.reciting.now.peek('112:1', 0);
 	one.recite(B);
 	expect(one.planning.waiting[0].misses.peeks).toBe(1);
-	one.recitation.peek('112:1', 1);
+	one.reciting.now.peek('112:1', 1);
 	one.say(B);
-	one.planning.secure();
+	one.reciting.hidden();
 	const killed = await tab(); // as if it had been closed there
 	expect(killed.planning.waiting.map((x) => [x.p, x.misses.peeks])).toEqual([[B, 2]]);
-	one.planning.goesOn();
+	one.reciting.seen();
 	expect(one.planning.waiting.map((x) => [x.p, x.misses.peeks])).toEqual([[B, 1]]);
-	one.recitation.begin();
+	one.reciting.begin();
 	expect(one.planning.waiting.map((x) => [x.p, x.misses.peeks])).toEqual([[B, 2]]);
+});
+
+test('what is judged only once the page is hidden is secured too, and counts once', async () => {
+	browser();
+	const one = await tab();
+	one.planning.set(firm(A, B), 30);
+	const { promise, resolve } = Promise.withResolvers<void>();
+	one.say(A);
+	one.reciting.hidden();
+	one.reciting.judges(promise);
+	const { now } = one.reciting;
+	one.reciting.end(); // Done was pressed, and the page put away at once
+	expect(pages(one.planning.waiting)).toEqual([A]);
+	now.peek('112:1', 0); // stands for what the last take brings
+	resolve();
+	await vi.waitFor(() => expect(one.planning.waiting).toHaveLength(1));
+	one.say(B);
+	one.reciting.hidden();
+	expect(pages((await tab()).planning.waiting)).toEqual([A, B]);
+	one.reciting.seen();
+	expect(pages(one.planning.waiting)).toEqual([A]);
+});
+
+test('+ leads along the route to what is still hidden, and to what was passed over before it is over', async () => {
+	browser();
+	const { reciting, say } = await tab();
+	expect(reciting.after([A])).toBeNull();
+	reciting.begin([602, A, B]);
+	expect([reciting.after([602]), reciting.after([A]), reciting.after([B])]).toEqual([A, B, 602]);
+	say(A);
+	expect(reciting.after([602])).toBe(B);
+	reciting.end();
+	expect(reciting.route).toBeNull();
 });

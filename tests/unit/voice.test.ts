@@ -20,14 +20,15 @@ const words = (from: number, to: number): Event[] =>
 function setup() {
 	const weak = new Weak();
 	weak.clear();
-	const recitation = new Recitation(weak, size);
-	const sitting = new Sitting(async (p) => pages.get(p)!, recitation, idx);
-	return { sitting, recitation, weak };
+	const begin = () => {
+		const recitation = new Recitation(weak, size);
+		return { recitation, sitting: new Sitting(async (p) => pages.get(p)!, recitation, idx) };
+	};
+	return { ...begin(), weak, begin };
 }
 
 test('the script stays strictly inside the chosen range across pages, never including neighbouring ayat', async () => {
 	const { sitting } = setup();
-	sitting.begin();
 	// Mid-page 9 (2:59..2:61) into page 10 (2:62) — excludes 2:58 and 2:63..2:69
 	const aimed = (await sitting.aim(['2:59', '2:60', '2:61', '2:62']))!;
 	const ks = [...new Set(aimed.text.words.map((w) => w.k))];
@@ -38,7 +39,6 @@ test('the script stays strictly inside the chosen range across pages, never incl
 
 test('a multi-page range loads ahead incrementally and never goes past the chosen range', async () => {
 	const { sitting } = setup();
-	sitting.begin();
 	// Pages 9, 10, 11: 2:61 (p9), 2:62..2:69 (p10), 2:70 (p11)
 	const stretch = ['2:61', '2:62', '2:63', '2:64', '2:65', '2:66', '2:67', '2:68', '2:69', '2:70'];
 	const aimed = (await sitting.aim(stretch))!;
@@ -54,7 +54,6 @@ test('a multi-page range loads ahead incrementally and never goes past the chose
 
 test('only a take that reached the last word of the stretch finishes it, and only once every page is read', async () => {
 	const { sitting } = setup();
-	sitting.begin();
 	const { text } = (await sitting.aim(['2:59', '2:60']))!;
 	const total = text.words.length;
 	sitting.heard(words(0, total)); // all of it is heard, but an earlier take is judged first
@@ -70,7 +69,6 @@ test('only a take that reached the last word of the stretch finishes it, and onl
 
 test('goes on from a place far into the range, and Back reaches the pages before it', async () => {
 	const { sitting } = setup();
-	sitting.begin();
 	const all = [58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73].map((a) => `2:${a}`);
 	const aimed = (await sitting.aim(all, { at: { k: '2:70', w: 3 } }))!;
 	expect(aimed.text.words[0].k, 'from a page before').toBe('2:62');
@@ -88,7 +86,6 @@ test('goes on from a place far into the range, and Back reaches the pages before
 
 test('going on with a question keeps to what follows its opening', async () => {
 	const { sitting } = setup();
-	sitting.begin();
 	const aimed = (await sitting.aim(['2:2', '2:3'], { ask: true, at: { k: '2:3', w: 1 } }))!;
 	expect(aimed.pos).toBe(size('2:2') + 1);
 	expect((await sitting.aim(['2:2', '2:3'], { ask: true, at: { k: '2:2', w: 0 } }))!.pos).toBe(4);
@@ -96,7 +93,6 @@ test('going on with a question keeps to what follows its opening', async () => {
 
 test('ayat not reached are left unquestioned when ending early', async () => {
 	const { sitting } = setup();
-	sitting.begin();
 	await sitting.aim(['2:58', '2:59', '2:60']);
 	// Reader skipped word 2 of 2:58 and stopped after 2:58
 	sitting.heard([...words(0, 2), ...words(3, size('2:58'))]);
@@ -108,7 +104,6 @@ test('ayat not reached are left unquestioned when ending early', async () => {
 
 test('Prompt me speaks the current word and next two (capped at end of ayah) and counts as a miss', async () => {
 	const { sitting, weak } = setup();
-	sitting.begin();
 	await sitting.aim(['2:59', '2:60']);
 	const n = size('2:59');
 
@@ -126,7 +121,6 @@ test('Prompt me speaks the current word and next two (capped at end of ayah) and
 
 test('Back returns to the start of the current ayah, or previous ayah if already at start, keeping existing slips', async () => {
 	const { sitting } = setup();
-	sitting.begin();
 	await sitting.aim(['2:58', '2:59', '2:60']);
 	const n0 = size('2:58');
 
@@ -152,7 +146,6 @@ test('Back returns to the start of the current ayah, or previous ayah if already
 
 test('Ask me opening starts reader at the word after the opening, and finishes immediately if opening covers the whole question', async () => {
 	const { sitting, weak } = setup();
-	sitting.begin();
 	// 2:2 has waqf at index 3 ("رَيۡبَۛ"), length 7 -> opening is 0..3, reader continues from word 4
 	const aimed = (await sitting.aim(['2:2', '2:3'], { ask: true }))!;
 	expect(aimed.opening).toEqual({ k: '2:2', from: 0, to: 3 });
@@ -172,18 +165,17 @@ test('Ask me opening starts reader at the word after the opening, and finishes i
 });
 
 test('starting a new sitting lets words be missed or known afresh, and taking a slip back removes it from the end list', async () => {
-	const { sitting, recitation, weak } = setup();
+	const { sitting: first, weak, begin } = setup();
 	weak.restore(new Map([['2:58/0', [2, 2, '2026-01-01']]]));
 
-	sitting.begin();
-	await sitting.aim(['2:58']);
-	sitting.heard(words(0, 1)); // eases 2 -> 1 in sitting 1
+	await first.aim(['2:58']);
+	first.heard(words(0, 1)); // eases 2 -> 1 in sitting 1
 	expect(weak.marks['2:58/0']?.[0]).toBe(1);
-	sitting.heard(words(0, 1)); // already eased this sitting
+	first.heard(words(0, 1)); // already eased this sitting
 	expect(weak.marks['2:58/0']?.[0]).toBe(1);
 
 	// New sitting counts afresh -> can ease 1 -> removed
-	sitting.begin();
+	const { sitting, recitation } = begin();
 	await sitting.aim(['2:58']);
 	sitting.heard(words(0, 1));
 	expect(weak.marks['2:58/0']).toBeUndefined();

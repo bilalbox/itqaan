@@ -1,4 +1,5 @@
 // Listening in murājaʿah over pages that are due: where the reader is taken once a page has been recited.
+import { readFileSync } from 'node:fs';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 const made = vi.hoisted(() => ({
@@ -6,8 +7,6 @@ const made = vi.hoisted(() => ({
 	round: 0,
 	gone: [] as number[],
 	turned: 0,
-	next: null as number | null,
-	route: null as number[] | null,
 }));
 vi.mock('../../src/listen/listener.ts', () => ({
 	Listener: class {
@@ -53,35 +52,30 @@ vi.mock('../../src/lib/qari.svelte.ts', () => ({
 }));
 vi.mock('../../src/lib/pager.ts', () => ({
 	open: () => [9],
-	beside: () => 10,
+	isNext: (p: number) => p === 10,
 	goPage: (p: number) => made.gone.push(p),
-}));
-vi.mock('../../src/lib/planning.svelte.ts', () => ({
-	planning: {
-		get route() {
-			return made.route;
-		},
-		after: () => made.next,
-	},
 }));
 vi.mock('../../src/lib/turn.ts', () => ({ onRest() {}, turn: () => made.turned++ }));
 vi.mock('../../src/lib/view.ts', () => ({ ayat: () => ['9:1'], explain() {} }));
 vi.mock('../../src/lib/menu.svelte.ts', () => ({ dismiss() {} }));
 vi.mock('../../src/lib/recordings.ts', () => ({ keepAhead: async () => {} }));
 vi.stubGlobal('fetch', async (url: string) => {
+	if (url.endsWith('index.json')) return new Response(readFileSync('public/data/index.json'));
 	const p = Number(/p(\d+)\.json/.exec(url)?.[1]);
 	return Response.json({ v: { [`${p}:1`]: { w: [{ t: 'a' }], mt: [] } } });
 });
 
+await (await import('../../src/lib/data.ts')).loadIndex();
 const { listen, quiet } = await import('../../src/lib/listen.svelte.ts');
-const { recitation } = await import('../../src/lib/recitation.ts');
+const { reciting } = await import('../../src/lib/reciting.ts');
 const { prefs } = await import('../../src/lib/prefs.svelte.ts');
 const { ui } = await import('../../src/lib/ui.svelte.ts');
 
 /** the page's one word is recited, or the next page's */
-async function say(i = 0) {
+async function say(i = 0, route?: number[], next: number | null = null) {
 	vi.useRealTimers();
-	recitation.begin();
+	reciting.begin(route);
+	vi.spyOn(reciting, 'after').mockReturnValue(next);
 	await listen();
 	vi.useFakeTimers();
 	made.heard([{ type: 'word', i }], made.round);
@@ -92,7 +86,7 @@ async function say(i = 0) {
 	return tip;
 }
 beforeEach(() => {
-	Object.assign(made, { gone: [], turned: 0, next: null, route: null });
+	Object.assign(made, { gone: [], turned: 0 });
 	ui.mode = 'review';
 	prefs.page = 9;
 });
@@ -102,22 +96,18 @@ test('outside the plan the page turns', async () => {
 	expect([made.turned, made.gone]).toEqual([1, []]);
 });
 test('it turns when the next page is the one that is due', async () => {
-	Object.assign(made, { route: [9, 10], next: 10 });
-	await say();
+	await say(0, [9, 10], 10);
 	expect([made.turned, made.gone]).toEqual([1, []]);
 });
 test('a page further off is gone to', async () => {
-	Object.assign(made, { route: [9, 590], next: 590 });
-	await say();
+	await say(0, [9, 590], 590);
 	expect([made.turned, made.gone]).toEqual([0, [590]]);
 });
 test('after the last one it stays, and says so', async () => {
-	Object.assign(made, { route: [9], next: null });
-	expect(await say()).toContain('إنهاء');
+	expect(await say(0, [9])).toContain('إنهاء');
 	expect([made.turned, made.gone]).toEqual([0, []]);
 });
 test('a reader who goes straight on is followed', async () => {
-	Object.assign(made, { route: [9, 590], next: 590 });
-	await say(1);
+	await say(1, [9, 590], 590);
 	expect([made.turned, made.gone]).toEqual([1, []]);
 });

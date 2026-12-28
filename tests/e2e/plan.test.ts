@@ -158,6 +158,27 @@ test.describe('on a phone', () => {
 		await expect(line(page)).toHaveText('Today: 1 page left of pages 603–604');
 	});
 
+	test('going home leaves murājaʿah open, and it is asked about once it is over @every', async ({
+		app,
+		page,
+	}) => {
+		await clock(page);
+		await begin(app, planOf([603, 604]));
+		await line(page).click();
+		await page.locator('#plan .main').click();
+		await byHand(app, page, 603);
+		await page.goBack();
+		await expect(line(page), 'it is not over').toHaveText('Today: pages 603–604');
+		await page.goForward();
+		await expect(page.locator('#find')).toBeHidden();
+		await expect(page.locator('.page[data-p="603"] .w').first(), 'still revealed').toBeVisible();
+		await expect(page.locator('.page[data-p="603"] .w.hid')).toHaveCount(0);
+		await page.click('#bar [data-s="0"]');
+		await expect(page.locator('#ending')).toContainText('1 page went well.');
+		await page.locator('#ending .keep').click();
+		await expect(line(page), 'back to the plan').toHaveText('Today: 1 page left of pages 603–604');
+	});
+
 	test('recited elsewhere, all of it or up to a page', async ({ app, page }) => {
 		await begin(app, planOf([600, 601, 602, 603, 604], [590]));
 		await line(page).click();

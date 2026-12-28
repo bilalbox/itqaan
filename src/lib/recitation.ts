@@ -2,9 +2,8 @@
 // reader knows. It draws nothing. Told of a change, paint.ts shows it; told that the reader moved on, the follower is pointed again.
 
 import type { Marked } from '../listen/written.ts';
-import { ayahSize } from './data.ts';
 import type { AyahKey, WordId } from './types.ts';
-import { type Mark, type Weak, weak } from './weak.svelte.ts';
+import type { Mark, Weak } from './weak.svelte.ts';
 
 /** What a slip is about. */
 export type About = 'skip' | 'swap' | 'vowel' | 'letter';
@@ -66,6 +65,14 @@ export function before(a: AyahKey, b: AyahKey): number {
 
 const id = (k: AyahKey, w: number): WordId => `${k}/${w}`;
 
+export interface Telling {
+	/** What a page shows of these ayat may have changed. */
+	changed(ks: Iterable<AyahKey>): void;
+	/** The reader has revealed, hidden or moved on by hand: not told when words were heard. */
+	moved(): void;
+}
+
+/** One recitation, from its beginning on. When it is over, and what comes of it, is for reciting.ts. */
 export class Recitation {
 	#shown = new Set<AyahKey>();
 	#said = new Set<WordId>();
@@ -82,36 +89,24 @@ export class Recitation {
 	#slipped = new Map<WordId, PossibleSlip>();
 	/** when the ayah now being recited was begun */
 	#since = 0;
-	#changes = new Set<(ks?: Iterable<AyahKey>) => void>();
-	#moves = new Set<() => void>();
-	#overs = new Set<() => void>();
+	/** the words whose marks have already moved in this recitation */
+	#counted = new Set<WordId>();
 	#weak: Weak;
 	#size: (k: AyahKey) => number;
+	#tell: Telling;
 	#now: () => number;
 
-	constructor(weak: Weak, size: (k: AyahKey) => number, now = () => performance.now()) {
+	constructor(
+		weak: Weak,
+		size: (k: AyahKey) => number,
+		tell: Telling = { changed() {}, moved() {} },
+		now = () => performance.now(),
+	) {
 		this.#weak = weak;
 		this.#size = size;
+		this.#tell = tell;
 		this.#now = now;
-	}
-
-	/** Told when what a page shows may have changed: in these ayat, or anywhere if none are named. */
-	onChange(f: (ks?: Iterable<AyahKey>) => void) {
-		this.#changes.add(f);
-	}
-	/** Told when the reader has revealed, hidden or moved on by hand: not when words were heard. */
-	onMove(f: () => void) {
-		this.#moves.add(f);
-	}
-	/** Told when a recitation is over, just before it is forgotten. */
-	onOver(f: () => void) {
-		this.#overs.add(f);
-	}
-	#changed(ks?: Iterable<AyahKey>) {
-		for (const f of this.#changes) f(ks);
-	}
-	#moved() {
-		for (const f of this.#moves) f();
+		this.#since = now();
 	}
 
 	isShown = (k: AyahKey) => this.#shown.has(k);
@@ -138,24 +133,10 @@ export class Recitation {
 		return { peeks: [...this.#peeked].filter(here).length, words: slips.size - sounds, sounds };
 	}
 
-	/** Forgets everything, on entering or leaving. */
-	begin() {
-		for (const f of this.#overs) f();
-		this.#recalled.clear();
-		this.#peeked.clear();
-		this.#slipped.clear();
-		this.#shown.clear();
-		this.#said.clear();
-		this.#open.clear();
-		this.#tried.clear();
-		this.#since = this.#now();
-		this.#weak.newSession();
-		this.#changed();
-	}
 	/** The reader moved on: the next ayah is begun from now. */
 	restart() {
 		this.#since = this.#now();
-		this.#moved();
+		this.#tell.moved();
 	}
 	/** The reader reveals an ayah they have recited. It counts if there was time to say it, not when it was tapped straight through. */
 	recited(k: AyahKey) {
@@ -165,16 +146,17 @@ export class Recitation {
 			this.#weak.gotRight(
 				k,
 				Array.from({ length: n }, (_, w) => w),
+				this.#counted,
 			);
 		}
 		this.#shown.add(k);
-		this.#changed([k]);
+		this.#tell.changed([k]);
 		this.restart();
 	}
 	/** Shows ayat, which says nothing about whether they are known. */
 	reveal(ks: AyahKey[]) {
 		for (const k of ks) this.#shown.add(k);
-		this.#changed(ks);
+		this.#tell.changed(ks);
 		this.restart();
 	}
 	/** Hides ayat again: a new attempt at each. */
@@ -184,7 +166,7 @@ export class Recitation {
 			for (const kept of [this.#said, this.#open, this.#tried])
 				for (const x of kept.keys()) if (x.startsWith(`${k}/`)) kept.delete(x);
 		}
-		this.#changed(ks);
+		this.#tell.changed(ks);
 		this.restart();
 	}
 	hideFrom(k: AyahKey) {
@@ -195,13 +177,13 @@ export class Recitation {
 	peek(k: AyahKey, w: number): Missed {
 		this.#peeked.add(id(k, w));
 		const what = this.#miss(k, [w]);
-		this.#changed([k]);
+		this.#tell.changed([k]);
 		return what;
 	}
 	#miss(k: AyahKey, ws: number[]): Missed {
 		const fresh = ws.filter((w) => !this.#tried.has(id(k, w)));
 		for (const w of fresh) this.#tried.add(id(k, w));
-		return this.#weak.missed(k, fresh);
+		return this.#weak.missed(k, fresh, this.#counted);
 	}
 	#question(slip: PossibleSlip) {
 		const words = wordsOf(slip);
@@ -226,7 +208,7 @@ export class Recitation {
 				if (this.#open.delete(x)) {
 					out.right.push(x); // went back and said it right: the line goes, the shading stays
 					this.#slipped.delete(x);
-				} else if (this.isHidden(r.k, r.w)) this.#weak.gotRight(r.k, [r.w]);
+				} else if (this.isHidden(r.k, r.w)) this.#weak.gotRight(r.k, [r.w], this.#counted);
 				this.#said.add(x);
 				continue;
 			}
@@ -248,7 +230,7 @@ export class Recitation {
 			out.first ||= what === 'first';
 		}
 		for (const k of touched) this.#settle(k);
-		this.#changed(touched);
+		this.#tell.changed(touched);
 		return out;
 	}
 	/** Once the end of an ayah is reached its marked gaps are shown; once all its words are, it is revealed. */
@@ -266,7 +248,7 @@ export class Recitation {
 		const slip = this.slipAt(k, w);
 		if (slip) for (const x of wordsOf(slip)) this.#said.add(x);
 		this.#settle(k);
-		this.#changed([k]);
+		this.#tell.changed([k]);
 	}
 	/** Letters and vowels that sounded otherwise, in words already said: known once the ayah is over. */
 	doubted(k: AyahKey, words: { word: number; heard: Marked | null; was: Marked }[]): Heard {
@@ -279,7 +261,7 @@ export class Recitation {
 			k,
 			fresh.map((x) => x.word),
 		);
-		this.#changed([k]);
+		this.#tell.changed([k]);
 		return { slips: fresh.length, first: what === 'first', asked: [], right: [] };
 	}
 	/** "I said it right": as if it was never marked */
@@ -294,8 +276,6 @@ export class Recitation {
 			this.#tried.delete(x);
 		}
 		this.#weak.restore(was);
-		this.#changed([slip.k]);
+		this.#tell.changed([slip.k]);
 	}
 }
-
-export const recitation = new Recitation(weak, ayahSize);

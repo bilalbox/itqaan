@@ -2,29 +2,45 @@
 // look-alike test hides only the words that are easy to swap.
 
 import { pageData, pageOfAyah } from './data.ts';
-import { $, clear, wait } from './dom.ts';
+import { $, clear, els, wait } from './dom.ts';
 import { goHome, openMushaf, openPlan, openUnderVoice } from './home.ts';
 import { t } from './i18n.ts';
 import { quiet, ready } from './listen.svelte.ts';
 import { plain, questions } from './lookalikes.ts';
 import { chooser, dismiss, raiseMenu } from './menu.svelte.ts';
-import { select } from './notes.svelte.ts';
+import { notes, select } from './notes.svelte.ts';
 import { open as onScreen, redraw } from './pager.ts';
 import { repaint } from './paint.ts';
 import type { Firmness } from './passes.ts';
 import { planning } from './planning.svelte.ts';
-import { stop } from './qari.svelte.ts';
-import { before, recitation } from './recitation.ts';
+import { player, stop } from './qari.svelte.ts';
+import { before } from './recitation.ts';
+import { reciting } from './reciting.ts';
 import { close, open } from './surface.ts';
 import { onTo, turn, visit } from './turn.ts';
-import type { Place } from './types.ts';
+import type { Place, WordId } from './types.ts';
 import { hideTip, results, showTip, ui } from './ui.svelte.ts';
 import { ayat, explain, inSight, point } from './view.ts';
 import { voice } from './voice.svelte.ts';
 import { weak } from './weak.svelte.ts';
 
 let tipped = false;
-export function setMode(mode: typeof ui.mode) {
+/** Is the bare page before the reader, and nothing else? A question that comes a moment late does not interrupt. */
+const bare = () =>
+	ui.mode === 'read' &&
+	!document.hidden &&
+	!ui.finding &&
+	!ui.strip &&
+	!planning.screen &&
+	!planning.asking &&
+	!voice.open &&
+	!chooser.now &&
+	!notes.sel &&
+	!player.k &&
+	!player.prompting &&
+	!els.settings.open;
+/** route: the pages to go through, if it is begun from the plan */
+export function setMode(mode: typeof ui.mode, route: readonly number[] | null = null) {
 	voice.abandon();
 	close();
 	quiet();
@@ -32,11 +48,10 @@ export function setMode(mode: typeof ui.mode) {
 	dismiss();
 	ui.mode = mode;
 	ui.strip = false;
-	planning.route = null;
-	if (mode !== 'read') planning.fromPlan = false;
 	hideTip();
 	if (mode === 'test') {
 		results.clear();
+		counted.clear();
 		wrong.clear();
 	}
 	if (mode === 'review') {
@@ -44,24 +59,22 @@ export function setMode(mode: typeof ui.mode) {
 		if (!tipped) showTip(t().tip, 6000);
 		tipped = true;
 	}
-	recitation.begin();
+	if (mode === 'read') reciting.end({ back: !!reciting.route, free: bare });
+	else reciting.begin(route);
 	redraw();
-	if (mode === 'read') planning.ask();
 }
 
 // ---------------------------------------------------------------- what is due
 /** The line on home and in the settings: first how the last pages went, if that was not said yet, then today. */
 export function openToday() {
 	if (ui.mode !== 'read') setMode('read');
-	planning.ask();
+	if (!planning.asking) planning.ask();
 	if (!planning.asking) openPlan(planning.plan ? 'today' : 'setup');
 }
 /** Murājaʿah over these pages: + leads from one to the next, wherever they are. */
 export function recite(pages: number[]) {
 	openMushaf();
-	setMode('review');
-	planning.route = pages;
-	planning.fromPlan = true;
+	setMode('review', pages);
 	visit(pages[0]);
 }
 /** The same without the page, in Voice mode: as many of them as follow one another. */
@@ -71,12 +84,10 @@ export function reciteAloud(pages: number[]) {
 	openUnderVoice();
 	visit(from);
 	voice.enter({ unit: 'page', from, to, a0: 1, a1: 1 });
-	planning.fromPlan = true;
 }
 /** The reader has said how it went. */
 export function keepPasses(firmness: ReadonlyMap<number, Firmness>) {
-	const back = planning.fromPlan && !ui.finding;
-	planning.fromPlan = false;
+	const back = planning.back && !ui.finding;
 	planning.keep(firmness);
 	if (back) goHome();
 }
@@ -86,7 +97,7 @@ const peeks = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 /** Shows a word for two seconds, then hides it again. */
 export function peek(el: HTMLElement) {
 	hideTip();
-	explain(recitation.peek(el.dataset.k!, Number(el.dataset.w)) === 'first');
+	explain(reciting.now.peek(el.dataset.k!, Number(el.dataset.w)) === 'first');
 	el.classList.add('peek');
 	clearTimeout(peeks.get(el));
 	peeks.set(
@@ -104,29 +115,29 @@ export function step(by: 1 | -1) {
 	hideTip();
 	const ks = inSight();
 	if (by > 0) {
-		const { route } = planning;
+		const { route } = reciting;
 		// in an open book the page beside one that is due may not be
 		const here = route?.filter((p) => onScreen().includes(p));
 		const asked = (x: string) => !here?.length || here.includes(pageOfAyah(x));
-		const k = ks.filter(asked).find((x) => !recitation.isShown(x));
-		if (k) return recitation.recited(k);
+		const k = ks.filter(asked).find((x) => !reciting.now.isShown(x));
+		if (k) return reciting.now.recited(k);
 		if (ks.filter(asked).length < ayat().filter(asked).length) return;
 		if (route) {
-			const next = planning.after(onScreen());
+			const next = reciting.after(onScreen());
 			if (!next) return setMode('read');
 			onTo(next);
 		} else turn(1);
-		recitation.restart();
+		reciting.now.restart();
 	} else {
-		const k = ks.findLast(recitation.isShown);
-		if (k) recitation.hide([k]);
+		const k = ks.findLast(reciting.now.isShown);
+		if (k) reciting.now.hide([k]);
 	}
 }
 /** an ayah's number was tapped */
 export function toggleAyah(k: string) {
 	hideTip();
-	if (recitation.isShown(k)) recitation.hide([k]);
-	else recitation.recited(k);
+	if (reciting.now.isShown(k)) reciting.now.hide([k]);
+	else reciting.now.recited(k);
 }
 function clearForMenu(el: HTMLElement) {
 	close();
@@ -142,24 +153,24 @@ export function revealMenu(el: HTMLElement) {
 }
 export function revealTo(k: string) {
 	dismiss();
-	recitation.reveal(ayat().filter((x) => before(x, k) <= 0));
+	reciting.now.reveal(ayat().filter((x) => before(x, k) <= 0));
 }
 export function hideFrom(k: string) {
 	dismiss();
-	recitation.hideFrom(k);
+	reciting.now.hideFrom(k);
 }
 
 // ---------------------------------------------------------------- a possible slip is a question, not a verdict
 export async function slipMenu(el: HTMLElement) {
 	const k = el.dataset.k!;
 	const at = Number(el.dataset.w);
-	const slip = recitation.slipAt(k, at);
+	const slip = reciting.now.slipAt(k, at);
 	if (!slip) return;
 	const { v } = await pageData(Number(el.closest<HTMLElement>('.page')!.dataset.p));
-	if (recitation.slipAt(k, at) !== slip || !el.isConnected) return; // put right meanwhile
+	if (reciting.now.slipAt(k, at) !== slip || !el.isConnected) return; // put right meanwhile
 	const words = v[k].w.slice(slip.from, slip.to + 1);
 	const here = words.map((x) => x.t).join(' ');
-	if (recitation.isHidden(k, at)) recitation.uncover(k, at); // a gap: tapping it shows the word
+	if (reciting.now.isHidden(k, at)) reciting.now.uncover(k, at); // a gap: tapping it shows the word
 	clearForMenu(el);
 	const rule = !!slip.alt && v[k].mt.some((m) => m.i === slip.from);
 	raiseMenu({ kind: 'slip', el, slip, here, rule });
@@ -169,12 +180,14 @@ export function takeBack() {
 	const menu = chooser.now;
 	if (menu?.kind !== 'slip') return;
 	dismiss();
-	recitation.takeBack(menu.slip);
+	reciting.now.takeBack(menu.slip);
 }
 
 // ---------------------------------------------------------------- the look-alike test
 /** words already marked by a wrong answer in this test: two look-alikes may share one */
 const wrong = new Set<string>();
+/** and those whose marks have moved in it */
+const counted = new Set<WordId>();
 const shuffled = <T>(xs: T[]) =>
 	xs
 		.map((x) => ({ x, at: Math.random() }))
@@ -200,11 +213,11 @@ export async function answer(r: Place) {
 	chooser.now = { ...menu, picked: r };
 	const right = plain(r) === plain(menu.q.m.here);
 	results.set(`${menu.k}/${menu.q.m.i}`, right ? 'kept' : 'wrong');
-	if (right) weak.gotRight(menu.k, menu.q.span);
+	if (right) weak.gotRight(menu.k, menu.q.span, counted);
 	else {
 		const fresh = menu.q.span.filter((w) => !wrong.has(`${menu.k}/${w}`));
 		for (const w of fresh) wrong.add(`${menu.k}/${w}`);
-		explain(weak.missed(menu.k, fresh) === 'first');
+		explain(weak.missed(menu.k, fresh, counted) === 'first');
 	}
 	void repaint();
 	if (!right) return;

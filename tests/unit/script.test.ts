@@ -22,7 +22,6 @@ function begin() {
 	const slow = new Map<number, () => void>();
 	const size = (k: string) => [...pages.values()].find((d) => d.v[k])!.v[k].w.length;
 	const recitation = new Recitation(new Weak(), size);
-	recitation.begin();
 	const script = new Script(
 		async (p) => {
 			if (off.has(p)) throw Error('offline');

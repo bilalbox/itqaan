@@ -1,19 +1,17 @@
 // The plan as the app keeps it: what is due today, the pages that were recited and wait to be called firm, shaky or weak, and which
 // of its screens is open. The rules are in plan.ts and passes.ts.
-import { ayatOf } from './data.ts';
 import { Kept } from './kept.svelte.ts';
 import {
 	dayOf,
 	type Firmness,
 	type Pages,
-	passesIn,
+	type Recited,
 	readWaiting,
 	type Waiting,
 	waitingWith,
 } from './passes.ts';
 import { type Due, dueOn, onDay, packPlan, portionOf, readPlan, recited, setUp } from './plan.ts';
 import { PAGES } from './prefs.svelte.ts';
-import { recitation } from './recitation.ts';
 
 const KEY = 'itqaan-plan';
 const WAITING = 'itqaan-recited';
@@ -42,44 +40,32 @@ class Planning {
 	/** the reader is being asked how firm those were. No longer once they have said so in another tab. */
 	asking = $derived(this.#asks && this.asked.length > 0);
 	screen = $state<PlanScreen | null>(null);
-	/** the pages being recited because they are due: + leads from one to the next, wherever they are */
-	route: number[] | null = null;
-	/** recited from the plan: once it is over the reader goes back to it */
-	fromPlan = false;
-
-	constructor() {
-		recitation.onOver(() => {
-			this.goesOn();
-			this.#wait(this.#recited());
-		});
-	}
+	/** they were recited from the plan, and the reader goes back to it once they have answered */
+	back = false;
 
 	/** A new day may have come. */
 	look() {
 		this.today = dayOf(new Date());
 	}
-	#wait(more: Waiting[]) {
-		if (more.length) this.#waits.change((xs) => waitingWith(xs, more));
-	}
-	/** The pages of the recitation going on that are in the plan and were recited to their end. */
-	#recited(): Waiting[] {
+	/** These pages were recited today. Those of them that are in the plan wait to be asked about, and are returned. */
+	wait(recited: readonly Recited[]): Waiting[] {
 		const { plan } = this;
-		if (!plan) return [];
 		const day = dayOf(new Date());
-		return passesIn(recitation).flatMap((x) => (plan.pages[x.p] ? { ...x, day } : []));
+		const more = recited.flatMap((x) => (plan?.pages[x.p] ? { ...x, day } : []));
+		if (more.length) this.#waits.change((xs) => waitingWith(xs, more));
+		return more;
 	}
 	/** the pages kept by secure(), as they are kept, each with what waited of it before */
 	#secured = new Map<number, { now: string; had?: Waiting }>();
-	/** The page may never be seen again: what has been recited so far is not to be lost with it. */
-	secure() {
+	/** Has these pages wait although their recitation is not over, or not judged: itqaan may never be seen again. */
+	secure(recited: readonly Recited[]) {
 		this.goesOn();
-		const more = this.#recited();
 		const had = new Map(this.waiting.map((x) => [x.p, x]));
-		this.#wait(more);
+		const more = this.wait(recited);
 		const now = new Map(this.waiting.map((x) => [x.p, x]));
 		for (const { p } of more) this.#secured.set(p, { now: JSON.stringify(now.get(p)), had: had.get(p) });
 	}
-	/** It is seen again, and the recitation is not over: what was secured does not wait yet, or it would count twice. */
+	/** It is seen again, or the recitation is over: what was secured does not wait yet, or it would count twice. */
 	goesOn() {
 		const secured = new Map(this.#secured);
 		this.#secured.clear();
@@ -93,16 +79,17 @@ class Planning {
 	}
 
 	// ---------------------------------------------------------------- how it went
-	/** A recitation is over: asks how firm its pages were, if any was recited. */
-	ask() {
+	/** Asks how firm the pages were that wait, if there are any. */
+	ask(back = false) {
 		this.#elsewhere = null;
+		this.back = back;
 		this.#asks = this.waiting.length > 0;
-		if (!this.#asks) this.fromPlan = false;
 	}
 	/** Recited in ṣalāh, or to a teacher: all that is due, until the reader says how far. */
 	elsewhere() {
 		this.look();
 		const misses = { peeks: 0, words: 0, sounds: 0 };
+		this.back = false;
 		this.#elsewhere = this.pages.map((p) => ({ p, day: this.today, how: 'elsewhere', misses }));
 		this.#asks = true;
 	}
@@ -125,16 +112,6 @@ class Planning {
 	later() {
 		this.#asks = false;
 		this.#elsewhere = null;
-		this.fromPlan = false;
-	}
-
-	// ---------------------------------------------------------------- the pages to recite
-	/** Where + leads from these pages: the next one that is due and still hidden, or null when there is none. */
-	after(open: readonly number[]): number | null {
-		const route = this.route ?? [];
-		const left = (p: number) => !open.includes(p) && !ayatOf(p).every(recitation.isShown);
-		const at = Math.max(...open.map((p) => route.indexOf(p)));
-		return route.slice(at + 1).find(left) ?? route.find(left) ?? null;
 	}
 
 	// ---------------------------------------------------------------- setting up

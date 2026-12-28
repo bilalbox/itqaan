@@ -24,6 +24,7 @@ import { inPocket } from './lib/pocket.ts';
 import { onChosen, prefs } from './lib/prefs.svelte.ts';
 import { handlePresses } from './lib/press.ts';
 import { player, stop } from './lib/qari.svelte.ts';
+import { reciting } from './lib/reciting.ts';
 import { setMode, step } from './lib/review.ts';
 import { close } from './lib/surface.ts';
 import { applyTheme, onNight } from './lib/theme.ts';
@@ -113,14 +114,14 @@ function onresize() {
 <svelte:document
 	onvisibilitychange={() => {
 		if (!document.hidden) {
-			planning.goesOn();
+			reciting.seen();
 			keepLit();
 			update.look();
 			voice.onSeen();
 			planning.look();
 			return;
 		}
-		planning.secure();
+		reciting.hidden();
 		if (!inPocket()) {
 			quiet(); // a browser is not to listen from the background, and would hear nothing
 			voice.onHidden();

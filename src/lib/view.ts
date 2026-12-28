@@ -5,7 +5,7 @@ import { t } from './i18n.ts';
 import { isDrawn, open, pageEl } from './pager.ts';
 import { paintWords, repaint } from './paint.ts';
 import { prefs } from './prefs.svelte.ts';
-import { recitation } from './recitation.ts';
+import { reciting } from './reciting.ts';
 import type { AyahKey } from './types.ts';
 import { type Arrival, pointed, showTip, ui } from './ui.svelte.ts';
 
@@ -25,9 +25,9 @@ export function refresh(ks?: Iterable<AyahKey>) {
 			const p = pageOfAyah(k); // an ayah is on one page
 			if (isDrawn(p)) paintWords($$(`.w[data-k="${k}"]`, pageEl(p)));
 		}
-	ui.canHide = ui.mode === 'review' && inSight().some(recitation.isShown);
+	ui.canHide = ui.mode === 'review' && inSight().some(reciting.now.isShown);
 }
-recitation.onChange(refresh);
+reciting.onChange(refresh);
 
 /** Points out words until something else is pointed out, or nothing (null). */
 export function point(at: Arrival | null) {

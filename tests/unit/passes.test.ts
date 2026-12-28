@@ -32,9 +32,9 @@ function begin() {
 	const r = new Recitation(
 		weak,
 		() => 3,
+		undefined,
 		() => time,
 	);
-	r.begin();
 	const wait = () => {
 		time += 5000;
 	};
@@ -59,8 +59,6 @@ test('a page counts once every ayah of it was recited, heard or by hand', () => 
 		[NEXT, 'hand'],
 		[P, 'heard'],
 	]);
-	x.r.begin();
-	expect(x.passes()).toEqual([]);
 });
 
 test('what was only revealed, tapped straight through, or said over a revealed page does not', () => {
@@ -173,16 +171,4 @@ test('a page that waits is asked about once, with all that was missed on it', ()
 	expect(readWaiting(JSON.stringify(all), 604)).toEqual(all);
 	for (const bad of [null, '{', '{}', 'null', '[1,null,{"p":0},{"p":3,"day":4,"how":"told"}]'])
 		expect(readWaiting(bad, 604)).toEqual([]);
-});
-
-test('a recitation that is over is told of before it is forgotten', () => {
-	const x = begin();
-	let seen = 0;
-	x.r.onOver(() => {
-		seen = x.passes().length;
-	});
-	for (const k of ks) x.say(k);
-	x.r.begin();
-	expect(seen).toBe(1);
-	expect(x.passes()).toEqual([]);
 });
