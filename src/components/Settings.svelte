@@ -6,7 +6,8 @@ import { by, t, words } from '../lib/i18n.ts';
 import { mushaf, offline, recitations } from '../lib/offline.svelte.ts';
 import { redraw } from '../lib/pager.ts';
 import { repaint } from '../lib/paint.ts';
-import { APP, appOffer } from '../lib/pocket.ts';
+import { planning } from '../lib/planning.svelte.ts';
+import { APP, appOffer, appVersion } from '../lib/pocket.ts';
 import { type Cues, PAGES, prefs, save } from '../lib/prefs.svelte.ts';
 import { prime, stop } from '../lib/qari.svelte.ts';
 import { QARIS, type Qari } from '../lib/qaris.ts';
@@ -33,6 +34,9 @@ const langs: [Lang, string][] = [
 ];
 const app = appOffer();
 let copied = $state<boolean | null>(null);
+let planSure = $state(false); // so does clearing the plan
+let replacing = $state(false); // and so does taking another in its place
+let planNote = $state('');
 let sure = $state(false); // clearing cannot be undone, so it takes two taps
 
 const awayNote = $derived(noteOf(mushaf, t().awayAll, t().awayHint(prefs.tajwid ? 175 : 125)));
@@ -62,6 +66,26 @@ async function remove() {
 	removing = false;
 	stop();
 	await recitation.remove();
+}
+
+function savePlan() {
+	const a = document.createElement('a');
+	a.href = URL.createObjectURL(new Blob([planning.file()], { type: 'application/json' }));
+	a.download = `itqaan-plan-${new Date().toLocaleDateString('en-CA')}.json`;
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
+async function openPlanFile(e: Event & { currentTarget: HTMLInputElement }) {
+	const input = e.currentTarget;
+	const file = input.files?.[0];
+	if (!file) return;
+	planNote = planning.take(await file.text()) ? t().plan.taken : t().plan.badFile;
+	input.value = '';
+	replacing = false;
+}
+function clearPlan() {
+	if (planSure) planning.clear();
+	planSure = !planSure;
 }
 
 async function speak(lang: Lang) {
@@ -119,6 +143,9 @@ function clear() {
 	onclose={() => {
 		credits = false;
 		sure = false;
+		planSure = false;
+		planNote = '';
+		replacing = false;
 		removing = false;
 	}}
 	{@attach outside}
@@ -167,6 +194,20 @@ function clear() {
 			<span>{weak.count ? words(weak.count) : t().none}</span>
 			{#if weak.count}<button type="button" data-clear onclick={clear}>{sure ? t().sure : t().clear}</button>{/if}
 		</p>
+		<!-- the Android app can neither save a file nor open one -->
+		{#if planning.plan || appVersion() === null}
+			<div class="row tall" id="plan-file">
+				<span>{t().plan.file}<small class="hint" role="status">{planNote || (appVersion() === null ? t().plan.fileHint : '')}</small></span>
+				<span class="acts">
+					{#if appVersion() === null}
+						{#if planning.plan}<button type="button" class="act" onclick={savePlan}>{t().plan.saveFile}</button>{/if}
+						{#if planning.plan && !replacing}<button type="button" class="act" onclick={() => (replacing = true)}>{t().plan.openFile}</button>
+						{:else}<label class="act"><input type="file" accept=".json,application/json" onchange={openPlanFile} />{planning.plan ? t().plan.replaces : t().plan.openFile}</label>{/if}
+					{/if}
+					{#if planning.plan}<button type="button" class="act" onclick={clearPlan}>{planSure ? t().sure : t().plan.clear}</button>{/if}
+				</span>
+			</div>
+		{/if}
 		<div class="row tall" role="radiogroup" aria-labelledby="qari-label">
 			<span id="qari-label">{t().qari}</span>
 			<div class="seg pairs">

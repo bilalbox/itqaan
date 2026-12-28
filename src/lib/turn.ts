@@ -2,7 +2,7 @@
 import { $, wait } from './dom.ts';
 import { dismiss } from './menu.svelte.ts';
 import { notes } from './notes.svelte.ts';
-import { beside, fill, goPage, pageEl, settled } from './pager.ts';
+import { beside, fill, goPage, pageEl, settled, open as shown } from './pager.ts';
 import { recitation } from './recitation.ts';
 import { close, open } from './surface.ts';
 import type { AyahKey, Place } from './types.ts';
@@ -15,6 +15,14 @@ export function turn(by: 1 | -1) {
 	if (p === null) return;
 	close();
 	goPage(p, true);
+}
+
+/** To a page that may be far off: turned to if it is the next one, and gone to otherwise. */
+export function onTo(p: number) {
+	close();
+	const next = beside(1);
+	if (next !== null && p >= next && p < next + shown().length) turn(1);
+	else goPage(p);
 }
 
 const settling = new Set<() => void>();

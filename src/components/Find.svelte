@@ -2,10 +2,13 @@
 import { tick } from 'svelte';
 import { mushafIndex, mushafText } from '../lib/data.ts';
 import { $ as at, els } from '../lib/dom.ts';
+import { dueLine } from '../lib/due.ts';
 import { type Found, pageOf, places, search, type Text } from '../lib/find.ts';
 import { openMushaf } from '../lib/home.ts';
-import { by, num, refOf, suraName, t } from '../lib/i18n.ts';
+import { by, num, pagesN, refOf, suraName, t } from '../lib/i18n.ts';
+import { planning } from '../lib/planning.svelte.ts';
 import { prefs } from '../lib/prefs.svelte.ts';
+import { openToday } from '../lib/review.ts';
 import { visit } from '../lib/turn.ts';
 import { ui } from '../lib/ui.svelte.ts';
 import Gear from './Gear.svelte';
@@ -81,6 +84,7 @@ function fit(home: HTMLElement) {
 <section
 	id="find"
 	hidden={!ui.finding}
+	inert={!!planning.screen || planning.asking}
 	aria-label={t().find}
 	lang={prefs.lang}
 	dir={by('rtl', 'ltr')}
@@ -112,6 +116,11 @@ function fit(home: HTMLElement) {
 	<!-- where the reader left off -->
 	<button class="resume" onclick={openMushaf}>
 		<span>{t().book}</span><small>{suraName(index.pages[prefs.page - 1].s)} · {t().page(prefs.page)}</small><Icon name="next" />
+	</button>
+	<button class={['today', { over: planning.plan && !planning.pages.length && !planning.waiting.length }]} onclick={openToday}>
+		<span
+			>{#if planning.waiting.length}{t().plan.waits(pagesN(planning.waiting.length))}{:else if planning.plan}{dueLine()}{:else}{t().plan.set}{/if}</span
+		><Icon name="next" />
 	</button>
 	<div class="list" tabindex="-1" bind:this={list}>
 		{#if ui.finding}

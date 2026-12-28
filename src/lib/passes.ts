@@ -25,10 +25,10 @@ export interface PageRecord {
 }
 /** The pages the reader has memorised. */
 export type Pages = Record<number, PageRecord>;
-/** A page recited from memory in a recitation that is over, and what was missed on it. */
+/** A page recited from memory, and what was missed on it. It is a pass once the reader has said how firm it was. */
 export interface Recited {
 	p: number;
-	how: Recalled;
+	how: How;
 	misses: Misses;
 }
 
@@ -54,6 +54,37 @@ export function passesIn(
 		out.push({ p, how: ks.some((k) => r.recalled(k) === 'heard') ? 'heard' : 'hand', misses: r.misses(ks) });
 	}
 	return out;
+}
+
+/** Pages recited on a day, waiting for the reader to say how firm they were. */
+export type Waiting = Recited & { day: Day };
+/** Adds more to those that wait. A page recited twice is asked about once, with all that was missed on it. */
+export function waitingWith(waiting: readonly Waiting[], more: readonly Waiting[]): Waiting[] {
+	const out = new Map(waiting.map((x) => [x.p, x]));
+	for (const x of more) {
+		const had = out.get(x.p)?.misses ?? { peeks: 0, words: 0, sounds: 0 };
+		const { peeks, words, sounds } = x.misses;
+		out.set(x.p, {
+			...x,
+			misses: { peeks: had.peeks + peeks, words: had.words + words, sounds: had.sounds + sounds },
+		});
+	}
+	return [...out.values()];
+}
+export function readWaiting(text: string | null, last: number): Waiting[] {
+	let kept: unknown;
+	try {
+		kept = JSON.parse(text ?? '[]');
+	} catch {}
+	if (!Array.isArray(kept)) return [];
+	const count = (v: unknown) => (Number.isInteger(v) && Number(v) > 0 ? Number(v) : 0);
+	return kept.flatMap((x): Waiting[] => {
+		if (!x || !Number.isInteger(x.p) || x.p < 1 || x.p > last || !isDay(x.day) || !HOWS.includes(x.how))
+			return [];
+		const m = x.misses ?? {};
+		const misses = { peeks: count(m.peeks), words: count(m.words), sounds: count(m.sounds) };
+		return [{ p: x.p, day: x.day, how: x.how, misses }];
+	});
 }
 
 /**

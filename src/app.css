@@ -1346,11 +1346,33 @@ quranlab-sharing-settings {
 	color: var(--here);
 	font-size: 0.9375rem;
 }
+label.act {
+	display: inline-flex;
+	align-items: center;
+	text-align: end;
+	cursor: pointer;
+}
+label.act input {
+	position: absolute;
+	width: 1px;
+	opacity: 0;
+}
+label.act:has(:focus-visible) {
+	outline: 2px solid var(--here);
+	outline-offset: 2px;
+	border-radius: 6px;
+}
 a.act {
 	display: inline-flex;
 	align-items: center;
 	text-decoration: none;
 }
+#plan-file .acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 18px;
+}
+#plan-file small,
 #away small,
 #recited small,
 #app-offer small {
@@ -1398,6 +1420,30 @@ a.act {
 	font-size: 0.875rem;
 }
 [dir="ltr"] > .resume svg {
+	rotate: 180deg;
+}
+/* the review plan: one quiet line */
+#find .today {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 48px;
+	margin: 0 8px;
+	padding: 4px 12px;
+	border-bottom: 1px solid var(--line);
+	text-align: start;
+}
+#find .today span {
+	flex: 1;
+}
+#find .today svg {
+	color: var(--soft);
+}
+#find .today.over {
+	color: var(--soft);
+}
+[dir="ltr"] > .today svg {
 	rotate: 180deg;
 }
 #find form {

@@ -132,7 +132,8 @@ test('changing the plan keeps what is known, and goes on from the same page', ()
 	expect(next.pages[200].back).toEqual({ step: 0, due: D + 6 });
 	const same = setUp(known(upTo(604)), 30, D + 5, plan, idx);
 	expect(due(same, D + 5)).toEqual(due(plan, D + 5));
-	expect(portionOf(same, idx)).toEqual(portionOf(plan, idx));
+	expect(portionOf(plan, idx)[0]).toBe(102);
+	expect(portionOf(same, idx)[0], 'what was recited before is not of it').toBe(104);
 });
 
 test('a plan changed to end before the page the reader had come to begins again', () => {

@@ -72,6 +72,7 @@ export class Recitation {
 	#since = 0;
 	#changes = new Set<(ks?: Iterable<AyahKey>) => void>();
 	#moves = new Set<() => void>();
+	#overs = new Set<() => void>();
 	#weak: Weak;
 	#size: (k: AyahKey) => number;
 	#now: () => number;
@@ -89,6 +90,10 @@ export class Recitation {
 	/** Told when the reader has revealed, hidden or moved on by hand: not when words were heard. */
 	onMove(f: () => void) {
 		this.#moves.add(f);
+	}
+	/** Told when a recitation is over, just before it is forgotten. */
+	onOver(f: () => void) {
+		this.#overs.add(f);
 	}
 	#changed(ks?: Iterable<AyahKey>) {
 		for (const f of this.#changes) f(ks);
@@ -130,6 +135,7 @@ export class Recitation {
 
 	/** Forgets everything, on entering or leaving. */
 	begin() {
+		for (const f of this.#overs) f();
 		this.#recalled.clear();
 		this.#peeked.clear();
 		this.#slipped.clear();

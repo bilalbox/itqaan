@@ -9,6 +9,8 @@ Any ayah can be played on from, recited by Ibrahim al-Akhdar, Mahmoud Khalil al-
 
 Voice mode puts the page away. Choose a stretch by juzʾ, ḥizb, page, or surah and ayah, then hear a reciter through it, recite it from memory, or be asked from it as in a competition: the reciter opens at a place you don't know beforehand, and you go on. What may have been a slip is listed at the end, and each opens on the page.
 
+A review plan says what to recite each day, for those who have memorised much or all of the Qurʾān. Say what you know and how often you go through it, a juzʾ a day unless you choose otherwise, and home tells you what is due. When you finish, you say in one go which pages were shaky or weak: a weak page comes back after 1, 3 and 7 days, and the rest wait for their turn. A map shows every page, how lately you recited it and where it is weak. The plan stays on your device, and can be saved to a file. Why it works so: [ADR 2](docs/adr/0002-rotation-with-early-returns.md).
+
 Itqaan helps you review. It does not replace learning and reviewing with a certified teacher, and its automatic checks can be wrong.
 
 All 604 pages of the Madīnah muṣḥaf are here. It opens where you left it, and going back from a page leads home, to the search. Search goes to a sura, a page, an ayah (2:255) or the words of one, typed in today's spelling. The interface is in Arabic, English and Indonesian. Pages you have opened work offline, and the settings can download the rest.
@@ -30,7 +32,7 @@ The tests that listen use the real model, and recordings that are not ours to pu
 
 | | |
 |---|---|
-| `src/lib/` | the muṣḥaf itself: pages, gestures, review, missed words. `layout.ts` decides how a page is set. `voice.svelte.ts` is Voice mode, `sitting.ts` what it asks of the reader, and `microphone.ts` and `hearing.ts` what it shares with murājaʿah |
+| `src/lib/` | the muṣḥaf itself: pages, gestures, review, missed words. `plan.ts` and `passes.ts` are the rules of the review plan, and `planning.svelte.ts` keeps it. `layout.ts` decides how a page is set. `voice.svelte.ts` is Voice mode, `sitting.ts` what it asks of the reader, and `microphone.ts` and `hearing.ts` what it shares with murājaʿah |
 | `src/components/` | the notes, menus and settings, in Svelte |
 | `src/listen/` | following a recitation and pointing out possible slips. How it was measured: [research/recitation](research/recitation/README.md) |
 | `android/` | the Android app: the site, and listening while the phone is locked. `src/lib/pocket.ts` is its other half |

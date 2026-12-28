@@ -10,7 +10,10 @@ import {
 	packPages,
 	passesIn,
 	readPages,
+	readWaiting,
 	suggest,
+	type Waiting,
+	waitingWith,
 	withPass,
 } from '../../src/lib/passes.ts';
 import { Recitation, type Report } from '../../src/lib/recitation.ts';
@@ -156,4 +159,30 @@ test('what makes no sense in what was kept is left out', () => {
 test("a day is the reader's own, from midnight to midnight", () => {
 	expect(dayOf(new Date(2026, 11, 28, 0, 1))).toBe(dayOf(new Date(2026, 11, 28, 23, 59)));
 	expect(dayOf(new Date(2026, 11, 29, 0, 1)) - dayOf(new Date(2026, 11, 28, 23, 59))).toBe(1);
+});
+
+test('a page that waits is asked about once, with all that was missed on it', () => {
+	const x = (p: number, peeks: number, day = 5): Waiting => ({
+		p,
+		day,
+		how: 'heard',
+		misses: { peeks, words: 1, sounds: 0 },
+	});
+	const all = waitingWith([x(3, 1), x(4, 0)], [x(3, 2, 6)]);
+	expect(all).toEqual([{ ...x(3, 3, 6), misses: { peeks: 3, words: 2, sounds: 0 } }, x(4, 0)]);
+	expect(readWaiting(JSON.stringify(all), 604)).toEqual(all);
+	for (const bad of [null, '{', '{}', 'null', '[1,null,{"p":0},{"p":3,"day":4,"how":"told"}]'])
+		expect(readWaiting(bad, 604)).toEqual([]);
+});
+
+test('a recitation that is over is told of before it is forgotten', () => {
+	const x = begin();
+	let seen = 0;
+	x.r.onOver(() => {
+		seen = x.passes().length;
+	});
+	for (const k of ks) x.say(k);
+	x.r.begin();
+	expect(seen).toBe(1);
+	expect(x.passes()).toEqual([]);
 });

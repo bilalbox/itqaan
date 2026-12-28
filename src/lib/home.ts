@@ -1,19 +1,23 @@
-// Three places: home, which is the search, the mushaf opened from it, and Voice mode over the mushaf. In the browser's history each
-// stands on top of the one before, so that the back button or gesture leads from one to the other, and from home out of itqaan.
+// Home, which is the search, the mushaf opened from it, and Voice mode over the mushaf. In the browser's history each stands on top
+// of the one before, so that the back button or gesture leads from one to the other, and from home out of itqaan. The screens of the
+// review plan stand on home too, one at a time, and the mushaf takes their place when it is opened from them.
 import { els } from './dom.ts';
 import { quiet } from './listen.svelte.ts';
 import { dismiss } from './menu.svelte.ts';
+import { type PlanScreen, planning } from './planning.svelte.ts';
 import { prefs, save } from './prefs.svelte.ts';
 import { stop } from './qari.svelte.ts';
 import { close } from './surface.ts';
 import { hideTip, ui } from './ui.svelte.ts';
 import { voice } from './voice.svelte.ts';
 
-type Place = 'home' | 'mushaf' | 'voice';
+type Place = 'home' | 'plan' | 'mushaf' | 'voice';
 const place = (): Place | undefined => history.state?.place;
 
 function show(home: boolean) {
+	planning.screen = place() === 'plan' ? history.state.screen : null;
 	if (home) {
+		planning.look();
 		voice.abandon();
 		close();
 		dismiss();
@@ -48,6 +52,7 @@ export function liftVoice() {
 /** Back or forward was pressed. */
 function moved() {
 	const at = place();
+	if (planning.asking) planning.later();
 	if (at === 'voice') {
 		if (!voice.open) voice.enter();
 	} else if (at === 'mushaf') {
@@ -61,7 +66,7 @@ export function arrive() {
 	const off = new AbortController();
 	const { signal } = off;
 	if (!place() && prefs.home) history.replaceState({ place: 'home' }, '');
-	show(place() ? place() === 'home' : prefs.home);
+	show(place() ? place() === 'home' || place() === 'plan' : prefs.home);
 	liftVoice(); // loaded again in Voice mode, which is not kept
 	// not before the first touch or key: browsers skip, or never keep, what a page adds to the history by itself
 	for (const name of TOUCHED)
@@ -81,6 +86,21 @@ export function goHome() {
 	history.go(place() === 'voice' ? -2 : -1);
 }
 export function openMushaf() {
-	if (place() !== 'mushaf') history.pushState({ place: 'mushaf' }, '');
+	if (place() === 'plan') history.replaceState({ place: 'mushaf' }, '');
+	else if (place() !== 'mushaf') history.pushState({ place: 'mushaf' }, '');
 	show(false);
+}
+/** A screen of the review plan, from home or from another of them. */
+export function openPlan(screen: PlanScreen) {
+	const to = { place: 'plan', screen };
+	if (place() === 'plan') history.replaceState(to, '');
+	else {
+		if (!place()) history.replaceState({ place: 'home' }, '');
+		history.pushState(to, '');
+	}
+	planning.look();
+	planning.screen = screen;
+}
+export function closePlan() {
+	if (place() === 'plan') history.back();
 }

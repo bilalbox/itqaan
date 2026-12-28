@@ -80,15 +80,16 @@ const doneSince = (plan: Plan, p: number) => (lastPass(plan.pages[p])?.day ?? -1
 /** The pages of a portion that were to be recited when it was begun: those before `at` had been, under the plan as it was before. */
 const asked = (plan: Plan, ps: number[]) => (ps.at(-1)! < plan.at ? ps : ps.filter((p) => p >= plan.at));
 
-/** The portion being recited, whole. */
+/** The portion being recited, as it was when it was begun. */
 export function portionOf(plan: Plan, idx?: MushafIndex): number[] {
 	const portions = portionsOf(plan, idx);
-	return portions[portionAt(portions, plan.at)] ?? [];
+	const ps = portions[portionAt(portions, plan.at)];
+	return ps ? asked(plan, ps) : [];
 }
 
 /** What is due on this day, in the order to recite it. The plan is to have been brought to the day first (onDay). */
 export function dueOn(plan: Plan, today: Day, idx?: MushafIndex): Due {
-	const portion = asked(plan, portionOf(plan, idx)).filter((p) => !doneSince(plan, p));
+	const portion = portionOf(plan, idx).filter((p) => !doneSince(plan, p));
 	const room = RETURNS_A_DAY - (plan.returned.day === today ? plan.returned.n : 0);
 	const weak = memorised(plan.pages)
 		.filter((p) => (plan.pages[p].back?.due ?? Infinity) <= today && !portion.includes(p))

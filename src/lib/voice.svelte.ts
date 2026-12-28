@@ -14,6 +14,7 @@ import { dismiss } from './menu.svelte.ts';
 import { Microphone } from './microphone.ts';
 import { fill, goPage, redraw } from './pager.ts';
 import { repaint } from './paint.ts';
+import { planning } from './planning.svelte.ts';
 import { beginVoice, end as endPocket, type PocketAction, pause as pausePocket } from './pocket.ts';
 import { prefs, type Speed, save, type VoiceAct } from './prefs.svelte.ts';
 import {
@@ -102,6 +103,8 @@ class VoiceMode {
 	keys = $derived(KEYS[this.act]);
 
 	#returnPage = 1;
+	/** over a range that is due: what the reader chose for themselves is left as it was */
+	#lent = false;
 	/** goes up whenever the sitting takes another turn: what was under way before then goes no further */
 	#step = 0;
 	#sitting = new Sitting(pageData, recitation);
@@ -152,8 +155,8 @@ class VoiceMode {
 	}
 
 	// ---------------------------------------------------------------- opening and leaving
-	/** Opens Voice mode from the mushaf strip. */
-	enter() {
+	/** Opens Voice mode from the mushaf strip, or over a range that is due, to recite it. */
+	enter(due?: Range) {
 		closeNotes();
 		dismiss();
 		hideTip();
@@ -168,8 +171,9 @@ class VoiceMode {
 		}
 		const saved = prefs.voice;
 		const juz = mushafIndex().pages[prefs.page - 1].juz;
-		this.act = saved && canListen ? saved.act : 'listen';
-		this.#choose(saved ?? { unit: 'juz', from: juz, to: juz, a0: 1, a1: 1 });
+		this.#lent = !!due;
+		this.act = due ? 'drill' : saved && canListen ? saved.act : 'listen';
+		this.#choose(due ?? saved ?? { unit: 'juz', from: juz, to: juz, a0: 1, a1: 1 });
 		this.count = saved?.count ?? 5;
 		this.len = saved?.len ?? 5;
 		this.lenUnit = saved?.lenUnit ?? 'ayah';
@@ -212,6 +216,7 @@ class VoiceMode {
 		ui.mode = 'read';
 		goPage(this.#returnPage);
 		redraw();
+		planning.ask();
 	}
 	/** Stop during Listen, and "change" on the end list: back to the setup sentence. */
 	stopToSetup() {
@@ -222,6 +227,7 @@ class VoiceMode {
 
 	// ---------------------------------------------------------------- setup
 	#save() {
+		if (this.#lent) return;
 		prefs.voice = { act: this.act, ...this.range, count: this.count, len: this.len, lenUnit: this.lenUnit };
 		save();
 	}

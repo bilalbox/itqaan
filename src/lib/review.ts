@@ -1,19 +1,22 @@
 // The two ways to be tested: murajaʿah hides every word and gives them back one ayah at a time (after muhaffidh.app); the
 // look-alike test hides only the words that are easy to swap.
 
-import { pageData } from './data.ts';
+import { pageData, pageOfAyah } from './data.ts';
 import { $, clear, wait } from './dom.ts';
+import { goHome, openMushaf, openPlan } from './home.ts';
 import { t } from './i18n.ts';
 import { quiet, ready } from './listen.svelte.ts';
 import { plain, questions } from './lookalikes.ts';
 import { chooser, dismiss, raiseMenu } from './menu.svelte.ts';
 import { select } from './notes.svelte.ts';
-import { redraw } from './pager.ts';
+import { open as onScreen, redraw } from './pager.ts';
 import { repaint } from './paint.ts';
+import type { Firmness } from './passes.ts';
+import { planning } from './planning.svelte.ts';
 import { stop } from './qari.svelte.ts';
 import { before, recitation } from './recitation.ts';
 import { close, open } from './surface.ts';
-import { turn } from './turn.ts';
+import { onTo, turn, visit } from './turn.ts';
 import type { Place } from './types.ts';
 import { hideTip, results, showTip, ui } from './ui.svelte.ts';
 import { ayat, explain, inSight, point } from './view.ts';
@@ -29,6 +32,8 @@ export function setMode(mode: typeof ui.mode) {
 	dismiss();
 	ui.mode = mode;
 	ui.strip = false;
+	planning.route = null;
+	if (mode !== 'read') planning.fromPlan = false;
 	hideTip();
 	if (mode === 'test') {
 		results.clear();
@@ -41,6 +46,39 @@ export function setMode(mode: typeof ui.mode) {
 	}
 	recitation.begin();
 	redraw();
+	if (mode === 'read') planning.ask();
+}
+
+// ---------------------------------------------------------------- what is due
+/** The line on home: first how the last pages went, if that was not said yet, then today. */
+export function openToday() {
+	if (ui.mode !== 'read') setMode('read');
+	planning.ask();
+	if (!planning.asking) openPlan(planning.plan ? 'today' : 'setup');
+}
+/** Murājaʿah over these pages: + leads from one to the next, wherever they are. */
+export function recite(pages: number[]) {
+	openMushaf();
+	setMode('review');
+	planning.route = pages;
+	planning.fromPlan = true;
+	visit(pages[0]);
+}
+/** The same without the page, in Voice mode: as many of them as follow one another. */
+export function reciteAloud(pages: number[]) {
+	const [from] = pages;
+	const to = from + pages.findIndex((p, i) => pages[i + 1] !== p + 1);
+	openMushaf();
+	visit(from);
+	voice.enter({ unit: 'page', from, to, a0: 1, a1: 1 });
+	planning.fromPlan = true;
+}
+/** The reader has said how it went. */
+export function keepPasses(firmness: ReadonlyMap<number, Firmness>) {
+	const back = planning.fromPlan && !ui.finding;
+	planning.fromPlan = false;
+	planning.keep(firmness);
+	if (back) goHome();
 }
 
 // ---------------------------------------------------------------- murajaʿah
@@ -66,10 +104,18 @@ export function step(by: 1 | -1) {
 	hideTip();
 	const ks = inSight();
 	if (by > 0) {
-		const k = ks.find((x) => !recitation.isShown(x));
+		const { route } = planning;
+		// in an open book the page beside one that is due may not be
+		const here = route?.filter((p) => onScreen().includes(p));
+		const asked = (x: string) => !here?.length || here.includes(pageOfAyah(x));
+		const k = ks.filter(asked).find((x) => !recitation.isShown(x));
 		if (k) return recitation.recited(k);
-		if (ks.length < ayat().length) return;
-		turn(1);
+		if (ks.filter(asked).length < ayat().filter(asked).length) return;
+		if (route) {
+			const next = planning.after(onScreen());
+			if (!next) return setMode('read');
+			onTo(next);
+		} else turn(1);
 		recitation.restart();
 	} else {
 		const k = ks.findLast(recitation.isShown);

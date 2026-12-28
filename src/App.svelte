@@ -2,14 +2,16 @@
 import { untrack } from 'svelte';
 import Bar from './components/Bar.svelte';
 import Chooser from './components/Chooser.svelte';
+import Ending from './components/Ending.svelte';
 import Find from './components/Find.svelte';
 import Gear from './components/Gear.svelte';
 import Icon from './components/Icon.svelte';
 import Notes from './components/Notes.svelte';
+import Plan from './components/Plan.svelte';
 import Settings from './components/Settings.svelte';
 import Voice from './components/Voice.svelte';
 import { els, $ as find } from './lib/dom.ts';
-import { arrive, goHome, openMushaf } from './lib/home.ts';
+import { arrive, closePlan, goHome, openMushaf } from './lib/home.ts';
 import { by, refOf, t } from './lib/i18n.ts';
 import { keepLit, quiet } from './lib/listen.svelte.ts';
 import { chooser, dismiss } from './lib/menu.svelte.ts';
@@ -17,6 +19,7 @@ import { notes } from './lib/notes.svelte.ts';
 import { mushaf as kept, recitations } from './lib/offline.svelte.ts';
 import { buildPager, fill, goPage, onPages, pageEl } from './lib/pager.ts';
 import { repaint } from './lib/paint.ts';
+import { planning } from './lib/planning.svelte.ts';
 import { inPocket } from './lib/pocket.ts';
 import { prefs } from './lib/prefs.svelte.ts';
 import { handlePresses } from './lib/press.ts';
@@ -70,6 +73,12 @@ function settings() {
 }
 function onkeydown(e: KeyboardEvent) {
 	if (els.settings.open || voice.covering) return;
+	if (planning.asking || planning.screen) {
+		if (e.key !== 'Escape') return;
+		if (planning.asking) planning.later();
+		else closePlan();
+		return;
+	}
 	if (ui.finding) {
 		if (e.key === 'Escape') openMushaf();
 		return;
@@ -96,14 +105,21 @@ function onresize() {
 }
 </script>
 
-<svelte:window {onkeydown} {onresize} onstorage={(e) => weak.heed(e) && void repaint()} />
+<svelte:window {onkeydown} {onresize} onstorage={(e) => {
+	planning.heed(e);
+	if (weak.heed(e)) void repaint();
+}} />
 <svelte:document
 	onvisibilitychange={() => {
 		if (!document.hidden) {
 			keepLit();
 			update.look();
 			voice.onSeen();
-		} else if (!inPocket()) {
+			planning.look();
+			return;
+		}
+		planning.secure();
+		if (!inPocket()) {
 			quiet(); // a browser is not to listen from the background, and would hear nothing
 			voice.onHidden();
 		}
@@ -112,9 +128,11 @@ function onresize() {
 
 <Settings />
 <Find {settings} />
+<Plan />
 <Voice />
+{#if planning.asking}<Ending />{/if}
 <!-- while the reader is at home or in Voice mode nothing under it can be reached -->
-<div id="book" inert={ui.finding || voice.covering}>
+<div id="book" inert={ui.finding || voice.covering || planning.asking}>
 	<main id="mushaf" class={{ stripped: ui.strip, reviewing: ui.mode === 'review' }} aria-label={t().book} {@attach mushaf}></main>
 	<button class="turn next" aria-label={t().next} onclick={() => turn(1)}><Icon name="next" /></button>
 	<button class="turn prev" aria-label={t().prev} onclick={() => turn(-1)}><Icon name="prev" /></button>

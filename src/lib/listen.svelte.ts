@@ -10,7 +10,8 @@ import { ended, IDLE, Lit, letGo, loud, noticesOf, say, shown, spokenText } from
 import { refOf, t } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
 import { Microphone } from './microphone.ts';
-import { open } from './pager.ts';
+import { beside, goPage, open } from './pager.ts';
+import { planning } from './planning.svelte.ts';
 import { begin, end } from './pocket.ts';
 import { prefs, save } from './prefs.svelte.ts';
 import { correct, stop as hush, overheard, prime } from './qari.svelte.ts';
@@ -218,10 +219,27 @@ function heard(events: Event[]) {
 	mind(out);
 	if (out.turn) void onward(out.turn);
 }
-/** The page is recited: turn it. */
+/** on the way to a page further off */
+let leaving = false;
+/** The page is recited: turn it, or go to the next one that is due. */
 async function onward(when: 'soon' | 'now') {
 	const from = open();
 	const mine = go;
+	if (when === 'soon' && planning.route) {
+		const next = planning.after(from);
+		const beyond = beside(1);
+		if (next === null || beyond === null || next < beyond || next >= beyond + from.length) {
+			if (leaving) return;
+			leaving = true;
+			await wait(1500); // the reader has to look for the place, and the last words are still being judged
+			leaving = false;
+			if (go !== mine || !from.includes(prefs.page)) return;
+			if (next)
+				goPage(next); // once it is at rest the follower is given its text
+			else showTip(t().plan.allSaid, 6000);
+			return;
+		}
+	}
 	const x = await script.onward(when, from, () => go === mine && from.includes(prefs.page));
 	if (!x) return;
 	const asked = aimed;
