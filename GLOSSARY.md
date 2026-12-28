@@ -71,3 +71,32 @@ A word that misses have built up against, kept across recitations.
 **Wrong answer**:
 Choosing the wrong wording in the look-alike test.
 _Avoid_: slip
+
+**Pass**:
+One recitation of a whole page from memory, kept with its day, how it is known and how firm the page was. Listening, reading and revealing are none.
+_Avoid_: review, repetition
+
+**Rotation**:
+Going once round every page the reader has memorised, a portion a day.
+_Avoid_: cycle, khatmah
+
+**Pace**:
+The days in which a rotation goes round.
+
+**Portion**:
+The pages the rotation asks for in one day, and until they are done.
+_Avoid_: quota, wird
+
+**Early return**:
+A weak page asked for again before the rotation reaches it.
+
+**Due**:
+Asked for today: what is left of the portion, and the early returns.
+_Avoid_: overdue, behind, backlog
+
+**Firm, shaky, weak**:
+What the reader says of a page after a pass. A shaky page waits for the rotation; a weak page returns early, and stays weak until its early returns are over.
+_Avoid_: score, grade, strength
+
+**Recited elsewhere**:
+A pass the reader tells itqaan of: in ṣalāh, or to a teacher.

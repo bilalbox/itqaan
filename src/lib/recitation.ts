@@ -36,6 +36,18 @@ export interface Heard {
 	right: WordId[];
 }
 
+/** How an ayah was found to be known: by listening, or by the reader who revealed it once they had said it. */
+export type Recalled = 'heard' | 'hand';
+/** What was missed in some ayat over the whole recitation, however often they were hidden and tried again. */
+export interface Misses {
+	/** words the reader asked to see or hear */
+	peeks: number;
+	/** possible slips over whole words, not put right or taken back */
+	words: number;
+	/** the same over a letter or a vowel */
+	sounds: number;
+}
+
 /** sorts ayat as the mushaf does */
 export function before(a: AyahKey, b: AyahKey): number {
 	const [s, x] = a.split(':').map(Number);
@@ -51,6 +63,11 @@ export class Recitation {
 	#checks = new Map<WordId, Check>();
 	/** missed in this attempt: a second peek at the same word does not count again */
 	#tried = new Set<WordId>();
+	/** ayat recited from memory to their end, at least once */
+	#recalled = new Map<AyahKey, Recalled>();
+	/** the words asked for, and those in question with the slip each is part of: unlike the above, hiding an ayah forgets none */
+	#peeked = new Set<WordId>();
+	#slipped = new Map<WordId, { slip: WordId; sound: boolean }>();
 	/** when the ayah now being recited was begun */
 	#since = 0;
 	#changes = new Set<(ks?: Iterable<AyahKey>) => void>();
@@ -99,8 +116,23 @@ export class Recitation {
 		return out.sort((a, b) => before(a.k, b.k) || a.w - b.w);
 	}
 
+	/** Was this ayah recited from memory to its end, and how is that known? Not if it was only revealed, or tapped straight through. */
+	recalled = (k: AyahKey) => this.#recalled.get(k);
+	/** the ayat that were, in mushaf order */
+	allRecalled = (): AyahKey[] => [...this.#recalled.keys()].sort(before);
+	misses(ks: Iterable<AyahKey>): Misses {
+		const of = new Set(ks);
+		const here = (x: WordId) => of.has(x.split('/')[0]);
+		const slips = new Map([...this.#slipped].filter(([x]) => here(x)).map(([, s]) => [s.slip, s.sound]));
+		const sounds = [...slips.values()].filter(Boolean).length;
+		return { peeks: [...this.#peeked].filter(here).length, words: slips.size - sounds, sounds };
+	}
+
 	/** Forgets everything, on entering or leaving. */
 	begin() {
+		this.#recalled.clear();
+		this.#peeked.clear();
+		this.#slipped.clear();
 		this.#shown.clear();
 		this.#said.clear();
 		this.#checks.clear();
@@ -116,13 +148,15 @@ export class Recitation {
 	}
 	/** The reader reveals an ayah they have recited. It counts if there was time to say it, not when it was tapped straight through. */
 	recited(k: AyahKey) {
-		this.#shown.add(k);
 		const n = this.#size(k);
-		if (this.#now() - this.#since > n * 250)
+		if (this.#now() - this.#since > n * 250) {
+			if (n && !this.isShown(k) && !this.#recalled.has(k)) this.#recalled.set(k, 'hand');
 			this.#weak.gotRight(
 				k,
 				Array.from({ length: n }, (_, w) => w),
 			);
+		}
+		this.#shown.add(k);
 		this.#changed([k]);
 		this.restart();
 	}
@@ -148,6 +182,7 @@ export class Recitation {
 
 	/** A word was asked to be shown: a miss. */
 	peek(k: AyahKey, w: number): Missed {
+		this.#peeked.add(id(k, w));
 		const what = this.#miss(k, [w]);
 		this.#changed([k]);
 		return what;
@@ -159,7 +194,9 @@ export class Recitation {
 	}
 	#question(spot: Spot, more: Omit<Check, 'prev'>, prev?: Check['prev']) {
 		const x = id(spot.k, spot.w);
-		this.#checks.set(x, { ...more, prev: prev ?? [this.#asItWas(x)] });
+		const check = { ...more, prev: prev ?? [this.#asItWas(x)] };
+		this.#checks.set(x, check);
+		this.#slipped.set(x, { slip: check.prev[0].id, sound: !!check.sound });
 	}
 	#asItWas = (x: WordId) => ({ id: x, mark: this.#weak.get(x), tried: this.#tried.has(x) });
 
@@ -171,9 +208,10 @@ export class Recitation {
 			if (r.type === 'word') {
 				const x = id(r.k, r.w);
 				touched.add(r.k);
-				if (this.#checks.delete(x))
+				if (this.#checks.delete(x)) {
 					out.right.push(x); // went back and said it right: the line goes, the shading stays
-				else if (this.isHidden(r.k, r.w)) this.#weak.gotRight(r.k, [r.w]);
+					this.#slipped.delete(x);
+				} else if (this.isHidden(r.k, r.w)) this.#weak.gotRight(r.k, [r.w]);
 				this.#said.add(x);
 				continue;
 			}
@@ -202,7 +240,9 @@ export class Recitation {
 		if (!ws.length) return;
 		const out = (w: number) => this.isSaid(k, w) || !!this.check(k, w);
 		if (out(ws.length - 1)) for (const w of ws) if (this.check(k, w)) this.#said.add(id(k, w));
-		if (ws.every((w) => this.isSaid(k, w))) this.#shown.add(k);
+		if (!ws.every((w) => this.isSaid(k, w))) return;
+		if (!this.isShown(k)) this.#recalled.set(k, 'heard'); // said over a revealed ayah, it may have been read
+		this.#shown.add(k);
 	}
 	/** A marked gap was tapped: its words are shown, and the question stays. */
 	uncover(k: AyahKey, w: number) {
@@ -226,6 +266,7 @@ export class Recitation {
 	takeBack(check: Check) {
 		for (const { id: x, mark, tried } of check.prev) {
 			this.#checks.delete(x);
+			this.#slipped.delete(x);
 			this.#said.add(x);
 			if (tried) continue;
 			this.#weak.set(x, mark);
