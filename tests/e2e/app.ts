@@ -141,7 +141,7 @@ export class App {
 	}
 	flags = () =>
 		this.page
-			.locator('.w.check')
+			.locator('.w.slip')
 			.evaluateAll((e) => (e as HTMLElement[]).map((x) => `${x.dataset.k}/${x.dataset.w}`));
 }
 

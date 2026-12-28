@@ -260,7 +260,7 @@ svg {
 	z-index: -1;
 	background: light-dark(color-mix(in srgb, #0a6a5c 14%, #fffdf6), color-mix(in srgb, #5fcab5 19%, #111413));
 }
-.w.slip::after,
+.w.wrong::after,
 .w.kept::after {
 	content: "";
 	position: absolute;
@@ -269,10 +269,10 @@ svg {
 	height: 0;
 	border-bottom: 1.5px dotted var(--there);
 }
-.w.check {
+.w.slip {
 	cursor: pointer;
 }
-.w.check::after {
+.w.slip::after {
 	content: "";
 	position: absolute;
 	inset-inline: 0.02em;
@@ -280,16 +280,16 @@ svg {
 	border-bottom: 2px dotted var(--there);
 }
 /* a vowel or a letter: in colour, and over a line that is not dotted, for whoever cannot tell the colours apart */
-.w.check.sound {
+.w.slip.sound {
 	color: var(--sound);
 }
-.w.check.sound::after {
+.w.slip.sound::after {
 	border-bottom: 2px solid var(--sound);
 }
 .w.kept::after {
 	border-bottom: 1.5px solid var(--here);
 }
-.w.slip::after {
+.w.wrong::after {
 	border-bottom: 2px solid var(--there);
 }
 .w i {
@@ -345,7 +345,7 @@ svg {
 	border-bottom-color: var(--weak);
 	border-bottom-width: 2px;
 }
-.w.hid.check::after {
+.w.hid.slip::after {
 	border-bottom: 2px dotted var(--there);
 }
 .stripped .foot {

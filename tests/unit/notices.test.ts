@@ -5,10 +5,16 @@ import type { Cue } from '../../src/lib/cues.ts';
 import { Notices, type Telling } from '../../src/lib/notices.ts';
 import type { Cues } from '../../src/lib/prefs.svelte.ts';
 import type { Span } from '../../src/lib/qaris.ts';
+import type { WordSlip } from '../../src/lib/recitation.ts';
 
 const VOICE = 0.2;
 const ROOM = 0.01;
 const span = (k: string, from: number, to = from): Span => ({ k, from, to });
+/** a possible slip over these words of an ayah, in a row */
+function over(about: WordSlip['about'], words: string[]): WordSlip {
+	const at = words.map((x) => Number(x.split('/')[1]));
+	return { k: words[0].split('/')[0], from: Math.min(...at), to: Math.max(...at), about };
+}
 /** lets what was promised happen */
 const settle = () => new Promise<void>((r) => setTimeout(r));
 
@@ -58,7 +64,7 @@ function begin(wants: Cues = 'reciter') {
 		now,
 		notices,
 		slip: (about: 'skip' | 'swap', ...words: string[]) =>
-			notices.heard({ asked: [{ about, words }], right: [] }),
+			notices.heard({ asked: [over(about, words)], right: [] }),
 		right: (...words: string[]) => notices.heard({ asked: [], right: words }),
 		voice: () => notices.hears(VOICE, false),
 		/** half a second of quiet after a voice */

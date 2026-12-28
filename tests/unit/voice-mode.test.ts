@@ -2,6 +2,7 @@
 // something is being judged. The listener, the microphone and the qari are stood in for; the judge is not tested again here.
 import { readFileSync } from 'node:fs';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { slipId } from '../../src/lib/recitation.ts';
 import type { Event, Listening } from '../../src/listen/listener.ts';
 
 const stage = vi.hoisted(() => ({
@@ -156,7 +157,7 @@ test.each([
 	await end();
 	await settle();
 	expect(voice.phase).toBe(phase);
-	expect(voice.slips.map((s) => s.id)).toEqual(['2:58/2']);
+	expect(voice.slips.map((s) => slipId(s.slip))).toEqual(['2:58/2']);
 	expect(weak.marks['2:58/2']).toBeDefined();
 });
 
@@ -368,7 +369,7 @@ test('back leads from the mushaf to the end list, and from a sitting as Close do
 	voice.stepOut();
 	await vi.waitFor(() => expect(voice.phase).toBe('done'));
 	expect(voice.slips).toHaveLength(1);
-	await voice.inspectSlip(voice.slips[0]);
+	await voice.inspect(voice.slips[0].slip);
 	expect(voice.covering).toBe(false);
 	voice.stepOut();
 	expect(voice.covering).toBe(true);

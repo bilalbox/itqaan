@@ -25,7 +25,7 @@ export interface Arrival {
 
 /** Both plain, not reactive: paint.ts reads them and is told when they change. */
 export const pointed: { at: Arrival | null } = { at: null };
-export const results = new Map<string, 'kept' | 'slip'>(); // answers in the test, by ayah and look-alike
+export const results = new Map<string, 'kept' | 'wrong'>(); // answers in the test, by ayah and look-alike
 
 let timer: ReturnType<typeof setTimeout>;
 export function showTip(text: string, ms: number) {

@@ -111,11 +111,11 @@ base('a recitation is followed, and only what was wrong in it is pointed out', a
 		})(),
 		(async () => {
 			await expect.poll(() => vowel.flags(), wait).toEqual(['2:59/4']);
-			await vowel.page.click('.w.check');
+			await vowel.page.click('.w.slip');
 			await expect(vowel.chooser()).toContainText('Vowel');
 			await expect(vowel.chooser().locator('b'), 'in the whole word').toHaveText(['غَيۡرِ', 'غَيۡرَ']);
 			await expect(vowel.chooser().locator('mark')).toHaveText(['رِ', 'رَ']);
-			await expect(vowel.page.locator('.w.check'), 'in its own colour').toHaveClass(/sound/);
+			await expect(vowel.page.locator('.w.slip'), 'in its own colour').toHaveClass(/sound/);
 			await vowel.page.screenshot({ path: 'test-results/vowel.png' });
 			expect(await vowel.tones(), 'and with no ping').toBe('523 784');
 		})(),

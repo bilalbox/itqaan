@@ -6,6 +6,7 @@ import { ayatN, by, num, pagesN, questionsN, refOf, suraName, t } from '../lib/i
 import { LENS, prefs, SPEEDS, UNITS, type VoiceAct } from '../lib/prefs.svelte.ts';
 import { QARIS, type Qari } from '../lib/qaris.ts';
 import { juzOf } from '../lib/range.ts';
+import { slipId } from '../lib/recitation.ts';
 import type { LenUnit, Unit } from '../lib/types.ts';
 import { voice } from '../lib/voice.svelte.ts';
 import { canListen } from '../listen/model.svelte.ts';
@@ -145,12 +146,12 @@ const restatement = $derived.by(() => {
 			<p class="unit">{t().vm.look}</p>
 			<div class="scroll">
 				<ul class="slips">
-					{#each voice.slips as s (s.id)}
-						<li class={{ sound: s.about === 'vowel' || s.about === 'letter' }}>
-							<button type="button" onclick={() => void voice.inspectSlip(s)}>
-								<b lang="ar" dir="rtl">{s.word}</b>
-								<span>{t().about[s.about]}</span>
-								<small>{refOf(s.k)}</small>
+					{#each voice.slips as { slip, text } (slipId(slip))}
+						<li class={{ sound: slip.sound }}>
+							<button type="button" onclick={() => void voice.inspect(slip)}>
+								<b lang="ar" dir="rtl">{text}</b>
+								<span>{t().about[slip.about]}</span>
+								<small>{refOf(slip.k)}</small>
 							</button>
 						</li>
 					{:else}
@@ -192,7 +193,7 @@ const restatement = $derived.by(() => {
 				<p class="place">{refOf(voice.k)}</p>
 				{#if voice.act !== 'listen'}
 					<p class="marks" aria-label={`${t().vm.look}: ${voice.slips.length}`}>
-						{#each voice.slips.slice(-14) as x (x.id)}<i class={x.about}></i>{/each}
+						{#each voice.slips.slice(-14) as { slip } (slipId(slip))}<i class={slip.about}></i>{/each}
 						{#if voice.slips.length}
 							<span>{num(voice.slips.length)} {t().vm.look}</span>
 						{:else}

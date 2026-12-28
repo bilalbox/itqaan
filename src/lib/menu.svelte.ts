@@ -2,8 +2,8 @@
 import { flushSync } from 'svelte';
 import { clear } from './dom.ts';
 import type { Question } from './lookalikes.ts';
-import type { Check } from './recitation.ts';
-import type { AyahKey, Place, WordId } from './types.ts';
+import type { PossibleSlip } from './recitation.ts';
+import type { AyahKey, Place } from './types.ts';
 
 export type Menu =
 	| {
@@ -17,10 +17,11 @@ export type Menu =
 	  }
 	| { kind: 'reveal'; k: AyahKey; el: HTMLElement }
 	/** here: the words as the ayah has them; rule: the notes say how to tell them from the look-alike */
-	| { kind: 'check'; id: WordId; el: HTMLElement; check: Check; here: string; rule: boolean };
+	| { kind: 'slip'; el: HTMLElement; slip: PossibleSlip; here: string; rule: boolean };
 
 class Chooser {
-	now = $state<Menu | null>(null);
+	/** Replaced, never changed in place: what it is about stays the very thing it was raised for. */
+	now = $state.raw<Menu | null>(null);
 	/** where it stands on the screen */
 	style = $state('');
 }

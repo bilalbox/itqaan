@@ -150,27 +150,26 @@ export function hideFrom(k: string) {
 }
 
 // ---------------------------------------------------------------- a possible slip is a question, not a verdict
-export async function checkMenu(el: HTMLElement) {
+export async function slipMenu(el: HTMLElement) {
 	const k = el.dataset.k!;
-	const id = `${k}/${el.dataset.w}`;
 	const at = Number(el.dataset.w);
-	const check = recitation.check(k, at);
-	if (!check) return;
+	const slip = recitation.slipAt(k, at);
+	if (!slip) return;
 	const { v } = await pageData(Number(el.closest<HTMLElement>('.page')!.dataset.p));
-	if (recitation.check(k, at) !== check || !el.isConnected) return; // put right meanwhile
-	const here = check.prev.map((x) => v[k].w[Number(x.id.split('/')[1])].t).join(' ');
+	if (recitation.slipAt(k, at) !== slip || !el.isConnected) return; // put right meanwhile
+	const words = v[k].w.slice(slip.from, slip.to + 1);
+	const here = words.map((x) => x.t).join(' ');
 	if (recitation.isHidden(k, at)) recitation.uncover(k, at); // a gap: tapping it shows the word
 	clearForMenu(el);
-	const first = Number(check.prev[0].id.split('/')[1]);
-	const rule = !!check.alt && v[k].mt.some((m) => m.i === first);
-	raiseMenu({ kind: 'check', id, el, check, here, rule });
+	const rule = !!slip.alt && v[k].mt.some((m) => m.i === slip.from);
+	raiseMenu({ kind: 'slip', el, slip, here, rule });
 }
 /** "I said it right" */
 export function takeBack() {
 	const menu = chooser.now;
-	if (menu?.kind !== 'check') return;
+	if (menu?.kind !== 'slip') return;
 	dismiss();
-	recitation.takeBack(menu.check);
+	recitation.takeBack(menu.slip);
 }
 
 // ---------------------------------------------------------------- the look-alike test
@@ -198,9 +197,9 @@ export async function ask(el: HTMLElement) {
 export async function answer(r: Place) {
 	const menu = chooser.now;
 	if (menu?.kind !== 'ask' || menu.picked) return;
-	menu.picked = r;
+	chooser.now = { ...menu, picked: r };
 	const right = plain(r) === plain(menu.q.m.here);
-	results.set(`${menu.k}/${menu.q.m.i}`, right ? 'kept' : 'slip');
+	results.set(`${menu.k}/${menu.q.m.i}`, right ? 'kept' : 'wrong');
 	if (right) weak.gotRight(menu.k, menu.q.span);
 	else {
 		const fresh = menu.q.span.filter((w) => !wrong.has(`${menu.k}/${w}`));

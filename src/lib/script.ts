@@ -38,7 +38,7 @@ export class Script {
 	/** where the first word still hidden stands; a gap already asked about is behind the reader */
 	next(): number {
 		const i = this.#passage.items.findIndex(
-			(x) => this.#recitation.isHidden(x.k, x.w) && !this.#recitation.check(x.k, x.w),
+			(x) => this.#recitation.isHidden(x.k, x.w) && !this.#recitation.slipAt(x.k, x.w),
 		);
 		return i < 0 ? this.#passage.items.length : i;
 	}

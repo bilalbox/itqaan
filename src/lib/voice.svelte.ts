@@ -36,7 +36,7 @@ import {
 	switchUnit,
 } from './range.ts';
 import { Recital } from './recital.ts';
-import { type Heard, recitation, type Spot } from './recitation.ts';
+import { type Heard, type PossibleSlip, recitation, type Spot } from './recitation.ts';
 import { keepAhead } from './recordings.ts';
 import { type OpenSlip, Sitting } from './sitting.ts';
 import { close as closeNotes } from './surface.ts';
@@ -90,7 +90,7 @@ class VoiceMode {
 	#w = 0;
 	questions = $state<QuestionBounds[]>([]);
 	q = $state(0);
-	slips = $state<OpenSlip[]>([]);
+	slips = $state.raw<OpenSlip[]>([]);
 
 	ayat = $derived.by(() => (this.open ? ayatIn(this.range) : []));
 	k = $derived<AyahKey>(this.ayat[this.n] ?? '1:1');
@@ -689,15 +689,14 @@ class VoiceMode {
 	}
 
 	// ---------------------------------------------------------------- from the end list to the mushaf and back
-	async inspectSlip(slip: OpenSlip) {
+	async inspect({ k, from, to }: PossibleSlip) {
 		layVoice();
 		ui.inspecting = true;
-		const p = pageOfAyah(slip.k);
+		const p = pageOfAyah(k);
 		goPage(p);
 		await fill(p);
 		if (!ui.inspecting) return;
-		const ws = slip.check.prev.map((x) => Number(x.id.split('/')[1]));
-		point({ k: slip.k, from: Math.min(...ws), to: Math.max(...ws) + 1 });
+		point({ k, from, to: to + 1 });
 		void repaint();
 	}
 	doneInspecting() {

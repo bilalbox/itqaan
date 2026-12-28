@@ -4,14 +4,13 @@ import { ref, t } from '../lib/i18n.ts';
 import { noWaqf, plain } from '../lib/lookalikes.ts';
 import { chooser, dismiss } from '../lib/menu.svelte.ts';
 import { playFrom, playWords } from '../lib/qari.svelte.ts';
-import { about, type Check } from '../lib/recitation.ts';
+import type { PossibleSlip } from '../lib/recitation.ts';
 import { answer, hideFrom, revealTo, showRule, takeBack } from '../lib/review.ts';
 import type { Marked } from '../listen/written.ts';
 
 /** the words of a possible slip, as they are recited */
-function hear(c: Check) {
-	const [k, i] = c.prev[0].id.split('/');
-	void playWords(k, Number(i), c.prev.length);
+function hear({ k, from, to }: PossibleSlip) {
+	void playWords(k, from, to - from + 1);
 }
 </script>
 
@@ -19,7 +18,7 @@ function hear(c: Check) {
 
 {#if chooser.now}
 	{const m = $derived(chooser.now)}
-	<div id="chooser" role="dialog" aria-labelledby={chooser.now.kind === 'check' ? 'what' : undefined} style={chooser.style}>
+	<div id="chooser" role="dialog" aria-labelledby={chooser.now.kind === 'slip' ? 'what' : undefined} style={chooser.style}>
 		{#if m.kind === 'ask'}
 			{#each m.opts as r}
 				{const right = $derived(plain(r) === plain(m.q.m.here))}
@@ -37,8 +36,8 @@ function hear(c: Check) {
 			<button class="opt do" data-r="from" onclick={() => hideFrom(m.k)}>{t().from}</button>
 			<button class="opt do" data-r="play" onclick={() => { void playFrom(m.k); dismiss(); }}>{t().play}</button>
 		{:else}
-			{const c = $derived(m.check)}
-			{const what = $derived(about(c))}
+			{const c = $derived(m.slip)}
+			{const what = $derived(c.about)}
 			<h2 id="what" class={['what', { sound: c.sound }]}>{t().about[what]}</h2>
 			<p class="ask">
 				{#if c.sound && !c.sound.heard}

@@ -11,16 +11,16 @@ import { weak } from './weak.svelte.ts';
 /** Shows these words as they should be, all but the questions of the test. */
 export function paintWords(words: Iterable<HTMLElement>) {
 	const review = ui.mode === 'review';
-	const checks = review || ui.inspecting;
+	const slips = review || ui.inspecting;
 	for (const w of words) {
 		const id = `${w.dataset.k}/${w.dataset.w}`;
 		const k = w.dataset.k!;
 		const n = Number(w.dataset.w);
-		w.classList.remove('mask', 'cont', 'slip', 'kept');
+		w.classList.remove('mask', 'cont', 'wrong', 'kept');
 		w.classList.toggle('hid', review && !w.matches('.end,.deco') && recitation.isHidden(k, n));
-		const check = checks ? recitation.check(k, n) : undefined;
-		w.classList.toggle('check', !!check);
-		w.classList.toggle('sound', !!check?.sound);
+		const slip = slips ? recitation.slipAt(k, n) : undefined;
+		w.classList.toggle('slip', !!slip);
+		w.classList.toggle('sound', !!slip?.sound);
 		const at = pointed.at;
 		const here = !!at && at.k === k && n >= at.from && n < at.to;
 		w.classList.toggle('arrive', here);

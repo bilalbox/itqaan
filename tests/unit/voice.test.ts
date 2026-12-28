@@ -3,7 +3,7 @@
 // words counted afresh when starting.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { Recitation } from '../../src/lib/recitation.ts';
+import { Recitation, slipId } from '../../src/lib/recitation.ts';
 import { Sitting } from '../../src/lib/sitting.ts';
 import type { MushafIndex, PageData } from '../../src/lib/types.ts';
 import { Weak } from '../../src/lib/weak.svelte.ts';
@@ -101,9 +101,9 @@ test('ayat not reached are left unquestioned when ending early', async () => {
 	// Reader skipped word 2 of 2:58 and stopped after 2:58
 	sitting.heard([...words(0, 2), ...words(3, size('2:58'))]);
 	sitting.judged([{ type: 'skip', i: 2 }]);
-	expect(sitting.openSlips().map((s) => `${s.k}/${s.w}`)).toEqual(['2:58/2']);
+	expect(sitting.openSlips().map((s) => slipId(s.slip))).toEqual(['2:58/2']);
 	// 2:59 and 2:60 were never reached and produce no slips
-	expect(sitting.openSlips().every((s) => s.k === '2:58')).toBe(true);
+	expect(sitting.openSlips().every((s) => s.slip.k === '2:58')).toBe(true);
 });
 
 test('Prompt me speaks the current word and next two (capped at end of ayah) and counts as a miss', async () => {
@@ -144,7 +144,7 @@ test('Back returns to the start of the current ayah, or previous ayah if already
 	expect(sitting.back().pos).toBe(0);
 	expect(sitting.place).toEqual({ k: '2:58', w: 0, ayahIndex: 0 });
 	// Existing slip on 2:58 stays until a later take or takeBack
-	expect(sitting.openSlips().map((s) => `${s.k}/${s.w}`)).toEqual(['2:58/3']);
+	expect(sitting.openSlips().map((s) => slipId(s.slip))).toEqual(['2:58/3']);
 
 	// Already at start of stretch -> stays at 0
 	expect(sitting.back().pos).toBe(0);
@@ -192,7 +192,7 @@ test('starting a new sitting lets words be missed or known afresh, and taking a 
 	sitting.judged([{ type: 'skip', i: 1 }]);
 	const slips = sitting.openSlips();
 	expect(slips).toHaveLength(1);
-	expect(slips[0].word).toBe(pages.get(9)!.v['2:58'].w[1].t);
-	recitation.takeBack(slips[0].check);
+	expect(slips[0].text).toBe(pages.get(9)!.v['2:58'].w[1].t);
+	recitation.takeBack(slips[0].slip);
 	expect(sitting.openSlips()).toEqual([]);
 });

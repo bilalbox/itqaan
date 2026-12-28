@@ -7,14 +7,7 @@ import { mushafIndex, pageOfAyah } from './data.ts';
 import { Passage, type Text } from './passage.ts';
 import { openingEnd, type Span } from './qaris.ts';
 import { pagesIn } from './range.ts';
-import {
-	type About,
-	about,
-	type Check,
-	type Recitation,
-	type Heard as Slips,
-	type Spot,
-} from './recitation.ts';
+import { type PossibleSlip, type Recitation, type Heard as Slips, type Spot, wordsOf } from './recitation.ts';
 import type { AyahKey, MushafIndex, PageData, WordId } from './types.ts';
 
 export interface Place {
@@ -37,13 +30,10 @@ export interface PromptSpan extends Span {
 	/** the same words in the script, both counted */
 	script: [from: number, to: number];
 }
+/** a possible slip, with its words as the page has them */
 export interface OpenSlip {
-	id: WordId;
-	k: AyahKey;
-	w: number;
-	word: string;
-	about: About;
-	check: Check;
+	slip: PossibleSlip;
+	text: string;
 }
 
 const NONE: Slips = { slips: 0, first: false, asked: [], right: [] };
@@ -247,13 +237,11 @@ export class Sitting {
 
 	/** Currently open possible slips across the whole sitting, in mushaf order. */
 	openSlips(): OpenSlip[] {
-		return this.#recitation.openChecks().map(({ k, w, check }) => ({
-			id: check.prev[0].id,
-			k,
-			w,
-			word: check.prev.map((p) => this.#wordText.get(p.id) ?? '').join(' '),
-			about: about(check),
-			check,
+		return this.#recitation.openSlips().map((slip) => ({
+			slip,
+			text: wordsOf(slip)
+				.map((x) => this.#wordText.get(x) ?? '')
+				.join(' '),
 		}));
 	}
 }

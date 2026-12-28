@@ -3,7 +3,7 @@ import { $ } from './dom.ts';
 import { chooser, dismiss } from './menu.svelte.ts';
 import { notes } from './notes.svelte.ts';
 import { prefs, save } from './prefs.svelte.ts';
-import { ask, checkMenu, peek, revealMenu, toggleAyah } from './review.ts';
+import { ask, peek, revealMenu, slipMenu, toggleAyah } from './review.ts';
 import { close, open } from './surface.ts';
 import { ui } from './ui.svelte.ts';
 import { point } from './view.ts';
@@ -131,10 +131,10 @@ export function handlePresses(mushaf: HTMLElement) {
 			if (el?.classList.contains('mask')) return void ask(el);
 			if (ui.mode === 'review' && el && !ui.strip) {
 				if (el.classList.contains('end')) return toggleAyah(el.dataset.k!);
-				if (el.classList.contains('check')) return void checkMenu(el);
+				if (el.classList.contains('slip')) return void slipMenu(el);
 				if (el.classList.contains('hid')) return peek(el);
 			}
-			if (ui.inspecting && el?.classList.contains('check') && !ui.strip) return void checkMenu(el);
+			if (ui.inspecting && el?.classList.contains('slip') && !ui.strip) return void slipMenu(el);
 			point(null);
 			ui.strip = !ui.strip;
 		},

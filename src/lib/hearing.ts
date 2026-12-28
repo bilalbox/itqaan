@@ -60,8 +60,8 @@ export function noticesOf(o: {
 		silence,
 		rested: () => !!o.listener()?.rested,
 		inQuestion(k, w) {
-			const c = recitation.check(k, w);
-			return !!c && !c.sound;
+			const slip = recitation.slipAt(k, w);
+			return !!slip && !slip.sound;
 		},
 		corrected(spans) {
 			const found = spans.map(({ k, from, to }): [number, number] => [o.find(k, from), o.find(k, to)]);

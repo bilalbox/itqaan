@@ -4,7 +4,7 @@
 import type { Cue } from './cues.ts';
 import type { Cues } from './prefs.svelte.ts';
 import type { Span } from './qaris.ts';
-import { before, type Heard } from './recitation.ts';
+import { before, type Heard, type WordSlip, wordsOf } from './recitation.ts';
 import type { AyahKey, WordId } from './types.ts';
 
 export interface Telling {
@@ -62,9 +62,9 @@ export class Notices {
 		const wants = this.#wants();
 		if (wants === 'silent') return;
 		this.#pings.right(right);
-		for (const x of asked) this.#pings.ask(x.about, x.words);
+		for (const x of asked) this.#pings.ask(x);
 		if (!this.#listening) this.#pings.quiet();
-		else if (wants === 'reciter') for (const x of asked) this.#corrections.ask(x.words);
+		else if (wants === 'reciter') for (const x of asked) this.#corrections.ask(x);
 	}
 	/** Where the reciter is: at the end of this ayah, or of none. */
 	at(end: AyahKey | null) {
@@ -142,9 +142,8 @@ class Pings {
 	constructor(play: (cues: Cue[]) => void) {
 		this.#play = play;
 	}
-	/** A slip, over the words it is about. */
-	ask(cue: 'skip' | 'swap', words: WordId[]) {
-		this.#waiting.push({ cue, words });
+	ask(slip: WordSlip) {
+		this.#waiting.push({ cue: slip.about, words: wordsOf(slip) });
 	}
 	/** These have been said as they are. A slip put right before it was told of is not told of at all. */
 	right(words: WordId[]) {
@@ -174,10 +173,8 @@ class Pings {
 class Corrections {
 	#waiting: Span[] = [];
 
-	/** A slip, over neighbouring words of an ayah. */
-	ask(words: WordId[]) {
-		const at = words.map((w) => Number(w.split('/')[1]));
-		this.#waiting.push({ k: words[0].split('/')[0], from: Math.min(...at), to: Math.max(...at) });
+	ask({ k, from, to }: WordSlip) {
+		this.#waiting.push({ k, from, to });
 	}
 	/** Takes those of the ayat up to k, oldest first. */
 	take(k: AyahKey, open: (k: AyahKey, w: number) => boolean): Span[] {

@@ -98,7 +98,7 @@ test('a slip over several words is one, and none once it is put right or taken b
 	x.r.heard([word(ks[1], 0), slip(ks[1], 1), word(ks[1], 2)]);
 	x.r.doubted(ks[1], [{ word: 0, heard: null, was: { word: 'x', from: 0, to: 1 } as never }]);
 	expect(x.r.misses(ks)).toEqual({ peeks: 0, words: 1, sounds: 1 });
-	x.r.takeBack(x.r.check(ks[1], 1)!);
+	x.r.takeBack(x.r.slipAt(ks[1], 1)!);
 	expect(x.r.misses(ks)).toEqual({ peeks: 0, words: 0, sounds: 1 });
 });
 
