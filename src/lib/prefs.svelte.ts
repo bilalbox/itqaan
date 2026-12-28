@@ -24,6 +24,8 @@ export interface Prefs {
 	listened: boolean;
 	/** what is heard while being listened to: nothing, or a ping for a word left out or swapped, or that and a qari who says it */
 	cues: Cues;
+	/** in Hear me recite, a page on which a prompt was asked for is recited again */
+	repeat: boolean;
 	/** whose recording is played */
 	qari: Qari;
 	/** how fast it is played in Voice mode's Listen: 1 as it was recited */
@@ -79,6 +81,7 @@ export function readPrefs(text: string | null): Prefs {
 		marks: true,
 		listened: false,
 		cues: 'silent',
+		repeat: false,
 		qari: 'akhdar',
 		speed: 1,
 		page: 1,
@@ -97,7 +100,7 @@ export function readPrefs(text: string | null): Prefs {
 	p.qari = QARIS.find((x) => x.id === o.qari)?.id ?? p.qari;
 	p.speed = SPEEDS.find((x) => x === o.speed) ?? p.speed;
 	p.facet = FACETS.find((x) => x === o.facet) ?? p.facet;
-	for (const k of ['tajwid', 'marks', 'listened', 'held'] as const) {
+	for (const k of ['tajwid', 'marks', 'listened', 'repeat', 'held'] as const) {
 		const v = o[k];
 		if (typeof v === 'boolean') p[k] = v;
 	}

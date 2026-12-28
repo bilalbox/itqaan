@@ -78,6 +78,10 @@ export class Notices {
 		this.#pings.quiet();
 		if (wants === 'reciter') void this.#correct();
 	}
+	/** The reciter is quiet, and nobody is correcting them. */
+	get calm(): boolean {
+		return this.#calm && !this.#correcting;
+	}
 	/** The reciter moved on by hand. */
 	moved() {
 		this.#pings.forget();

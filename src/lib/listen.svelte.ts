@@ -53,7 +53,7 @@ const ahead = (p: number) => {
 };
 /** Makes the model ready before it is asked for, for a reader who has used it. */
 export function ready() {
-	if (canListen && prefs.listened) openModel(() => {}).catch((e) => console.warn('listen: model', e));
+	if (canListen && prefs.listened) openModel().catch((e) => console.warn('listen: model', e));
 }
 
 /** Points the follower at the first word still hidden, after a reveal or a hide. */
@@ -127,6 +127,7 @@ export async function listen() {
 	const how = await getReady(source, {
 		qari: prefs.cues === 'reciter',
 		over,
+		loading: () => showTip(t().loading, 60_000),
 		allowed: () => begin(quiet),
 	});
 	if (how === 'over') return;

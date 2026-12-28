@@ -188,3 +188,46 @@ test('starting a new sitting lets words be missed or known afresh, and taking a 
 	recitation.takeBack(slips[0].slip);
 	expect(sitting.openSlips()).toEqual([]);
 });
+
+test('a page with a prompt: a new attempt from its top, in which slips can be found, and an old one stays until it is said right', async () => {
+	const { sitting, recitation } = setup();
+	sitting.repeats = true;
+	await sitting.aim(['2:60', '2:61', '2:62']);
+	const end = size('2:60') + size('2:61');
+	sitting.heard([...words(0, 3), ...words(4, 8)]);
+	sitting.judged([{ type: 'skip', i: 3 }]);
+	expect(sitting.willRepeat).toBe(false);
+	sitting.prompt();
+	sitting.heard(words(8, end + 2));
+	expect(sitting.place, 'what is said of the next page does not count').toMatchObject({ k: '2:62', w: 0 });
+	expect(recitation.isSaid('2:62', 0)).toBe(false);
+	expect(sitting.prompt(), 'the page is over').toBeNull();
+	expect([sitting.repeatsAfter(end - 1), sitting.repeatsAfter(end)]).toEqual([false, true]);
+	expect(recitation.allRecalled()).toEqual([]);
+
+	expect(sitting.repeat(), 'where the stretch begins on the page').toBe(0);
+	const slips = () => sitting.openSlips().map((s) => slipId(s.slip));
+	expect(slips()).toEqual(['2:60/3']);
+	sitting.heard([...words(0, 5), ...words(6, end)]);
+	sitting.judged([{ type: 'skip', i: 5 }]);
+	expect(slips()).toEqual(['2:60/5']);
+	expect(sitting.repeatsAfter(end)).toBe(false);
+	expect(recitation.allRecalled()).toEqual(['2:60', '2:61']);
+});
+
+test('a prompt for the first word of a page is about that page, and going back before it by hand begins it anew', async () => {
+	const { sitting } = setup();
+	sitting.repeats = true;
+	await sitting.aim(['2:60', '2:61', '2:62', '2:63']);
+	const end = size('2:60') + size('2:61');
+	sitting.heard(words(0, end));
+	expect(sitting.prompt()).toMatchObject({ k: '2:62', from: 0 });
+	expect(sitting.repeatsAfter(end), 'not the page before').toBe(false);
+	sitting.heard(words(end, end + size('2:62') + 2));
+	sitting.back();
+	expect(sitting.willRepeat, 'to 2:63, which is not its top').toBe(true);
+	sitting.back();
+	expect([sitting.place.k, sitting.willRepeat]).toEqual(['2:62', false]);
+	sitting.prompt();
+	expect([sitting.back().k, sitting.willRepeat]).toEqual(['2:61', false]);
+});

@@ -74,11 +74,16 @@ export function connect(): Promise<Client> {
 	return connecting;
 }
 let opening: Promise<void> | null = null;
+/** told how the download goes: whoever asked last, also when it was begun before that */
+let telling: (part: number) => void = () => {};
+/** Is the model ready to listen? */
+export const modelIsOpen = () => model !== null;
 /** Makes the model ready. part: how much of it is here, 0 to 1. */
-export function openModel(onPart: (part: number) => void): Promise<void> {
+export function openModel(onPart?: (part: number) => void): Promise<void> {
+	if (onPart) telling = onPart;
 	opening ??= (async () => {
 		const client = await connect();
-		await client.prefetch({ onProgress: (p) => onPart(p.bytesTotal ? p.bytesDone / p.bytesTotal : 0) });
+		await client.prefetch({ onProgress: (p) => telling(p.bytesTotal ? p.bytesDone / p.bytesTotal : 0) });
 		const m = await client.model();
 		if (!m.calibration || !m.reference) throw Error('this model has no calibration or reference'); // then nothing may be judged
 		await m.reference.fetch();

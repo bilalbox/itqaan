@@ -57,6 +57,10 @@ What the qari recites to begin a question in Ask me. The reciter goes on from th
 Asking the qari for the next words when stuck. It counts as a miss.
 _Avoid_: hint, correction, which comes unasked
 
+**Repeat**:
+Reciting a page again from its top in Hear me recite, because a prompt was asked for on it. Only if the reader has chosen so. The page is a pass once it has been recited without one.
+_Avoid_: retry, redo, invalid
+
 **Pocket mode**:
 Listening that goes on while the phone is locked. Only the Android app can.
 _Avoid_: background mode

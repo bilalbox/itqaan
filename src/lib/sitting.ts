@@ -58,6 +58,10 @@ export class Sitting {
 	/** script index of the next expected word */
 	#cursor = 0;
 	#heardAny = false;
+	/** a page on which the reader asked for a prompt is recited again, from its top */
+	repeats = false;
+	/** that page. There is only ever one: nobody gets past it, and whoever goes back before it comes to its top again. */
+	#again: number | null = null;
 
 	constructor(page: (p: number) => Promise<PageData>, recitation: Recitation, index?: MushafIndex) {
 		this.#recitation = recitation;
@@ -158,8 +162,13 @@ export class Sitting {
 	/** where a word stands in the script, or -1 */
 	find = (k: AyahKey, w: number) => this.#passage.find(k, w);
 
+	/** script index after the last word that counts for now: what is said beyond a page that is to be recited again does not */
+	get #end(): number {
+		const { items } = this.#passage;
+		return this.#again === null ? items.length : items.findLastIndex((x) => x.p === this.#again) + 1;
+	}
 	/** Only what is the reader's, and not of the opening. */
-	#own = (events: Event[]) => events.filter((e) => e.i >= this.#start && e.i < this.#passage.items.length);
+	#own = (events: Event[]) => events.filter((e) => e.i >= this.#start && e.i < this.#end);
 	/** Words the follower places while the reader recites. needMore: the next page should be read. */
 	heard(events: Event[]): Slips & { needMore: boolean; endedAyah: AyahKey | null } {
 		const own = this.#own(events);
@@ -198,15 +207,48 @@ export class Sitting {
 		return this.#allRead && reached >= this.#passage.items.length;
 	}
 
-	/** Prompt me: the current word and the next two, or up to the end of the ayah. It counts as a miss. */
+	/**
+	 * Prompt me: the current word and the next two, or up to the end of the ayah. It counts as a miss. Null when there is nothing
+	 * to say, or the page is over and about to be recited again.
+	 */
 	prompt(): PromptSpan | null {
 		const { items } = this.#passage;
-		if (!items.length) return null;
+		if (!items.length || (this.repeats && this.#cursor >= this.#end)) return null;
 		const at = Math.min(this.#cursor, items.length - 1);
 		const { k, w } = items[at];
 		const to = Math.min(w + 2, this.#sizes.get(k)! - 1);
 		this.#recitation.peek(k, w);
+		if (this.repeats) {
+			this.#again = items[at].p;
+			this.#recitation.owe(this.#ayatOn(this.#again));
+		}
 		return { k, from: w, to, script: [at, at + to - w] };
+	}
+
+	/** the ayat of the stretch on a page */
+	#ayatOn = (p: number) => this.#stretch.filter((k) => pageOfAyah(k, this.#index()) === p);
+	/** Is there a page that is to be recited again, once its end is reached? */
+	get willRepeat(): boolean {
+		return this.#again !== null;
+	}
+	/** Has a judged take that reached this far come to the end of it? */
+	repeatsAfter(reached: number): boolean {
+		return this.willRepeat && reached >= this.#end;
+	}
+	/** Goes back to the top of that page, or to where the stretch begins on it. pos: where that is in the script. */
+	repeat(): number {
+		const [top] = this.#ayatOn(this.#again!);
+		this.#cursor = this.find(top, 0);
+		this.#beginAgain(top);
+		return this.#cursor;
+	}
+	/** The reader is at the start of this ayah: a page whose top is still to come, or is here, is recited anew from now. */
+	#beginAgain(k: AyahKey) {
+		if (this.#again === null) return;
+		const ks = this.#ayatOn(this.#again);
+		if (this.#stretch.indexOf(k) > this.#stretch.indexOf(ks[0])) return;
+		this.#again = null;
+		this.#recitation.again(ks);
 	}
 
 	/**
@@ -217,6 +259,7 @@ export class Sitting {
 		const { k, w, ayahIndex } = this.place;
 		const to = w > 0 && this.#cursor > this.#start ? k : this.#stretch[Math.max(0, ayahIndex - 1)];
 		const at = this.find(to, 0);
+		this.#beginAgain(to);
 		if (at < 0) return { k: to, w: 0, pos: null };
 		this.#cursor = Math.max(this.#start, at);
 		return { k: to, w: this.place.w, pos: this.#cursor };

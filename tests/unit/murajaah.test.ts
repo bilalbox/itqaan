@@ -17,6 +17,7 @@ vi.mock('../../src/listen/listener.ts', () => ({
 vi.mock('../../src/listen/model.svelte.ts', () => ({
 	canListen: true,
 	judgeTake: async () => [],
+	modelIsOpen: () => true,
 	openModel: async () => {},
 	openSession: () => ({}),
 	voice: async () => ({ words: [], swaps: [], page: [] }),

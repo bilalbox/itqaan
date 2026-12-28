@@ -89,6 +89,22 @@ test.describe('on a phone', () => {
 		expect((await app.prefs()).cues).toBe('reciter');
 	});
 
+	test('repeating a page after Prompt me: off at first, kept, and its sound can be heard with the others silent', async ({
+		app,
+		page,
+	}) => {
+		await app.hearTones();
+		await app.open({ lang: 'en' });
+		await app.choose('settings');
+		const repeat = page.getByRole('switch', { name: 'Repeat a page after Prompt me' });
+		await expect(repeat).not.toBeChecked();
+		await repeat.click();
+		expect((await app.prefs()).repeat).toBe(true);
+		await expect(page.locator('#cues button')).toHaveText(['Repeat the page']);
+		await page.click('[data-cue=again]');
+		expect(await app.tones()).toBe('784 659 523');
+	});
+
 	test('the hint is there until the first long press', async ({ app, page }) => {
 		await app.open({ held: false });
 		await expect(page.locator('#hint')).toBeVisible();

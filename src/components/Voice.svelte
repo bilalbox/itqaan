@@ -41,7 +41,7 @@ const bgTone = $derived(
 				? 'qari'
 				: voice.tone === 'lost'
 					? 'lost'
-					: voice.tone === 'between'
+					: voice.tone === 'between' || voice.tone === 'loading'
 						? 'still'
 						: 'you',
 );
@@ -229,6 +229,7 @@ const restatement = $derived.by(() => {
 					</p>
 				{/if}
 				<p class="place">{refOf(voice.k)}</p>
+				{#if voice.willRepeat}<p class="repeats">{t().vm.willRepeat}</p>{/if}
 				{#if voice.act !== 'listen'}
 					<p class="marks">
 						{#each voice.slips.slice(-14) as { slip } (slipId(slip))}<i class={slip.about}></i>{/each}
@@ -470,6 +471,9 @@ p {
 	margin-top: 1.4rem;
 	font-size: 1.625rem;
 	font-weight: 600;
+}
+.repeats {
+	margin-top: 0.2rem;
 }
 .marks {
 	display: flex;

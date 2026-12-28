@@ -119,6 +119,12 @@ function sounds(value: Cues) {
 	if (value === 'reciter') prime();
 	save();
 }
+function repeats(on: boolean) {
+	prefs.repeat = on;
+	save();
+}
+/** those the reader may hear, as they have chosen */
+const cues = $derived(CUES.filter((x) => (x === 'again' ? prefs.repeat : prefs.cues !== 'silent')));
 function clear() {
 	if (!sure) {
 		sure = true;
@@ -232,6 +238,7 @@ function clear() {
 			</div>
 		</div>
 		{#if canListen}
+			<label class="row"><span>{t().repeat}<small class="hint">{t().repeatHint}</small></span>{@render toggle('repeat', prefs.repeat, repeats)}</label>
 			<div class="row tall" role="radiogroup" aria-labelledby="cues-label" aria-describedby="cues-hint">
 				<span><span id="cues-label">{t().cues}</span><small class="hint" id="cues-hint">{t().cuesHint}</small></span>
 				<div class="seg">
@@ -240,8 +247,8 @@ function clear() {
 					{/each}
 				</div>
 			</div>
-			{#if prefs.cues !== 'silent'}
-				<div id="cues">{#each CUES as cue}<button type="button" data-cue={cue} onclick={() => play([cue])}>{t().cue[cue]}</button>{/each}</div>
+			{#if cues.length}
+				<div id="cues">{#each cues as cue}<button type="button" data-cue={cue} onclick={() => play([cue])}>{t().cue[cue]}</button>{/each}</div>
 			{/if}
 		{/if}
 		<!-- the reader's own switch over sharing recordings with Quran Lab -->

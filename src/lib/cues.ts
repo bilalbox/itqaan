@@ -1,7 +1,7 @@
 // The sounds for a reader who is not looking: that listening began or ended, that a word may have been left out or said as in
-// another ayah, and that it has been put right. When those about a slip sound is decided in notices.ts.
+// another ayah, that it has been put right, and that a page is to be recited again. When those about a slip sound is decided in notices.ts.
 
-export type Cue = 'start' | 'stop' | 'skip' | 'swap' | 'right';
+export type Cue = 'start' | 'stop' | 'skip' | 'swap' | 'right' | 'again';
 
 /** [Hz, when it begins, how long it rings], in seconds. Told apart by their rhythm, not only by their pitch. */
 const NOTES: Record<Cue, [number, number, number][]> = {
@@ -26,6 +26,12 @@ const NOTES: Record<Cue, [number, number, number][]> = {
 	],
 	/** one high note */
 	right: [[1047, 0, 0.32]],
+	/** three steps down */
+	again: [
+		[784, 0, 0.12],
+		[659, 0.14, 0.12],
+		[523, 0.28, 0.24],
+	],
 };
 export const CUES = Object.keys(NOTES) as Cue[];
 const LOUD = 0.16; // soft beside a voice

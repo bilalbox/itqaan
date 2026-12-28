@@ -84,6 +84,8 @@ export class Recitation {
 	#tried = new Set<WordId>();
 	/** ayat recited from memory to their end, at least once */
 	#recalled = new Map<AyahKey, Recalled>();
+	/** ayat that are to be recited again: until then, reaching their end is not recalling them */
+	#owed = new Set<AyahKey>();
 	/** the words asked for, and those in question with the slip each is part of: unlike the above, hiding an ayah forgets none */
 	#peeked = new Set<WordId>();
 	#slipped = new Map<WordId, PossibleSlip>();
@@ -169,6 +171,24 @@ export class Recitation {
 		this.#tell.changed(ks);
 		this.restart();
 	}
+	/** This attempt at these ayat does not count, however it ends: they are to be recited again. */
+	owe(ks: Iterable<AyahKey>) {
+		for (const k of ks) {
+			this.#owed.add(k);
+			this.#recalled.delete(k);
+		}
+	}
+	/** They are begun again, and this attempt counts. What was missed before stays so, and a possible slip until it is said right. */
+	again(ks: AyahKey[]) {
+		for (const k of ks) {
+			this.#owed.delete(k);
+			this.#recalled.delete(k);
+			this.#shown.delete(k);
+			for (const kept of [this.#said, this.#tried])
+				for (const x of kept) if (x.startsWith(`${k}/`)) kept.delete(x);
+		}
+		this.#tell.changed(ks);
+	}
 	hideFrom(k: AyahKey) {
 		this.hide([...this.#shown].filter((x) => before(x, k) >= 0));
 	}
@@ -240,7 +260,7 @@ export class Recitation {
 		const out = (w: number) => this.isSaid(k, w) || !!this.slipAt(k, w);
 		if (out(ws.length - 1)) for (const w of ws) if (this.slipAt(k, w)) this.#said.add(id(k, w));
 		if (!ws.every((w) => this.isSaid(k, w))) return;
-		if (!this.isShown(k)) this.#recalled.set(k, 'heard'); // said over a revealed ayah, it may have been read
+		if (!this.isShown(k) && !this.#owed.has(k)) this.#recalled.set(k, 'heard'); // said over a revealed ayah, it may have been read
 		this.#shown.add(k);
 	}
 	/** A marked gap was tapped: its words are shown, and the question stays. */

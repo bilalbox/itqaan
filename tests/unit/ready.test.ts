@@ -4,8 +4,12 @@ import type { Microphone } from '../../src/lib/microphone.ts';
 import type { Listener } from '../../src/listen/listener.ts';
 import { onDevice } from './device.ts';
 
-const model = vi.hoisted(() => ({ open: async (_told: (part: number) => void): Promise<void> => {} }));
+const model = vi.hoisted(() => ({
+	open: async (_told: (part: number) => void): Promise<void> => {},
+	isOpen: false,
+}));
 vi.mock('../../src/listen/model.svelte.ts', () => ({
+	modelIsOpen: () => model.isOpen,
 	openModel: (told: (part: number) => void) => model.open(told),
 	voice: async () => ({ words: [], swaps: [], page: [] }),
 	write: () => '',
@@ -20,17 +24,25 @@ beforeEach(() => {
 	onDevice();
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
 	model.open = async () => {};
+	model.isOpen = false;
 	prefs.listened = false;
 	ui.tip = '';
 });
 /** the microphone, as it is asked for */
 function begin(mic: { open?(): Promise<boolean>; start?(): Promise<void> } = {}) {
-	const now = { over: false, allowed: 0 };
+	const now = { over: false, allowed: 0, loading: 0, dropped: 0 };
 	const how = getReady(
-		{ open: async () => true, async start() {}, fresh() {}, ...mic } as unknown as Microphone,
+		{
+			open: async () => true,
+			async start() {},
+			fresh() {},
+			keep: () => now.dropped++,
+			...mic,
+		} as unknown as Microphone,
 		{
 			qari: false,
 			over: () => now.over,
+			loading: () => now.loading++,
 			allowed: () => now.allowed++,
 		},
 	);
@@ -46,6 +58,20 @@ test('ready once the microphone is allowed and the model is there, and remembere
 	expect(await how).toBe('ready');
 	expect([now.allowed, prefs.listened]).toEqual([1, true]);
 	expect(ui.tip, 'how far the download is').toContain('Quran Lab');
+});
+test('what is said before the model is there does not count, and the reader is told to wait', async () => {
+	model.open = async (told) => {
+		told(0.5);
+		told(1);
+	};
+	const first = begin();
+	expect(await first.how).toBe('ready');
+	expect([first.now.loading, first.now.dropped], 'at once, and when the download is over').toEqual([2, 1]);
+	model.isOpen = true;
+	model.open = async () => {};
+	const next = begin();
+	expect(await next.how).toBe('ready');
+	expect([next.now.loading, next.now.dropped]).toEqual([0, 0]);
 });
 test('a microphone that is refused is told apart from a model that cannot be had', async () => {
 	const { now, how } = begin({ open: refused });

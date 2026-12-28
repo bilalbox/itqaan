@@ -102,3 +102,9 @@ test('a choice made in another tab is told of, and a page turned there is not', 
 	expect(told.mock.calls).toEqual([[['theme']]]);
 	expect(two.prefs.theme).toBe('dark');
 });
+
+test('repeating a page after Prompt me is off until it is chosen', () => {
+	expect(readPrefs(null).repeat).toBe(false);
+	expect(readPrefs('{"repeat":true}').repeat).toBe(true);
+	expect(readPrefs('{"repeat":"yes"}').repeat).toBe(false);
+});

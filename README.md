@@ -7,7 +7,7 @@ Hold a word for its meaning, the ayah's tafsīr and iʿrāb, and the ayat it is 
 
 Any ayah can be played on from, recited by Ibrahim al-Akhdar, Mahmoud Khalil al-Husary, Ali al-Hudhaify or Saud al-Shuraim, with the word being said pointed out. A mark in murājaʿah can be heard as it is recited.
 
-Voice mode puts the page away. Choose a stretch by juzʾ, ḥizb, page, or surah and ayah, then hear a reciter through it, recite it from memory, or be asked from it as in a competition: the reciter opens at a place you don't know beforehand, and you go on. What may have been a slip is listed at the end, and each opens on the page.
+Voice mode puts the page away. Choose a stretch by juzʾ, ḥizb, page, or surah and ayah, then hear a reciter through it, recite it from memory, or be asked from it as in a competition: the reciter opens at a place you don't know beforehand, and you go on. What may have been a slip is listed at the end, and each opens on the page. If you choose so in the settings, a page on which you asked for a prompt is recited again from its top.
 
 A review plan says what to recite each day, for those who have memorised much or all of the Qurʾān. Say what you know and how often you go through it, a juzʾ a day unless you choose otherwise, and home tells you what is due. When you finish, you say in one go which pages were shaky or weak: a weak page comes back after 1, 3 and 7 days, and the rest wait for their turn. A map shows every page, how lately you recited it and where it is weak. The plan stays on your device, and can be saved to a file. Why it works so: [ADR 2](docs/adr/0002-rotation-with-early-returns.md).
 

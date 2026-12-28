@@ -1,7 +1,7 @@
 // What listening in murājaʿah and in Voice mode have in common, besides the microphone: getting ready, how the script sounds, how a
 // letter that sounded otherwise is shown, the notices, and keeping the screen on.
 import type { Listener, Sound } from '../listen/listener.ts';
-import { openModel, voice, write } from '../listen/model.svelte.ts';
+import { modelIsOpen, openModel, voice, write } from '../listen/model.svelte.ts';
 import { type Marked, written } from '../listen/written.ts';
 import { play, ringing, wake } from './cues.ts';
 import { pageData } from './data.ts';
@@ -33,24 +33,30 @@ export function letGo(l: Listener): Promise<unknown> {
 export type Readiness = 'ready' | 'over' | 'deaf' | 'failed';
 /**
  * From the tap until a recitation can be followed: the microphone, the model, and the end of the listening before this one. To be
- * called in the tap itself, or the browser allows neither the microphone nor sound.
+ * called in the tap itself, or the browser allows neither the microphone nor sound. What is said before the model is there does not
+ * count: it would come all at once, with holes in it where the device was busy.
  */
 export async function getReady(
 	mic: Microphone,
 	{
 		qari,
 		over,
+		loading,
 		allowed,
 	}: {
 		/** may a qari speak in it? */
 		qari: boolean;
 		over(): boolean;
+		/** The model is not there yet, and no download is being told of: the reader is to wait. */
+		loading(): void;
 		/** The microphone was allowed: from now on the phone may be locked. */
 		allowed(): void;
 	},
 ): Promise<Readiness> {
-	if (loud()) wake();
+	if (loud() || prefs.repeat) wake();
 	if (qari) prime();
+	const early = !modelIsOpen();
+	if (early) loading();
 	try {
 		if (!(await mic.open())) return 'over';
 	} catch (e) {
@@ -60,7 +66,9 @@ export async function getReady(
 	allowed();
 	try {
 		const model = openModel((part) => {
-			if (!over() && part < 1) showTip(t().getting(Math.floor(part * 100)), 20_000);
+			if (over()) return;
+			if (part < 1) showTip(t().getting(Math.floor(part * 100)), 20_000);
+			else loading();
 		});
 		await Promise.all([mic.start(), model]);
 		await ended(); // the SDK has one take open at a time
@@ -69,6 +77,7 @@ export async function getReady(
 		return over() ? 'over' : 'failed';
 	}
 	if (over()) return 'over';
+	if (early) mic.keep();
 	mic.fresh();
 	if (!prefs.listened) {
 		prefs.listened = true;

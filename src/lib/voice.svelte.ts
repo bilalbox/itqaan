@@ -3,13 +3,13 @@
 import { Listener } from '../listen/listener.ts';
 import { canListen, judgeTake, openSession } from '../listen/model.svelte.ts';
 import { clearControls, showControls } from './controls.ts';
-import { rest } from './cues.ts';
+import { play, rest } from './cues.ts';
 import { mushafIndex, pageData, pageOfAyah } from './data.ts';
 import { wait } from './dom.ts';
 import { ended, getReady, IDLE, Lit, letGo, noticesOf, say, shown, spokenText } from './hearing.ts';
 import { layVoice, liftVoice } from './home.ts';
 import { refOf, t } from './i18n.ts';
-import { quiet as stopMurajaah } from './listen.svelte.ts';
+import { ready, quiet as stopMurajaah } from './listen.svelte.ts';
 import { dismiss } from './menu.svelte.ts';
 import { Microphone } from './microphone.ts';
 import { fill, goPage, redraw } from './pager.ts';
@@ -44,9 +44,11 @@ import { hideTip, showTip, ui } from './ui.svelte.ts';
 import { explain, point } from './view.ts';
 
 export type Phase = 'setup' | 'on' | 'paused' | 'done';
-export type VoiceTone = 'you' | 'quiet' | 'asks' | 'corrects' | 'helps' | 'lost' | 'between';
+export type VoiceTone =
+	'loading' | 'you' | 'quiet' | 'repeats' | 'asks' | 'corrects' | 'helps' | 'lost' | 'between';
 
 const BETWEEN = 3000; // ms from the last take of a question to the next opening
+const WAITS = 4000; // ms: where noise hides that the reader is quiet, they are sent back to the top of the page after this
 
 /** The two keys of each activity: what they are called, their pictures, and what they do. */
 const KEYS = {
@@ -90,6 +92,8 @@ class VoiceMode {
 	questions = $state<QuestionBounds[]>([]);
 	q = $state(0);
 	slips = $state.raw<OpenSlip[]>([]);
+	/** the page being recited will be recited again */
+	willRepeat = $state(false);
 
 	ayat = $derived.by(() => (this.open ? ayatIn(this.range) : []));
 	k = $derived<AyahKey>(this.ayat[this.n] ?? '1:1');
@@ -121,6 +125,8 @@ class VoiceMode {
 	/** the sitting is ending, and its last take is being judged */
 	#ending = false;
 	#recitedAt = 0;
+	/** when the end of a page that is to be recited again was reached: the reader goes back once they are quiet */
+	#overAt: number | null = null;
 	/** how often the reader has been prompted: only the latest prompt says when it is their turn again */
 	#prompts = 0;
 	#lit = new Lit();
@@ -183,12 +189,19 @@ class VoiceMode {
 		ui.inspecting = false;
 		this.open = true;
 		layVoice();
+		this.#prepare();
+	}
+	/** Has the model loaded before Start is tapped, for a reader who has used it. */
+	#prepare() {
+		if (this.act !== 'listen') ready();
 	}
 	#reset() {
 		this.tone = 'quiet';
 		this.questions = [];
 		this.q = this.n = this.#w = 0;
 		this.slips = [];
+		this.willRepeat = false;
+		this.#overAt = null;
 	}
 	/** Whatever is going on ends here. What was said last is still judged, and counts, but nothing is told of it. */
 	#drop() {
@@ -247,6 +260,7 @@ class VoiceMode {
 	setAct(act: VoiceAct) {
 		this.act = canListen ? act : 'listen';
 		this.#save();
+		this.#prepare();
 	}
 	/** Names the chosen stretch by another unit. */
 	useUnit(unit: Unit) {
@@ -306,6 +320,7 @@ class VoiceMode {
 			return;
 		}
 		this.#sitting = new Sitting(pageData, reciting.begin());
+		this.#sitting.repeats = this.act === 'drill' && prefs.repeat;
 		this.#complete = false;
 		this.#opened = this.act === 'drill';
 		if (this.act === 'ask') {
@@ -418,7 +433,10 @@ class VoiceMode {
 	async #listen(resuming: boolean) {
 		const mic = new Microphone({
 			deaf: () => overheard() || !this.#opened,
-			hears: (rms, deaf) => this.#notices.hears(rms, deaf),
+			hears: (rms, deaf) => {
+				this.#notices.hears(rms, deaf);
+				this.#repeatOnceQuiet(deaf);
+			},
 			line: (what) => what === 'gone' && this.#lost(),
 			lost: () => this.#lost(),
 			tick: (now) => {
@@ -433,6 +451,11 @@ class VoiceMode {
 		const how = await getReady(mic, {
 			qari: true,
 			over,
+			loading: () => {
+				hideTip(); // the status says it
+				this.tone = 'loading';
+				this.#sync();
+			},
 			allowed: () => {
 				beginVoice((action) => this.#press(action));
 				this.#sync();
@@ -518,7 +541,7 @@ class VoiceMode {
 				this.#notices.at(out.endedAyah);
 				mind(out);
 				if (this.#listener !== l) return;
-				if (this.tone === 'quiet') this.tone = 'you';
+				if (this.tone === 'quiet' || this.tone === 'repeats') this.tone = 'you';
 				this.#place();
 				if (out.needMore) void this.#readOn(l);
 			},
@@ -531,7 +554,12 @@ class VoiceMode {
 				if (counts()) mind(out);
 			},
 			onSettled: (turn, reached) => {
-				if (!counts() || turn !== this.#turn || !this.#sitting.finishedBy(reached)) return;
+				if (!counts() || turn !== this.#turn) return;
+				if (this.#sitting.repeatsAfter(reached)) {
+					this.#overAt ??= performance.now();
+					return;
+				}
+				if (!this.#sitting.finishedBy(reached)) return;
 				this.#complete = true;
 				if (this.#listener === l) void this.#stretchOver();
 			},
@@ -543,6 +571,19 @@ class VoiceMode {
 		});
 		this.#listener = l;
 		return l;
+	}
+	/** The page was recited to its end with a prompt: back to its top, without speaking over the reader. */
+	#repeatOnceQuiet(deaf: boolean) {
+		if (this.#overAt === null || !this.#listener || deaf) return;
+		if (!this.#notices.calm && performance.now() - this.#overAt < WAITS) return;
+		this.#interrupt();
+		this.#overAt = null;
+		play(['again']); // also when sounds are off: whoever is not looking would recite on, and not be followed
+		navigator.vibrate?.([60, 80, 60]);
+		this.tone = 'repeats';
+		this.#listener.seek(this.#sitting.repeat(), ++this.#turn);
+		this.willRepeat = false;
+		this.#place();
 	}
 	/** Shows where the reader is. */
 	#place() {
@@ -603,6 +644,8 @@ class VoiceMode {
 		this.#interrupt();
 		this.tone = 'you';
 		const { k, w, pos } = this.#sitting.back();
+		this.willRepeat = this.#sitting.willRepeat;
+		this.#overAt = null;
 		if (pos === null) return void this.#follow({ k, w });
 		this.#listener.seek(pos, ++this.#turn);
 		this.#place();
@@ -634,8 +677,10 @@ class VoiceMode {
 	}
 	async prompt() {
 		if (!this.#listener) return;
+		if (this.#overAt !== null) return;
 		const span = this.#sitting.prompt();
 		if (!span) return;
+		this.willRepeat = this.#sitting.willRepeat;
 		const step = this.#step;
 		const mine = ++this.#prompts;
 		this.tone = 'helps';

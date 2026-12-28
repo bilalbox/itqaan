@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import type { Page } from '@playwright/test';
 import { type App, EVERY, expect, phone, test } from './app.ts';
 
 test.use({ ...phone, serviceWorkers: 'block' });
@@ -262,10 +263,8 @@ test('Listen paused before the recording has arrived goes on when asked to @ever
 	await expect(page.locator('#voice .status')).toHaveText('Reciting');
 });
 
-test('hidden browser page stops Hear me recite, and Android Shell receives pocket controls and stop', async ({
-	app,
-	page,
-}) => {
+/** A stand-in for Quran Lab's SDK that hears nothing, and a silent microphone. slow: ms until its model is there. */
+async function standIn(page: Page, slow = 0) {
 	const p9 = JSON.parse(readFileSync('public/data/p9.json', 'utf8')) as {
 		v: Record<string, { w: unknown[] }>;
 	};
@@ -279,6 +278,7 @@ test('hidden browser page stops Hear me recite, and Android Shell receives pocke
 						sharing: { isAvailable: false },
 						async prefetch() {},
 						async model() {
+							await new Promise((ok) => setTimeout(ok, ${slow}));
 							return {
 								calibration: { text: '{}' },
 								reference: {
@@ -328,6 +328,46 @@ test('hidden browser page stops Hear me recite, and Android Shell receives pocke
 			return stream;
 		};
 	});
+}
+
+test('while the model loads Voice mode says so, and only then that it listens', async ({ app, page }) => {
+	await standIn(page, 1500);
+	await app.open({
+		lang: 'en',
+		page: 9,
+		voice: { act: 'drill', unit: 'page', from: 9, to: 9, a0: 1, a1: 1, count: 5, len: 5, lenUnit: 'ayah' },
+	});
+	await app.choose('voice');
+	await page.locator('#voice .v-go').click();
+	await expect(page.locator('#voice .status')).toHaveText('Getting ready…');
+	await expect(page.locator('#voice .status')).toHaveText('Listening to you');
+});
+
+test('after Prompt me the page is said to be repeated, for a reader who has chosen so', async ({
+	app,
+	page,
+}) => {
+	await standIn(page);
+	await everyAyah(app, () => 1);
+	await app.open({
+		lang: 'en',
+		page: 9,
+		repeat: true,
+		voice: { act: 'drill', unit: 'page', from: 9, to: 9, a0: 1, a1: 1, count: 5, len: 5, lenUnit: 'ayah' },
+	});
+	await app.choose('voice');
+	await page.locator('#voice .v-go').click();
+	await expect(page.locator('#voice .status')).toHaveText('Listening to you');
+	await expect(page.locator('#voice .repeats')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Prompt me' }).click();
+	await expect(page.locator('#voice .repeats')).toHaveText('You’ll repeat this page');
+});
+
+test('hidden browser page stops Hear me recite, and Android Shell receives pocket controls and stop', async ({
+	app,
+	page,
+}) => {
+	await standIn(page);
 
 	// 1. Plain browser: hiding the page stops listening
 	await app.open({
