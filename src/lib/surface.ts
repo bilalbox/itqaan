@@ -1,12 +1,14 @@
 // Raises the notes at the foot of the page, and puts them away again.
 import { flushSync } from 'svelte';
 import { $, $$, clear, els } from './dom.ts';
+import { refOf } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
 import { facetFor, notes, type Selection, seen, select } from './notes.svelte.ts';
 import { prefs } from './prefs.svelte.ts';
 import type { Facet } from './types.ts';
 import { ui } from './ui.svelte.ts';
 import { point } from './view.ts';
+import { land } from './walk.ts';
 
 const px = (name: string, value: string) => els.surface.style.setProperty(name, value);
 const lineOf = (el: HTMLElement) => el.closest<HTMLElement>('.l')!;
@@ -31,11 +33,14 @@ const hideAfter = (ms: number) => {
 class Sheet {
 	full = false;
 	#height = 0;
+	/** the facet that was chosen, while the panes are on their way to it: where they pause meanwhile is not a choice */
+	bound: Facet | null = null;
 
 	open(s: Selection, fresh: boolean) {
 		const { surface } = els;
 		const paper = $('.paper', s.page)!.getBoundingClientRect();
 		if (fresh) reset();
+		this.bound = null;
 		px('--x', `${paper.left + paper.width / 2}px`);
 		if (innerWidth < 600) surface.style.marginLeft = `${-innerWidth / 2}px`;
 		this.#show('instant');
@@ -55,6 +60,7 @@ class Sheet {
 	}
 	/** another facet was chosen */
 	facet() {
+		this.bound = notes.facet;
 		this.#show('smooth');
 		if (!this.full) this.rest();
 	}
@@ -62,13 +68,20 @@ class Sheet {
 	refit() {
 		if (!this.full) this.rest();
 	}
+	/** a keyboard went into what is written, and it goes on below the foot of the screen: show it all */
+	reached() {
+		const content = $(`.pane[data-f=${notes.facet}] > div`, els.surface)!;
+		if (content.offsetHeight + $('.grab', els.surface)!.offsetHeight + 26 > innerHeight * 0.46)
+			this.grew(true);
+	}
 	/** the panes were swiped, and came to rest */
 	swiped() {
 		const row = $('.panes', els.surface);
 		if (!row || !notes.sel) return;
 		const left = row.getBoundingClientRect().left;
 		const pane = $$('.pane', row).find((p) => Math.abs(p.getBoundingClientRect().left - left) < 6);
-		if (!pane || pane.dataset.f === notes.facet) return;
+		if (pane?.dataset.f === this.bound) this.bound = null;
+		if (!pane || this.bound || pane.dataset.f === notes.facet) return;
 		seen(pane.dataset.f as Facet);
 		if (!this.full) this.rest();
 	}
@@ -134,15 +147,19 @@ export async function open(el: HTMLElement, facet?: Facet) {
 	if (facet) seen(facet);
 	notes.facet = facetFor(s, prefs.facet);
 	notes.sel = notes.view = s;
-	els.surface.setAttribute('aria-label', s.w.t);
+	els.surface.setAttribute('aria-label', refOf(s.k));
 	flushSync();
 	sheet.open(s, fresh);
+	if (!els.surface.contains(document.activeElement)) els.surface.focus({ preventScroll: true });
 }
 export function close() {
 	if (!notes.sel) return;
+	const { el } = notes.sel;
+	const inside = els.surface.contains(document.activeElement);
 	notes.sel = null;
 	clear('on');
 	sheet.close();
+	if (inside) land(el);
 }
 export function showFacet(f: Facet) {
 	seen(f);
@@ -172,6 +189,7 @@ export function handle(surface: HTMLElement) {
 	let swipe: ReturnType<typeof setTimeout>;
 	const start = (x: number, y: number, target: Element) => {
 		if (!notes.sel) return;
+		sheet.bound = null;
 		g = {
 			x,
 			y,
@@ -228,6 +246,13 @@ export function handle(surface: HTMLElement) {
 		},
 		{ passive: false, signal },
 	);
+	on(
+		'wheel',
+		() => {
+			sheet.bound = null;
+		},
+		{ passive: true, signal },
+	);
 	on('touchend', end, { signal });
 	on('touchcancel', end, { signal });
 	on(
@@ -269,6 +294,14 @@ export function handle(surface: HTMLElement) {
 			if (notes.sel) sheet.grew((e.target as HTMLDetailsElement).open);
 		},
 		{ capture: true, signal },
+	);
+	on(
+		'focusin',
+		(e) => {
+			const el = e.target as Element;
+			if (notes.sel && el.closest('.pane') && el.matches(':focus-visible')) sheet.reached();
+		},
+		{ signal },
 	);
 	return () => off.abort();
 }

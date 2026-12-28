@@ -2,12 +2,13 @@
 import { $, wait } from './dom.ts';
 import { dismiss } from './menu.svelte.ts';
 import { notes } from './notes.svelte.ts';
-import { beside, fill, goPage, isNext, pageEl, settled } from './pager.ts';
+import { beside, bring, fill, goPage, isNext, pageEl, settled } from './pager.ts';
 import { reciting } from './reciting.ts';
 import { close, open } from './surface.ts';
 import type { AyahKey, Place } from './types.ts';
 import { ui } from './ui.svelte.ts';
 import { point } from './view.ts';
+import { follow } from './walk.ts';
 
 /** +1 is the next page, to the left */
 export function turn(by: 1 | -1) {
@@ -61,13 +62,18 @@ export async function jump(r: Place) {
 	point({ k, from: r.at, to: r.at + Math.max(1, r.mid.length) });
 	if (ui.mode === 'review') reciting.now.reveal([k]);
 	ui.trail = from;
+	follow(k, r.at);
 }
 /** Goes to a place that was searched for, and points it out: an ayah, or n of its words from i. */
 export function visit(p: number, k?: AyahKey, i = 0, n = Number.POSITIVE_INFINITY) {
 	close();
 	ui.trail = null;
 	point(k ? { k, from: i, to: i + n, found: true } : null);
-	void go(p);
+	void go(p).then(() => {
+		if (!k) return;
+		bring($('.w.arrive', pageEl(p)));
+		follow(k, i);
+	});
 }
 export async function goBack() {
 	const f = ui.trail;
@@ -77,5 +83,6 @@ export async function goBack() {
 	await go(f.p);
 	await wait(80);
 	const word = $(`.w[data-k="${f.k}"][data-w="${f.w}"]`, pageEl(f.p));
+	bring(word, 'instant');
 	if (word) await open(word, 'similar');
 }

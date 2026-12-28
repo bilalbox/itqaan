@@ -1,9 +1,9 @@
 // What the screen does about a recitation: which ayat are on it, drawing what changed, and saying so.
 import { ayatOf, pageOfAyah } from './data.ts';
-import { $$ } from './dom.ts';
+import { $, $$, els } from './dom.ts';
 import { t } from './i18n.ts';
-import { isDrawn, open, pageEl } from './pager.ts';
-import { paintWords, repaint } from './paint.ts';
+import { bring, isDrawn, open, pageEl } from './pager.ts';
+import { paintWords, repaint, tell } from './paint.ts';
 import { prefs } from './prefs.svelte.ts';
 import { reciting } from './reciting.ts';
 import type { AyahKey } from './types.ts';
@@ -23,7 +23,9 @@ export function refresh(ks?: Iterable<AyahKey>) {
 	else
 		for (const k of ks) {
 			const p = pageOfAyah(k); // an ayah is on one page
-			if (isDrawn(p)) paintWords($$(`.w[data-k="${k}"]`, pageEl(p)));
+			if (!isDrawn(p)) continue;
+			paintWords($$(`.w[data-k="${k}"]`, pageEl(p)));
+			tell(pageEl(p)!, [k]);
 		}
 	ui.canHide = ui.mode === 'review' && inSight().some(reciting.now.isShown);
 }
@@ -33,7 +35,7 @@ reciting.onChange(refresh);
 export function point(at: Arrival | null) {
 	if (!at && !pointed.at) return;
 	pointed.at = at;
-	void repaint();
+	void repaint().then(() => at && bring($('.w.arrive', els.mushaf)));
 }
 
 /** The first word ever marked is explained. */

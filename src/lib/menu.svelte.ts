@@ -4,6 +4,8 @@ import { clear } from './dom.ts';
 import type { Question } from './lookalikes.ts';
 import type { PossibleSlip } from './recitation.ts';
 import type { AyahKey, Place } from './types.ts';
+import { ui } from './ui.svelte.ts';
+import { land } from './walk.ts';
 
 export type Menu =
 	| {
@@ -29,8 +31,11 @@ export const chooser = new Chooser();
 
 export function dismiss() {
 	if (!chooser.now) return;
+	const { el } = chooser.now;
+	const inside = document.getElementById('chooser')?.contains(document.activeElement);
 	chooser.now = null;
 	clear('on');
+	if (inside) land(el);
 }
 
 export function raiseMenu(menu: Menu) {
@@ -45,4 +50,6 @@ export function raiseMenu(menu: Menu) {
 	const up = innerHeight - line.bottom < h + 72;
 	const x = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2));
 	chooser.style = `--x:${x}px;--oy:${up ? '100%' : '0%'};${up ? `bottom:${innerHeight - line.top + 4}px` : `top:${line.bottom + 4}px`}`;
+	// by keyboard to the first choice; otherwise a space would choose it unseen
+	(ui.walking ? (box.querySelector('button') ?? box) : box).focus({ preventScroll: true });
 }

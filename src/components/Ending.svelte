@@ -26,6 +26,8 @@ function why({ misses: m }: Waiting) {
 		.filter(Boolean)
 		.join(by('، ', ', '));
 }
+const reachedText = (n: number) =>
+	n === planning.asked.length ? t().plan.reachedAll(pagesN(n)) : t().plan.upTo(planning.asked[n - 1].p);
 const keep = () => keepPasses(new Map(pages.map((x) => [x.p, said[x.p] ?? suggest(x.misses)])));
 const focus = (el: HTMLElement) => el.focus({ preventScroll: true });
 </script>
@@ -36,10 +38,13 @@ const focus = (el: HTMLElement) => el.focus({ preventScroll: true });
 		{#if elsewhere}
 			<p>
 				{t().plan.reached}
-				<select aria-label={t().plan.reached} bind:value={reached}>
-					<option value={planning.asked.length}>{t().plan.reachedAll(pagesN(planning.asked.length))}</option>
-					{#each planning.asked.slice(0, portion) as x, i (x.p)}{#if i + 1 < planning.asked.length}<option value={i + 1}>{t().plan.upTo(x.p)}</option>{/if}{/each}
-				</select>.
+				<!-- the longest of the answers: a select cannot go on to a second line, so with large text what it says is written under it -->
+				<span class="long"
+					><span aria-hidden="true">{reachedText(reached)}</span><select aria-label={t().plan.reached} bind:value={reached}>
+						<option value={planning.asked.length}>{reachedText(planning.asked.length)}</option>
+						{#each planning.asked.slice(0, portion) as x, i (x.p)}{#if i + 1 < planning.asked.length}<option value={i + 1}>{reachedText(i + 1)}</option>{/if}{/each}
+					</select></span
+				>.
 			</p>
 		{:else if well.length}<p>{t().plan.well(pagesN(well.length))}</p>{/if}
 		{#each doubted as x (x.p)}
@@ -127,6 +132,27 @@ select {
 	line-height: 1.35;
 	field-sizing: content;
 	cursor: pointer;
+}
+.long {
+	position: relative;
+	display: inline-block;
+	max-width: calc(100% - 0.4em); /* the full stop stays beside it */
+	padding: 0 0.1em;
+	border-bottom: 2px solid var(--here);
+	color: var(--here);
+	line-height: 1.35;
+}
+.long select {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+}
+.long:has(select:focus-visible) {
+	outline: 2px solid var(--here);
+	outline-offset: 2px;
+	border-radius: 6px;
 }
 .other {
 	min-height: 44px;

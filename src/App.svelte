@@ -1,5 +1,5 @@
 <script lang="ts">
-import { untrack } from 'svelte';
+import { tick, untrack } from 'svelte';
 import Bar from './components/Bar.svelte';
 import Chooser from './components/Chooser.svelte';
 import Ending from './components/Ending.svelte';
@@ -22,7 +22,7 @@ import { repaint } from './lib/paint.ts';
 import { planning } from './lib/planning.svelte.ts';
 import { inPocket } from './lib/pocket.ts';
 import { onChosen, prefs } from './lib/prefs.svelte.ts';
-import { handlePresses } from './lib/press.ts';
+import { act, handlePresses } from './lib/press.ts';
 import { player, stop } from './lib/qari.svelte.ts';
 import { reciting } from './lib/reciting.ts';
 import { setMode, step } from './lib/review.ts';
@@ -33,6 +33,7 @@ import { ui } from './lib/ui.svelte.ts';
 import { update } from './lib/update.svelte.ts';
 import { refresh } from './lib/view.ts';
 import { voice } from './lib/voice.svelte.ts';
+import { regain, walks } from './lib/walk.ts';
 import { connect } from './listen/model.svelte.ts';
 
 /** Runs once. Untracked, or every setting read in here would build the mushaf again when it changes. */
@@ -44,7 +45,7 @@ function begin(main: HTMLElement) {
 	onNight(applyTheme);
 	onChosen((what) => {
 		if (what.includes('theme') || what.includes('tajwid')) applyTheme();
-		else if (what.includes('marks')) void repaint();
+		else if (what.includes('marks') || what.includes('lang')) void repaint();
 	});
 	onPages(() => {
 		if (ui.mode === 'review') refresh();
@@ -58,12 +59,18 @@ function begin(main: HTMLElement) {
 			find('.foot', pageEl(prefs.page))?.append(hint);
 		});
 	main.addEventListener('scroll', onScroll, { passive: true });
+	// a page that is scrolled takes the word from under its menu
+	const scrolled = (e: Event) => e.target !== main && dismiss();
+	main.addEventListener('scroll', scrolled, { capture: true, passive: true });
 	const off = handlePresses(main);
+	const still = walks(main, act);
 	const leave = arrive();
 	return () => {
 		leave();
 		main.removeEventListener('scroll', onScroll);
+		main.removeEventListener('scroll', scrolled, { capture: true });
 		off();
+		still();
 	};
 }
 function settings() {
@@ -76,6 +83,18 @@ function settings() {
 	if (prefs.listened) connect().catch(() => {}); // for the choice about sharing recordings
 	els.settings.scrollTop = 0;
 }
+const covered = $derived(ui.finding || voice.covering || planning.asking || !!planning.screen);
+$effect(() => {
+	if (!covered) void tick().then(() => regain());
+});
+/** By keyboard, or with a screen reader: the strip, with the focus in it. */
+async function menu() {
+	ui.strip = !ui.strip;
+	await tick();
+	find('#strip button')?.focus();
+}
+/** what had the focus goes with the strip */
+const strip = () => () => void tick().then(() => regain());
 function onkeydown(e: KeyboardEvent) {
 	if (els.settings.open || voice.covering) return;
 	if (planning.asking || planning.screen) {
@@ -88,7 +107,8 @@ function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') openMushaf();
 		return;
 	}
-	const onButton = (e.target as Element).closest?.('button, summary, a');
+	const onButton = (e.target as Element).closest?.('button, summary, a, #surface *, #chooser *');
+	const inside = (e.target as Element).closest?.('#surface *, #chooser *'); // where arrows are not for the page
 	if (ui.mode === 'review' && !onButton && [' ', '+', '=', '-'].includes(e.key)) {
 		e.preventDefault();
 		step(e.key === '-' ? -1 : 1);
@@ -97,7 +117,7 @@ function onkeydown(e: KeyboardEvent) {
 		else if (notes.sel) close();
 		else if (player.k || player.prompting) stop();
 		else ui.strip = false;
-	} else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+	} else if (!inside && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
 		e.preventDefault();
 		turn(e.key === 'ArrowLeft' ? 1 : -1);
 	}
@@ -135,28 +155,34 @@ function onresize() {
 <Voice />
 {#if planning.asking}<Ending />{/if}
 <!-- while the reader is at home or in Voice mode nothing under it can be reached -->
-<div id="book" inert={ui.finding || voice.covering || planning.asking || !!planning.screen}>
+<div id="book" inert={covered}>
 	<main id="mushaf" class={{ stripped: ui.strip, reviewing: ui.mode === 'review' }} aria-label={t().book} {@attach mushaf}></main>
-	<button class="turn next" aria-label={t().next} onclick={() => turn(1)}><Icon name="next" /></button>
-	<button class="turn prev" aria-label={t().prev} onclick={() => turn(-1)}><Icon name="prev" /></button>
+	<button class="turn next" lang={prefs.lang} aria-label={t().next} onclick={() => turn(1)}><Icon name="next" /></button>
+	<button class="turn prev" lang={prefs.lang} aria-label={t().prev} onclick={() => turn(-1)}><Icon name="prev" /></button>
 	<Notes />
 	<Chooser />
+	<button id="menu" lang={prefs.lang} aria-expanded={ui.strip} onclick={menu}>{t().menu}</button>
 	{#if ui.strip}
-		<div id="strip">
+		<div id="strip" lang={prefs.lang} dir={by('rtl', 'ltr')} {@attach strip}>
+			<span>
 			<button data-a="review" aria-pressed={ui.mode === 'review'} onclick={() => setMode(ui.mode === 'review' ? 'read' : 'review')}>{t().review}</button>
 			<button data-a="test" aria-pressed={ui.mode === 'test'} onclick={() => setMode(ui.mode === 'test' ? 'read' : 'test')}>{t().test}</button>
 			<button data-a="voice" onclick={() => voice.enter()}>{t().voice}</button>
+			</span>
+			<span>
 			<button data-a="find" aria-label={t().find} onclick={goHome}><Icon name="find" /></button>
 			<Gear data-a="settings" {settings} />
+			</span>
 		</div>
 	{/if}
 	<Bar />
 	{#if (player.k || player.prompting) && !ui.strip}
-		<button id="playing" aria-label={t().stopQari} onclick={stop}><Icon name="stop" />{t().qaris[prefs.qari]}</button>
+		<button id="playing" lang={prefs.lang} dir={by('rtl', 'ltr')} aria-label={t().stopQari} onclick={stop}><Icon name="stop" />{t().qaris[prefs.qari]}</button>
 	{:else if voice.inspecting && !ui.strip}
-		<button id="voice-done" onclick={() => voice.doneInspecting()}>{t().done}</button>
+		<button id="voice-done" lang={prefs.lang} dir={by('rtl', 'ltr')} onclick={() => voice.doneInspecting()}>{t().done}</button>
 	{:else if ui.trail && !ui.strip}
-		<button id="back" onclick={goBack}><Icon name="prev" />{refOf(ui.trail.k)}</button>
+		<button id="back" lang={prefs.lang} dir={by('rtl', 'ltr')} onclick={goBack}><Icon name="prev" />{refOf(ui.trail.k)}</button>
 	{/if}
 </div>
 <div id="tip" role="status" lang={prefs.lang} dir={by('rtl', 'ltr')} hidden={!ui.tip}>{ui.tip}</div>
+<div class="aloud" role="status" lang="ar">{ui.peeked}</div>

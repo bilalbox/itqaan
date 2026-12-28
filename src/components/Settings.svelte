@@ -21,6 +21,7 @@ import { ui } from '../lib/ui.svelte.ts';
 import { update } from '../lib/update.svelte.ts';
 import { copyDetails, versions } from '../lib/versions.ts';
 import { voice } from '../lib/voice.svelte.ts';
+import { regain } from '../lib/walk.ts';
 import { weak } from '../lib/weak.svelte.ts';
 import { canListen, lab } from '../listen/model.svelte.ts';
 import Icon from './Icon.svelte';
@@ -148,6 +149,7 @@ function clear() {
 	dir={by('rtl', 'ltr')}
 	bind:this={els.settings}
 	onclose={() => {
+		regain(els.settings);
 		credits = false;
 		sure = false;
 		planSure = false;

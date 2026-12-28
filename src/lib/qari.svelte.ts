@@ -5,7 +5,7 @@ import { clear, els, wait } from './dom.ts';
 import { t } from './i18n.ts';
 import { quiet } from './listen.svelte.ts';
 import { notes } from './notes.svelte.ts';
-import { goPage, open } from './pager.ts';
+import { bring, goPage, open } from './pager.ts';
 import { prefs } from './prefs.svelte.ts';
 import { BASMALA, opens, phrases, type Qari, type Span, wordAt } from './qaris.ts';
 import { keepAhead, keepNoMore, recording } from './recordings.ts';
@@ -149,7 +149,10 @@ async function sound(mine: number, blob: Blob, tick?: (at: number) => void, from
 }
 function point(k: AyahKey, i: number) {
 	clear('said');
-	for (const w of els.mushaf.querySelectorAll(`.w[data-k="${k}"][data-w="${i}"]`)) w.classList.add('said');
+	for (const w of els.mushaf.querySelectorAll(`.w[data-k="${k}"][data-w="${i}"]`)) {
+		w.classList.add('said');
+		bring(w);
+	}
 }
 
 /** Recites from an ayah on, turning the pages, until it is stopped or the mushaf ends. */

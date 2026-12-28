@@ -11,6 +11,10 @@ export const ui = $state({
 	trail: null as { p: number; k: AyahKey; w: number } | null,
 	/** there is a revealed ayah on this page to hide again */
 	canHide: false,
+	/** the reader goes from word to word by keyboard */
+	walking: false,
+	/** a word that was peeked at, for a screen reader to say */
+	peeked: '',
 	/** visiting the mushaf from the Voice mode end list to look at a possible slip */
 	inspecting: false,
 });

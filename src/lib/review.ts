@@ -9,8 +9,8 @@ import { quiet, ready } from './listen.svelte.ts';
 import { plain, questions } from './lookalikes.ts';
 import { chooser, dismiss, raiseMenu } from './menu.svelte.ts';
 import { notes, select } from './notes.svelte.ts';
-import { open as onScreen, redraw } from './pager.ts';
-import { repaint } from './paint.ts';
+import { bring, open as onScreen, pageEl, redraw } from './pager.ts';
+import { repaint, tell } from './paint.ts';
 import type { Firmness } from './passes.ts';
 import { planning } from './planning.svelte.ts';
 import { player, stop } from './qari.svelte.ts';
@@ -98,11 +98,17 @@ const peeks = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 export function peek(el: HTMLElement) {
 	hideTip();
 	explain(reciting.now.peek(el.dataset.k!, Number(el.dataset.w)) === 'first');
-	el.classList.add('peek');
+	const page = el.closest<HTMLElement>('.page')!;
+	const show = (on: boolean) => {
+		el.classList.toggle('peek', on);
+		tell(page, [el.dataset.k!]);
+		ui.peeked = on && document.activeElement === el ? (el.ariaLabel ?? '') : '';
+	};
+	show(true);
 	clearTimeout(peeks.get(el));
 	peeks.set(
 		el,
-		setTimeout(() => el.classList.remove('peek'), 2000),
+		setTimeout(() => show(false), 2000),
 	);
 }
 /**
@@ -120,7 +126,11 @@ export function step(by: 1 | -1) {
 		const here = route?.filter((p) => onScreen().includes(p));
 		const asked = (x: string) => !here?.length || here.includes(pageOfAyah(x));
 		const k = ks.filter(asked).find((x) => !reciting.now.isShown(x));
-		if (k) return reciting.now.recited(k);
+		if (k) {
+			reciting.now.recited(k);
+			bring($(`.w[data-k="${k}"]`, pageEl(pageOfAyah(k))));
+			return;
+		}
 		if (ks.filter(asked).length < ayat().filter(asked).length) return;
 		if (route) {
 			const next = reciting.after(onScreen());

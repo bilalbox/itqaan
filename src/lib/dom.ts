@@ -5,8 +5,9 @@ export const $$ = <E extends HTMLElement = HTMLElement>(s: string, r: ParentNode
 ];
 export const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-/** an open book on a wide screen: two pages at once, the odd one on the right */
-export const wide = () => matchMedia('(min-width:900px) and (min-aspect-ratio:11/10)').matches;
+/** an open book on a wide screen: two pages at once, the odd one on the right. Not on a phone on its side, where they would be tiny. */
+export const wide = () =>
+	matchMedia('(min-width:900px) and (min-aspect-ratio:11/10) and (min-height:501px)').matches;
 
 /** The fixed parts of the screen, set once by App.svelte before anything can be touched. */
 export const els = {} as {

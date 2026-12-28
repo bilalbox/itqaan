@@ -1,8 +1,9 @@
 <script lang="ts">
 import { play } from '../lib/cues.ts';
-import { ref, t } from '../lib/i18n.ts';
+import { by, ref, t } from '../lib/i18n.ts';
 import { noWaqf, plain } from '../lib/lookalikes.ts';
 import { chooser, dismiss } from '../lib/menu.svelte.ts';
+import { prefs } from '../lib/prefs.svelte.ts';
 import { playFrom, playWords } from '../lib/qari.svelte.ts';
 import type { PossibleSlip } from '../lib/recitation.ts';
 import { answer, hideFrom, revealTo, showRule, takeBack } from '../lib/review.ts';
@@ -18,13 +19,14 @@ function hear({ k, from, to }: PossibleSlip) {
 
 {#if chooser.now}
 	{const m = $derived(chooser.now)}
-	<div id="chooser" role="dialog" aria-labelledby={chooser.now.kind === 'slip' ? 'what' : undefined} style={chooser.style}>
+	<div id="chooser" role="dialog" tabindex="-1" lang={prefs.lang} dir={by('rtl', 'ltr')} aria-labelledby={m.kind === 'slip' ? 'what' : undefined} aria-label={m.kind === 'slip' ? undefined : t().vm.ayah(Number(m.k.split(':')[1]))} style={chooser.style}>
 		{#if m.kind === 'ask'}
 			{#each m.opts as r}
 				{const right = $derived(plain(r) === plain(m.q.m.here))}
 				<button
 					class={['opt', { yes: m.picked && right, no: m.picked && plain(m.picked) === plain(r) && !right }]}
 					lang="ar"
+					dir="rtl"
 					onclick={() => answer(r)}>{plain(r)}{#if m.picked && !right}<small>{ref(r)}</small>{/if}</button
 				>
 			{/each}

@@ -1,13 +1,15 @@
 <script lang="ts">
 import { t } from '../lib/i18n.ts';
 import { ear, listen, quiet } from '../lib/listen.svelte.ts';
+import { prefs } from '../lib/prefs.svelte.ts';
 import { setMode, step } from '../lib/review.ts';
 import { ui } from '../lib/ui.svelte.ts';
 import { canListen } from '../listen/model.svelte.ts';
 import Icon from './Icon.svelte';
 </script>
 
-<div id="bar" hidden={ui.mode !== 'review' || ui.strip}>
+<!-- + stays under the same thumb in every language: only the words are in the reader's -->
+<div id="bar" lang={prefs.lang} hidden={ui.mode !== 'review' || ui.strip}>
 	<span>
 		<button data-s="1" aria-label={t().plus} onclick={() => step(1)}><Icon name="plus" /></button>
 		<button data-s="-1" aria-label={t().minus} disabled={!ui.canHide} onclick={() => step(-1)}><Icon name="minus" /></button>

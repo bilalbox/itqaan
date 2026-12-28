@@ -6,7 +6,7 @@
 	--slit: light-dark(#f0f2ea, #0a0c0b);
 	--ink: light-dark(#12110d, #ebe6d9);
 	--soft: light-dark(#5d5f57, #a2a79d);
-	--faint: light-dark(#8b8d83, #747a71);
+	--faint: light-dark(#6f7168, #8a9086);
 	--line: light-dark(#dcdfd4, #2b322e);
 	--here: light-dark(#0a6a5c, #5fcab5);
 	--here-wash: light-dark(#0a6a5c24, #5fcab530);
@@ -200,6 +200,25 @@ svg {
 		opacity 0.28s,
 		color 0.2s;
 }
+.w:focus {
+	outline: 0;
+}
+/* the letters reach out of their box */
+.w:focus-visible::before {
+	inset: -0.1em -0.07em;
+	opacity: 1;
+	outline: 2px solid var(--here);
+	outline-offset: 1px;
+}
+/* what a screen reader reads: there, and not to be seen */
+.aloud {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
 .w::before {
 	content: "";
 	position: absolute;
@@ -382,7 +401,7 @@ svg {
 	font-size: 14px;
 }
 
-@media (min-width: 900px) and (min-aspect-ratio: 11 / 10) {
+@media (min-width: 900px) and (min-aspect-ratio: 11 / 10) and (min-height: 501px) {
 	.page {
 		flex-basis: 50%;
 	}
@@ -422,9 +441,39 @@ svg {
 .turn:focus-visible {
 	opacity: 1;
 }
-@media (hover: none) {
-	.turn {
+/* a phone on its side: the page is as wide as is good to read, and scrolls */
+@media (max-height: 500px) and (min-aspect-ratio: 11 / 10) {
+	.page {
+		overflow: hidden auto;
+		overscroll-behavior-y: contain;
+		scrollbar-width: none;
+	}
+	.page::-webkit-scrollbar {
 		display: none;
+	}
+	.paper {
+		container-type: inline-size;
+		align-self: flex-start;
+		height: auto;
+		min-height: 100%;
+	}
+	.lines,
+	.lines.few {
+		--fs: min(calc((100cqw - 30px) / var(--em)), 2.5rem);
+		position: static;
+		padding: 38px 0 calc(var(--bot) + 44px);
+		grid-auto-rows: calc(var(--fs) * 1.75);
+	}
+}
+/* swiped instead, and still there for a screen reader; the menu is a tap at the foot for all others */
+#menu:not(:focus-visible) {
+	clip-path: inset(50%);
+	pointer-events: none;
+}
+@media (hover: none) {
+	.turn:not(:focus-visible) {
+		clip-path: inset(50%);
+		pointer-events: none;
 	}
 }
 
@@ -499,6 +548,12 @@ summary svg {
 details[open] > summary svg {
 	rotate: -90deg;
 }
+[dir="ltr"] summary svg {
+	scale: -1 1;
+}
+[dir="ltr"] details[open] > summary svg {
+	rotate: 90deg;
+}
 dl {
 	margin: 0;
 	display: grid;
@@ -559,6 +614,10 @@ button.cr:active {
 	color: var(--soft);
 	font-size: 0.8125rem;
 	line-height: 1.5;
+}
+[dir="ltr"] .ref svg,
+[dir="ltr"]#back svg {
+	scale: -1 1;
 }
 .there .ref svg {
 	color: var(--there);
@@ -636,7 +695,9 @@ button.cr:active {
 
 .tabs {
 	display: flex;
-	gap: 1.35rem;
+	flex-wrap: wrap;
+	column-gap: 1.35rem;
+	outline: 0;
 }
 .play {
 	flex: none;
@@ -690,6 +751,7 @@ button.cr:active {
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
+	outline: 0;
 }
 .grab {
 	flex: none;
@@ -735,6 +797,10 @@ button.cr:active {
 	overscroll-behavior-y: contain;
 	height: 100%;
 }
+.pane:focus-visible {
+	outline-offset: -2px;
+	border-radius: 12px;
+}
 .full .pane {
 	overflow-y: auto;
 }
@@ -750,6 +816,7 @@ button.cr:active {
 	padding: 6px;
 	display: grid;
 	max-width: min(340px, calc(100vw - 20px));
+	outline: 0;
 	transform-origin: 50% var(--oy);
 	animation: pop 0.26s var(--ease);
 }
@@ -798,11 +865,21 @@ button.cr:active {
 	left: 50%;
 	translate: -50% 0;
 	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	width: max-content;
+	max-width: calc(100vw - 12px);
 	background: var(--raised);
 	border-radius: 12px;
 	box-shadow: 0 4px 20px var(--shadow);
 	padding: 0 6px;
 	animation: pop 0.22s var(--ease);
+}
+/* what does not fit goes on a line of its own: first the two that are signs, together */
+#strip span {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
 }
 #strip button {
 	min-height: 44px;
@@ -820,6 +897,7 @@ button.cr:active {
 	color: var(--here);
 	font-weight: 600;
 }
+#menu,
 #back,
 #playing,
 #voice-done {
@@ -838,6 +916,9 @@ button.cr:active {
 	gap: 0.5em;
 	font-size: 0.9375rem;
 	animation: pop 0.22s var(--ease);
+}
+#menu {
+	z-index: 5;
 }
 #voice-done {
 	color: var(--here);
@@ -1463,6 +1544,9 @@ a.act {
 }
 [dir="ltr"] > .today svg {
 	rotate: 180deg;
+}
+#find form:has(input:focus-visible) {
+	box-shadow: inset 0 -2px var(--here);
 }
 #find form {
 	flex: none;

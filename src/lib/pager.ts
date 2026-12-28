@@ -7,9 +7,12 @@ import { paint } from './paint.ts';
 import { PAGES, prefs, save } from './prefs.svelte.ts';
 import { ink } from './theme.ts';
 
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const KEPT = 8; // pages either side that stay drawn
 
 let pages: HTMLElement[] = [];
+/** the pages that are read out: only those on screen */
+let told: number[] = [];
 const drawn = new Map<number, { ink: Ink; done: Promise<void> }>();
 /** Told when the pages on screen, or what is drawn on them, change. */
 const watchers = new Set<() => void>();
@@ -32,10 +35,11 @@ export function buildPager() {
 	els.mushaf.innerHTML = all
 		.map(
 			({ p, juz, s, w }) =>
-				`<section class="page ${p % 2 ? 'odd' : 'even'}" data-p="${p}"><div class="paper"><div class="head"><span>سورة ${esc(surahs[s - 1][0])}</span><span>الجزء ${JUZ[juz - 1]}</span></div><div class="lines" style="--em:${w}"></div><div class="foot"><span>${arNum(p)}</span></div></div></section>`,
+				`<section class="page ${p % 2 ? 'odd' : 'even'}" data-p="${p}" aria-hidden="true"><div class="paper"><div class="head"><span>سورة ${esc(surahs[s - 1][0])}</span><span>الجزء ${JUZ[juz - 1]}</span></div><div class="lines" style="--em:${w}"></div><div class="foot"><span>${arNum(p)}</span></div></div></section>`,
 		)
 		.join('');
 	pages = $$('.page', els.mushaf);
+	told = [];
 }
 
 export function fill(p: number): Promise<void> {
@@ -47,7 +51,8 @@ export function fill(p: number): Promise<void> {
 	const done = draw(el, p, now).catch(() => {
 		if (drawn.get(p)?.done !== done) return;
 		drawn.delete(p); // no connection, and never opened before: say so, and try again when there is one
-		if (!el.dataset.full) $('.lines', el)!.innerHTML = `<p class="none">${esc(t().offline)}</p>`;
+		if (!el.dataset.full)
+			$('.lines', el)!.innerHTML = `<p class="none" lang="${prefs.lang}" dir="auto">${esc(t().offline)}</p>`;
 	});
 	drawn.set(p, { ink: now, done });
 	return done;
@@ -83,14 +88,40 @@ async function draw(el: HTMLElement, p: number, now: Ink) {
 /** Draws the pages around p, and lets go of those far from it. */
 export function near(p: number) {
 	const at = wide() && p % 2 === 0 ? p - 1 : p;
-	for (const q of [at, at + 1, at - 1, at + 2, at - 2, at + 3]) void fill(q);
+	const here = open();
+	for (const q of told) pageEl(q)!.ariaHidden = 'true';
+	for (const q of here) pageEl(q)!.ariaHidden = null;
+	told = here;
+	const around = () => {
+		for (const q of [at + 1, at - 1, at + 2, at - 2, at + 3]) void fill(q);
+	};
+	const there = here.every(isDrawn);
+	const done = Promise.all(here.map(fill));
+	// while there is nothing to read yet, those around it wait: they would take the connection from it
+	if (there) around();
+	else void done.then(() => prefs.page === p && around());
 	for (const q of drawn.keys()) {
+		if (!here.includes(q)) pageEl(q)!.scrollTop = 0; // on a phone on its side: come back to from its top
 		if (Math.abs(q - at) <= KEPT) continue;
 		drawn.delete(q);
 		const el = pageEl(q)!;
 		delete el.dataset.full;
 		$('.lines', el)!.innerHTML = '';
+		$('.aloud', el)?.remove();
 	}
+}
+
+/** Where a page is taller than the screen, on a phone on its side: scrolls it until this can be seen. */
+export function bring(el: Element | null | undefined, behavior: ScrollBehavior = 'smooth') {
+	const page = el?.closest<HTMLElement>('.page');
+	if (!el || !page || page.scrollHeight <= page.clientHeight + 1) return;
+	const r = el.getBoundingClientRect();
+	const top = r.top - page.getBoundingClientRect().top;
+	if (top >= 8 && top + r.height <= page.clientHeight - 56) return; // the foot may be taken by murājaʿah
+	page.scrollTo({
+		top: page.scrollTop + top - page.clientHeight / 4,
+		behavior: calm() ? 'instant' : behavior,
+	});
 }
 
 export function goPage(p: number, smooth = false) {
@@ -100,10 +131,9 @@ export function goPage(p: number, smooth = false) {
 	save();
 	near(p);
 	const { mushaf } = els;
-	const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 	mushaf.scrollTo({
 		left: mushaf.scrollLeft + anchor.getBoundingClientRect().right - mushaf.getBoundingClientRect().right,
-		behavior: smooth && !calm && !document.hidden ? 'smooth' : 'instant',
+		behavior: smooth && !calm() && !document.hidden ? 'smooth' : 'instant',
 	});
 	changed();
 }

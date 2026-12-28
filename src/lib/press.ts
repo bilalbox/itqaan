@@ -17,6 +17,18 @@ function raise(el: HTMLElement) {
 	else if (ui.mode === 'review' && el.matches('.hid,.end')) revealMenu(el);
 	else void open(el);
 }
+/** What a press does by keyboard or for a screen reader: what a tap does where that does something, and otherwise what holding does. */
+export function act(el: HTMLElement) {
+	if (el.classList.contains('mask')) return void ask(el);
+	const slip = el.classList.contains('slip');
+	if (ui.mode === 'review') {
+		if (el.classList.contains('end')) return toggleAyah(el.dataset.k!);
+		if (slip) return void slipMenu(el);
+		if (el.classList.contains('hid')) return peek(el);
+	}
+	if (ui.inspecting && slip) return void slipMenu(el);
+	raise(el);
+}
 const wordAt = (n: EventTarget | null) =>
 	n instanceof Element ? n.closest<HTMLElement>('.w:not(.deco)') : null;
 
@@ -123,7 +135,19 @@ export function handlePresses(mushaf: HTMLElement) {
 	on(
 		'click',
 		(e) => {
-			if (!tap || inNotes(e)) return;
+			if (inNotes(e)) return;
+			// a screen reader presses without a finger: the number of an ayah in what it reads, or the word that can be reached
+			const number = (e.target as Element).closest('.aloud button');
+			const said = number
+				? $(`.w.end[data-k="${number.parentElement!.dataset.k}"]`, number.closest('.page')!)
+				: !tap && e.detail === 0
+					? wordAt(e.target)
+					: null;
+			if (number || !tap) {
+				tap = null;
+				if (said) act(said);
+				return;
+			}
 			const { el } = tap;
 			tap = null;
 			if (chooser.now) return dismiss();

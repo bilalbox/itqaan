@@ -1,4 +1,5 @@
-// How a page is laid out, as plain data and then as HTML. No DOM here, so every page can be checked in a test.
+// How a page is laid out, as plain data and then as HTML. No DOM here, so every page can be checked in a test. All of it is for the eye:
+// what a screen reader reads is in aloud.ts.
 import { esc } from './dom.ts';
 import type { Glyph, PageData } from './types.ts';
 
@@ -54,12 +55,12 @@ export function linesHTML(x: Layout, dress: Dress): string {
 	return x.lines
 		.map((l) => {
 			if (l.kind === 'sura')
-				return `<div class="sura"><span>سورة ${esc(dress.suraName(l.sura))}</span></div>`;
+				return `<div class="sura" aria-hidden="true"><span>سورة ${esc(dress.suraName(l.sura))}</span></div>`;
 			if (l.kind === 'basmala')
-				return `<div class="l c" style="${dress.opening}">${dress.basmala.map((g) => `<span class="w deco">${esc(g)}</span>`).join(' ')}</div>`;
+				return `<div class="l c" aria-hidden="true" style="${dress.opening}">${dress.basmala.map((g) => `<span class="w deco">${esc(g)}</span>`).join(' ')}</div>`;
 			const words = l.glyphs.map(
 				([g, k, w]) =>
-					`<span class="w${w < 0 ? ' end' : ''}" data-k="${k}" data-w="${w}"><i>${esc(g)}</i></span>`,
+					`<span class="w${w < 0 ? ' end' : ''}" data-k="${k}" data-w="${w}"><i aria-hidden="true">${esc(g)}</i></span>`,
 			);
 			return `<div class="l${l.centred ? ' c' : ''}" style="${dress.face}"><span class="fit" style="${l.style}">${words.join('')}</span></div>`;
 		})
