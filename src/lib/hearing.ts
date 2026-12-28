@@ -1,17 +1,20 @@
-// What listening in murājaʿah and in Voice mode have in common, besides the microphone: how the script sounds, how a letter that
-// sounded otherwise is shown, the notices, and keeping the screen on.
+// What listening in murājaʿah and in Voice mode have in common, besides the microphone: getting ready, how the script sounds, how a
+// letter that sounded otherwise is shown, the notices, and keeping the screen on.
 import type { Listener, Sound } from '../listen/listener.ts';
-import { voice, write } from '../listen/model.svelte.ts';
+import { openModel, voice, write } from '../listen/model.svelte.ts';
 import { type Marked, written } from '../listen/written.ts';
-import { play, ringing } from './cues.ts';
+import { play, ringing, wake } from './cues.ts';
 import { pageData } from './data.ts';
 import { wait } from './dom.ts';
+import { t } from './i18n.ts';
+import type { Microphone } from './microphone.ts';
 import { Notices, type Telling } from './notices.ts';
 import type { Text } from './passage.ts';
-import { prefs } from './prefs.svelte.ts';
-import { silence } from './qari.svelte.ts';
+import { prefs, save } from './prefs.svelte.ts';
+import { prime, silence } from './qari.svelte.ts';
 import { reciting } from './reciting.ts';
 import type { AyahKey } from './types.ts';
+import { showTip } from './ui.svelte.ts';
 
 /** ms with no word of the text heard, after which listening ends: a forgotten phone would run itself flat */
 export const IDLE = 5 * 60_000;
@@ -24,6 +27,54 @@ export function letGo(l: Listener): Promise<unknown> {
 	ending = Promise.all([ending, l.stop().catch((e) => console.warn('listen: stop', e))]);
 	reciting.judges(ending);
 	return ending;
+}
+
+/** How getting ready went. over: it was stopped meanwhile. deaf: no microphone could be had. failed: the model could not. */
+export type Readiness = 'ready' | 'over' | 'deaf' | 'failed';
+/**
+ * From the tap until a recitation can be followed: the microphone, the model, and the end of the listening before this one. To be
+ * called in the tap itself, or the browser allows neither the microphone nor sound.
+ */
+export async function getReady(
+	mic: Microphone,
+	{
+		qari,
+		over,
+		allowed,
+	}: {
+		/** may a qari speak in it? */
+		qari: boolean;
+		over(): boolean;
+		/** The microphone was allowed: from now on the phone may be locked. */
+		allowed(): void;
+	},
+): Promise<Readiness> {
+	if (loud()) wake();
+	if (qari) prime();
+	try {
+		if (!(await mic.open())) return 'over';
+	} catch (e) {
+		console.warn('listen: microphone', e);
+		return over() ? 'over' : 'deaf';
+	}
+	allowed();
+	try {
+		const model = openModel((part) => {
+			if (!over() && part < 1) showTip(t().getting(Math.floor(part * 100)), 20_000);
+		});
+		await Promise.all([mic.start(), model]);
+		await ended(); // the SDK has one take open at a time
+	} catch (e) {
+		console.warn('listen: getting ready', e);
+		return over() ? 'over' : 'failed';
+	}
+	if (over()) return 'over';
+	mic.fresh();
+	if (!prefs.listened) {
+		prefs.listened = true;
+		save();
+	}
+	return 'ready';
 }
 
 /** the script as it sounds */

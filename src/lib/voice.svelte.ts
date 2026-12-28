@@ -1,12 +1,12 @@
 // Voice mode: Listen, Hear me recite, and Ask me without the page. The setup, the phases of a sitting and what each control does.
 // What a stretch asks of the reader is in sitting.ts, the qari's playing in recital.ts, the microphone in microphone.ts.
 import { Listener } from '../listen/listener.ts';
-import { canListen, judgeTake, openModel, openSession } from '../listen/model.svelte.ts';
+import { canListen, judgeTake, openSession } from '../listen/model.svelte.ts';
 import { clearControls, showControls } from './controls.ts';
-import { rest, wake } from './cues.ts';
+import { rest } from './cues.ts';
 import { mushafIndex, pageData, pageOfAyah } from './data.ts';
 import { wait } from './dom.ts';
-import { ended, IDLE, Lit, letGo, loud, noticesOf, say, shown, spokenText } from './hearing.ts';
+import { ended, getReady, IDLE, Lit, letGo, noticesOf, say, shown, spokenText } from './hearing.ts';
 import { layVoice, liftVoice } from './home.ts';
 import { refOf, t } from './i18n.ts';
 import { quiet as stopMurajaah } from './listen.svelte.ts';
@@ -21,7 +21,6 @@ import {
 	overheard,
 	pace,
 	playVoiceSegment,
-	prime,
 	silence as silenceQari,
 	stop as stopQari,
 } from './qari.svelte.ts';
@@ -415,8 +414,6 @@ class VoiceMode {
 	}
 	/** Takes up the microphone, inside the tap. */
 	async #listen(resuming: boolean) {
-		if (loud()) wake();
-		prime();
 		const mic = new Microphone({
 			deaf: () => overheard() || !this.#opened,
 			hears: (rms, deaf) => this.#notices.hears(rms, deaf),
@@ -431,37 +428,23 @@ class VoiceMode {
 		this.#recitedAt = performance.now();
 		this.#notices.begin();
 		this.#sync();
-		try {
-			if (!(await mic.open())) return;
-		} catch (e) {
-			console.warn('voice: microphone', e);
-			if (!over()) this.#lost();
-			return;
-		}
-		beginVoice((action) => this.#press(action));
-		this.#sync();
-		try {
-			const model = openModel((part) => {
-				if (!over() && part < 1) showTip(t().getting(Math.floor(part * 100)), 20_000);
-			});
-			await Promise.all([mic.start(), model]);
-			await ended(); // the SDK has one take open at a time
-			if (over()) return;
-			hideTip();
-			mic.fresh();
-			this.#recitedAt = performance.now();
-			if (!prefs.listened) {
-				prefs.listened = true;
-				save();
-			}
-			this.#lit.on();
-			this.#ready = true;
-			if (resuming && this.#complete) this.#goOn();
-			else void this.#follow(resuming && this.#opened ? { k: this.k, w: this.#w } : undefined);
-		} catch (e) {
-			console.warn('voice:', e);
-			if (!over()) void this.#end('setup', t().noEar);
-		}
+		const how = await getReady(mic, {
+			qari: true,
+			over,
+			allowed: () => {
+				beginVoice((action) => this.#press(action));
+				this.#sync();
+			},
+		});
+		if (how === 'over') return;
+		if (how === 'deaf') return this.#lost();
+		if (how === 'failed') return void this.#end('setup', t().noEar);
+		hideTip();
+		this.#recitedAt = performance.now();
+		this.#lit.on();
+		this.#ready = true;
+		if (resuming && this.#complete) this.#goOn();
+		else void this.#follow(resuming && this.#opened ? { k: this.k, w: this.#w } : undefined);
 	}
 	#lost() {
 		this.tone = 'lost';

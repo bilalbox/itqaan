@@ -3,17 +3,17 @@
 
 import { type Event, Listener, type Sound } from '../listen/listener.ts';
 import { canListen, judgeTake, openModel, openSession } from '../listen/model.svelte.ts';
-import { rest, wake } from './cues.ts';
+import { rest } from './cues.ts';
 import { ayatOf, pageData } from './data.ts';
 import { wait } from './dom.ts';
-import { ended, IDLE, Lit, letGo, loud, noticesOf, say, shown, spokenText } from './hearing.ts';
+import { ended, getReady, IDLE, Lit, letGo, noticesOf, say, shown, spokenText } from './hearing.ts';
 import { refOf, t } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
 import { Microphone } from './microphone.ts';
 import { goPage, isNext, open } from './pager.ts';
 import { begin, end } from './pocket.ts';
-import { prefs, save } from './prefs.svelte.ts';
-import { correct, stop as hush, overheard, prime } from './qari.svelte.ts';
+import { prefs } from './prefs.svelte.ts';
+import { correct, stop as hush, overheard } from './qari.svelte.ts';
 import type { Recitation, Heard as Slips } from './recitation.ts';
 import { reciting } from './reciting.ts';
 import { keepAhead } from './recordings.ts';
@@ -123,32 +123,17 @@ export async function listen() {
 		},
 	});
 	mic = source;
-	if (loud()) wake();
-	if (prefs.cues === 'reciter') prime();
 	notices.begin();
+	const how = await getReady(source, {
+		qari: prefs.cues === 'reciter',
+		over,
+		allowed: () => begin(quiet),
+	});
+	if (how === 'over') return;
+	if (how !== 'ready') return off(how === 'deaf' ? t().noMic : t().noEar);
 	try {
-		if (!(await source.open())) return;
-	} catch (e) {
-		console.warn('listen: microphone', e);
-		off(t().noMic);
-		return;
-	}
-	begin(quiet);
-	try {
-		const model = openModel((part) => {
-			if (ear.on === 'wait' && !over() && part < 1) showTip(t().getting(Math.floor(part * 100)), 20000);
-		});
-		await Promise.all([source.start(), model]);
-		if (over()) return;
 		recited = performance.now();
 		ear.on = 'on';
-		source.fresh();
-		if (!prefs.listened) {
-			prefs.listened = true;
-			save();
-		}
-		await ended(); // the SDK has one take open at a time
-		if (over()) return;
 		// before there is a listener: pointing it again after aim() would drop the take that holds what was said while loading
 		const recitation = reciting.now;
 		recitation.restart();
