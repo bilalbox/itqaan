@@ -93,16 +93,18 @@ const rows = $derived.by(() => {
 	return needle ? all.filter((r) => r.find.includes(needle)) : all;
 });
 
+/** Closed as a dialog is, and not only taken away, so that the focus goes back to what opened it. */
+const shut = () => box?.close();
 function choose(n: number) {
 	voice.pickEnd(side, n);
-	onclose();
+	shut();
 }
 
 function backdropClick(e: MouseEvent) {
 	if (!box || 'closedBy' in HTMLDialogElement.prototype || e.target !== box) return;
 	const r = box.getBoundingClientRect();
 	const inside = e.clientY >= r.top && e.clientY <= r.bottom && e.clientX >= r.left && e.clientX <= r.right;
-	if (!inside) onclose();
+	if (!inside) shut();
 }
 
 $effect(() => {
@@ -123,15 +125,15 @@ $effect(() => {
 	onclose={onclose}
 	onkeydown={(e) => {
 		if (e.key !== 'Escape') return;
-		e.preventDefault();
-		onclose();
+		e.preventDefault(); // or it would only empty the search
+		shut();
 	}}
 	onclick={backdropClick}
 >
 	<div class="sheet">
 		<div class="top">
 			<h2 id="vpick-title">{title}</h2>
-			<button type="button" class="done" onclick={onclose}>{t().done}</button>
+			<button type="button" class="done" onclick={shut}>{t().done}</button>
 		</div>
 		<label class="find">
 			<span>{t().vm.findRange}</span>
@@ -213,6 +215,11 @@ ul {
 	padding: 0;
 	overflow: auto;
 }
+/* there can be 604: only those in sight are laid out */
+li {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 75px;
+}
 li button {
 	width: 100%;
 	min-height: 64px;
@@ -221,6 +228,10 @@ li button {
 	gap: 2px;
 	text-align: start;
 	border-bottom: 1px solid var(--line);
+}
+/* inside: the list and each row cut off what is drawn around them */
+li button:focus-visible {
+	outline-offset: -2px;
 }
 li button[aria-current='true'] {
 	background: var(--here-wash);

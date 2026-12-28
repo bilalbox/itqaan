@@ -480,3 +480,168 @@ test('back leads out of Voice mode to the mushaf, and from there home @every', a
 	await expect(page.locator('#voice')).toHaveCount(0);
 	await expect(page.locator('#find')).toBeHidden();
 });
+
+/** What is drawn around the element in focus, and what it would be cut off by. */
+const ring = (page: App['page']) =>
+	page.evaluate(() => {
+		const e = document.activeElement as HTMLElement;
+		const css = getComputedStyle(e);
+		const by = Number.parseFloat(css.outlineOffset) + Number.parseFloat(css.outlineWidth);
+		const r = e.getBoundingClientRect();
+		const cut: string[] = [];
+		for (let a = e.parentElement; a; a = a.parentElement) {
+			const c = getComputedStyle(a);
+			if (c.overflowX === 'visible' && c.contentVisibility !== 'auto') continue;
+			const q = a.getBoundingClientRect();
+			if (r.left - by < q.left - 0.5 || r.right + by > q.right + 0.5) cut.push(a.className || a.tagName);
+		}
+		const painted = document.createElement('canvas').getContext('2d')!;
+		const light = (colour: string) => {
+			painted.fillStyle = colour;
+			painted.fillRect(0, 0, 1, 1);
+			const [r, g, b] = [...painted.getImageData(0, 0, 1, 1).data].map((x) =>
+				x / 255 <= 0.04045 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4,
+			);
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		};
+		const [a, b] = [
+			light(css.outlineColor),
+			light(getComputedStyle(document.getElementById('voice')!).backgroundColor),
+		];
+		return {
+			seen: e.matches(':focus-visible') && css.outlineStyle === 'solid',
+			cut,
+			contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
+		};
+	});
+const SURAH = {
+	act: 'listen',
+	unit: 'sura',
+	from: 8,
+	to: 8,
+	a0: 1,
+	a1: 40,
+	count: 5,
+	len: 5,
+	lenUnit: 'ayah',
+};
+
+test('what is drawn around a choice in focus is whole, wherever it stands in its line @every', async ({
+	app,
+	page,
+}) => {
+	for (const lang of ['en', 'ar'] as const) {
+		await page.addInitScript(
+			(p) => {
+				localStorage.itqaan = JSON.stringify(p);
+			},
+			{ page: 9, held: true, lang, voice: SURAH },
+		);
+		await page.goto('/');
+		await app.ready();
+		await app.choose('voice');
+		await page.keyboard.press('Tab'); // Firefox shows the focus only to whoever goes by keyboard
+		const choices = page.locator('#voice .say select');
+		for (let i = 0; i < (await choices.count()); i++) {
+			await choices.nth(i).focus();
+			expect(await ring(page), `${lang}, choice ${i}`).toMatchObject({ seen: true, cut: [] });
+		}
+		await page.locator('#voice [data-pick="from"]').click();
+		await page.keyboard.press('Tab');
+		await page.locator('dialog.vpick li button').nth(3).focus();
+		expect(await ring(page), `${lang}, a row of the picker`).toMatchObject({ seen: true, cut: [] });
+		await page.keyboard.press('Escape');
+		await page.locator('#voice .v-close').click();
+	}
+});
+
+test('the focus is seen on every colour, goes into Voice mode, and comes back from the range picker', async ({
+	app,
+	page,
+}) => {
+	await everyAyah(app, () => 15);
+	await app.open({ lang: 'en', theme: 'light', voice: SURAH });
+	await app.choose('voice');
+	await expect(page.getByRole('dialog', { name: 'Voice mode' })).toBeFocused();
+	const from = page.getByRole('button', { name: 'From: Al-Anfāl' });
+	for (const how of ['Escape', 'Enter']) {
+		await from.focus();
+		await page.keyboard.press('Enter');
+		await expect(page.locator('dialog.vpick input')).toBeFocused();
+		if (how === 'Enter') {
+			await page.keyboard.type('anfal');
+			await page.locator('dialog.vpick li button').first().focus();
+		}
+		await page.keyboard.press(how);
+		await expect(page.locator('dialog.vpick')).toHaveCount(0);
+		await expect(from, how).toBeFocused();
+	}
+	await expect(page.getByRole('button', { name: 'to: Ayah' })).toBeVisible();
+
+	const edge = () => page.locator('meta[name=theme-color]').getAttribute('content');
+	expect(await edge()).toBe('#fffdf6');
+	await page.locator('#voice .v-go').press('Enter');
+	await expect(page.locator('#voice .status')).toHaveText('Reciting');
+	await expect(page.locator('#voice'), 'the button that was pressed is gone').toBeFocused();
+	await expect(page.locator('#voice')).toHaveCSS('background-color', 'rgb(67, 71, 168)');
+	expect(await edge()).toBe('#4347a8');
+	await page.getByRole('button', { name: 'Next ayah' }).focus();
+	const { seen, contrast } = await ring(page);
+	expect(seen).toBe(true);
+	expect(contrast).toBeGreaterThan(3);
+	await page.locator('#voice .whole').press('Enter');
+	await expect(page.locator('#voice [role=status]')).toHaveText('Paused');
+	await page.locator('#voice .v-close').click();
+	expect(await edge()).toBe('#fffdf6');
+});
+
+test('the count and the words around it have room, on small screens, on their side and with large text', async ({
+	app,
+	page,
+}) => {
+	// the microphone is never given: the sitting stays as it begins
+	await page.route(/quranlab\.ai/, () => {});
+	await page.addInitScript(() => {
+		navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+	});
+	await app.open({ lang: 'en', voice: { ...SURAH, act: 'drill', unit: 'all', from: 1, to: 1, a1: 1 } });
+	await app.choose('voice');
+	await page.locator('#voice .v-go').click();
+	await expect(page.locator('#voice .tally')).toHaveText('6236');
+	for (const [width, height, text] of [
+		[390, 844, 16],
+		[320, 568, 16],
+		[844, 390, 16],
+		[390, 844, 32],
+	]) {
+		await page.setViewportSize({ width, height });
+		await page.evaluate((px) => {
+			document.documentElement.style.fontSize = `${px}px`;
+		}, text);
+		const wrong = await page.evaluate(() => {
+			const box = (e: Element) => {
+				const r = document.createRange();
+				r.selectNodeContents(e);
+				return r.getBoundingClientRect();
+			};
+			const words = [
+				...document.querySelectorAll('#voice .see :is(.status, .tally span, .unit, .place, .marks)'),
+			];
+			const keys = [...document.querySelectorAll('#voice :is(.keys, .last) button')];
+			return words.flatMap((w) => {
+				const a = box(w);
+				const over = keys.some((k) => {
+					const b = k.getBoundingClientRect();
+					return a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+				});
+				return a.left < 0 || a.right > innerWidth || a.top < 0 || over ? [w.textContent] : [];
+			});
+		});
+		expect(wrong, `${width} by ${height}, text of ${text}px`).toEqual([]);
+	}
+	// how long to hold is told with less motion too
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.locator('#voice .end').dispatchEvent('pointerdown');
+	await expect(page.locator('#voice .end')).toHaveCSS('transition-duration', '0.8s');
+	await page.locator('#voice .end').dispatchEvent('pointercancel');
+});

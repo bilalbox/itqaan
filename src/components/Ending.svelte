@@ -98,6 +98,9 @@ const focus = (el: HTMLElement) => el.focus({ preventScroll: true });
 	min-height: 0;
 	align-content: safe center;
 	overflow-y: auto;
+	/* what scrolls cuts off what is drawn around a choice: room for the focus */
+	margin-inline: -6px;
+	padding-inline: 6px;
 	font-size: clamp(1.4rem, 6vw, 1.9rem);
 	line-height: 1.75;
 }

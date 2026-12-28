@@ -20,11 +20,25 @@ export function ink(): Ink {
 	return canShade ? 'N' : 'P';
 }
 
+/** What fills the screen, by day and by night: the browser's own edges are given the same colour. The rest are Voice mode's (Voice.svelte). */
+const SCREENS = {
+	paper: ['#fffdf6', '#111413'],
+	still: ['#dfe3dd', '#070908'],
+	you: ['#0a6a5c', '#0b3f37'],
+	qari: ['#4347a8', '#292c66'],
+	lost: ['#a3261b', '#6d1b13'],
+} as const;
+export type Screen = keyof typeof SCREENS;
+let screen: Screen = 'paper';
+export function edge(of = screen) {
+	screen = of;
+	document.querySelector('meta[name=theme-color]')?.setAttribute('content', SCREENS[of][dark() ? 1 : 0]);
+}
+
 /** Night and tajwid both change which font a page is drawn with. */
 export function applyTheme() {
 	document.documentElement.dataset.theme = prefs.theme;
-	const paper = dark() ? '#111413' : '#fffdf6';
-	document.querySelector('meta[name=theme-color]')?.setAttribute('content', paper);
+	edge();
 	close();
 	redraw();
 }

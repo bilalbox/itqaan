@@ -1,7 +1,9 @@
 import { mushafIndex } from './data.ts';
 import { prefs } from './prefs.svelte.ts';
 
-export const arNum = (n: number) => n.toLocaleString('ar-EG', { useGrouping: false });
+/** made once: the range picker writes thousands of them */
+const AR = new Intl.NumberFormat('ar-EG', { useGrouping: false });
+export const arNum = (n: number) => AR.format(n);
 
 export const JUZ =
 	'الأول,الثاني,الثالث,الرابع,الخامس,السادس,السابع,الثامن,التاسع,العاشر,الحادي عشر,الثاني عشر,الثالث عشر,الرابع عشر,الخامس عشر,السادس عشر,السابع عشر,الثامن عشر,التاسع عشر,العشرون,الحادي والعشرون,الثاني والعشرون,الثالث والعشرون,الرابع والعشرون,الخامس والعشرون,السادس والعشرون,السابع والعشرون,الثامن والعشرون,التاسع والعشرون,الثلاثون'.split(

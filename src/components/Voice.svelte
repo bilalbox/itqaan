@@ -7,6 +7,7 @@ import { LENS, prefs, SPEEDS, UNITS, type VoiceAct } from '../lib/prefs.svelte.t
 import { QARIS, type Qari } from '../lib/qaris.ts';
 import { juzOf } from '../lib/range.ts';
 import { slipId } from '../lib/recitation.ts';
+import { edge } from '../lib/theme.ts';
 import type { LenUnit, Unit } from '../lib/types.ts';
 import { voice } from '../lib/voice.svelte.ts';
 import { canListen } from '../listen/model.svelte.ts';
@@ -45,6 +46,30 @@ const bgTone = $derived(
 						: 'you',
 );
 
+let root: HTMLElement | undefined = $state();
+const focus = (el: HTMLElement) => el.focus({ preventScroll: true });
+$effect(() => {
+	void voice.phase;
+	// the button that led here is gone, and the focus with it
+	if (root && document.activeElement === document.body) focus(root);
+});
+$effect(() => {
+	edge((voice.covering && bgTone) || 'paper');
+	return () => edge('paper');
+});
+/** For a screen reader, and only while the microphone is down: it would be heard as recitation. */
+const told = $derived(
+	voice.phase === 'paused'
+		? t().vm.paused
+		: voice.phase === 'done'
+			? `${t().vm.over}. ${voice.slips.length ? `${t().vm.look}: ${num(voice.slips.length)}` : t().vm.noneNoticed}`
+			: '',
+);
+
+/** An end of the range as it is read out: which end it is, and of what. */
+const end = (side: 'from' | 'to', what: string) => `${t().vm[side]}: ${what}`;
+const unitN = (n: number) => `${t().vm.units[voice.range.unit]} ${num(n)}`;
+
 $effect(() => {
 	if (!voice.covering) pick = null; // back closes Voice mode with the picker still open
 });
@@ -66,8 +91,21 @@ const restatement = $derived.by(() => {
 });
 </script>
 
+{#snippet count(n: number)}<p class="tally" style:--n={String(n).length}><span>{num(n)}</span></p>{/snippet}
+
 {#if voice.covering}
-	<div id="voice" class={['voice', bgTone]} lang={prefs.lang} dir={by('rtl', 'ltr')}>
+	<div
+		bind:this={root}
+		id="voice"
+		class={['voice', bgTone]}
+		role="dialog"
+		aria-label={t().voice}
+		tabindex="-1"
+		lang={prefs.lang}
+		dir={by('rtl', 'ltr')}
+		{@attach focus}
+	>
+		<p class="told" role="status">{told}</p>
 		<button class="v-close" aria-label={t().close} onclick={() => void voice.leave()}><Icon name="close" /></button>
 
 		{#if voice.phase === 'setup'}
@@ -102,18 +140,18 @@ const restatement = $derived.by(() => {
 				</select>
 				{#if voice.range.unit === 'sura'}
 					<span class="pair">
-						<button type="button" class="pick" data-pick="from" onclick={() => (pick = 'from')}>{suraName(voice.range.from)}</button>
-						<button type="button" class="pick" data-pick="a0" onclick={() => (pick = 'a0')}>{num(voice.range.a0)}</button>
+						<button type="button" class="pick" data-pick="from" aria-label={end('from', suraName(voice.range.from))} onclick={() => (pick = 'from')}>{suraName(voice.range.from)}</button>
+						<button type="button" class="pick" data-pick="a0" aria-label={end('from', t().vm.ayah(voice.range.a0))} onclick={() => (pick = 'a0')}>{num(voice.range.a0)}</button>
 					</span>
 					{t().vm.to}
 					<span class="pair">
-						<button type="button" class="pick" data-pick="to" onclick={() => (pick = 'to')}>{suraName(voice.range.to)}</button>
-						<button type="button" class="pick" data-pick="a1" onclick={() => (pick = 'a1')}>{num(voice.range.a1)}</button>
+						<button type="button" class="pick" data-pick="to" aria-label={end('to', suraName(voice.range.to))} onclick={() => (pick = 'to')}>{suraName(voice.range.to)}</button>
+						<button type="button" class="pick" data-pick="a1" aria-label={end('to', t().vm.ayah(voice.range.a1))} onclick={() => (pick = 'a1')}>{num(voice.range.a1)}</button>
 					</span>
 				{:else if voice.range.unit !== 'all'}
-					<button type="button" class="pick" data-pick="from" onclick={() => (pick = 'from')}>{num(voice.range.from)}</button>
+					<button type="button" class="pick" data-pick="from" aria-label={end('from', unitN(voice.range.from))} onclick={() => (pick = 'from')}>{num(voice.range.from)}</button>
 					{t().vm.to}
-					<button type="button" class="pick" data-pick="to" onclick={() => (pick = 'to')}>{num(voice.range.to)}</button>
+					<button type="button" class="pick" data-pick="to" aria-label={end('to', unitN(voice.range.to))} onclick={() => (pick = 'to')}>{num(voice.range.to)}</button>
 				{/if}
 				{#if voice.act === 'ask'}
 					{t().vm.goOn}
@@ -182,17 +220,17 @@ const restatement = $derived.by(() => {
 					<div class="glyph"><Icon name={voice.act === 'listen' ? 'play' : 'mic'} /></div>
 					<p class="unit">{t().vm.resume}</p>
 				{:else if voice.act === 'listen'}
-					<p class="big">{num(ayahNo)}</p>
+					{@render count(ayahNo)}
 					<p class="unit">{t().vm.left(ayatN(voice.left))}</p>
 				{:else}
-					<p class="big">{num(voice.left)}</p>
+					{@render count(voice.left)}
 					<p class="unit">
 						{t().vm.left(t().vm.ayahUnit(voice.left))}{voice.pagesLeft > 1 ? ` · ${pagesN(voice.pagesLeft)}` : ''}
 					</p>
 				{/if}
 				<p class="place">{refOf(voice.k)}</p>
 				{#if voice.act !== 'listen'}
-					<p class="marks" aria-label={`${t().vm.look}: ${voice.slips.length}`}>
+					<p class="marks">
 						{#each voice.slips.slice(-14) as { slip } (slipId(slip))}<i class={slip.about}></i>{/each}
 						{#if voice.slips.length}
 							<span>{num(voice.slips.length)} {t().vm.look}</span>
@@ -247,9 +285,23 @@ const restatement = $derived.by(() => {
 	padding: calc(var(--top) + 60px) 24px calc(var(--bot) + 16px);
 	background: var(--paper);
 	color: var(--ink);
+	outline: 0;
 	transition:
 		background 0.5s,
 		color 0.5s;
+}
+.you,
+.qari,
+.lost {
+	--ring: currentColor;
+}
+.told {
+	position: absolute;
+	width: 1px !important;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 .voice > :global(*) {
 	max-width: 560px;
@@ -286,9 +338,17 @@ const restatement = $derived.by(() => {
 p {
 	margin: 0;
 }
+/* what scrolls cuts off what is drawn around a choice: 6px of room on either side for the focus, and the words stay where they were */
+.voice > .say,
+.voice > .scroll {
+	width: auto;
+	max-width: none;
+	margin-inline: max(-6px, 50% - 286px);
+	padding-inline: 6px;
+}
 .say {
 	flex: 1;
-	align-content: center;
+	align-content: safe center;
 	font-size: clamp(1.7rem, 7.6vw, 2.5rem);
 	line-height: 1.75;
 	overflow-y: auto;
@@ -307,10 +367,15 @@ p {
 	cursor: pointer;
 	field-sizing: content;
 	width: auto;
+	min-inline-size: 44px;
 	max-inline-size: 100%;
+	min-height: 44px;
+	text-align: center;
 }
+/* kept on one line while it fits there */
 .say .pair {
-	white-space: nowrap;
+	display: inline-block;
+	max-width: 100%;
 }
 .say option {
 	font-size: 1rem;
@@ -318,7 +383,7 @@ p {
 	color: var(--ink);
 }
 .restate {
-	margin: 0 0 12px;
+	margin-block: 0 12px;
 	color: var(--soft);
 	font-size: 1.05rem;
 	line-height: 1.4;
@@ -333,14 +398,21 @@ p {
 	font-size: 1.25rem;
 	font-weight: 600;
 }
+/* with the largest text there may be more than fits */
+.voice:has(.see) {
+	overflow-y: auto;
+}
 .whole {
 	position: absolute;
 	inset: 0;
 	max-width: none !important;
 }
+.whole:focus-visible {
+	outline-offset: -6px;
+}
 .see {
-	flex: 1;
-	min-height: 0;
+	container-type: inline-size;
+	flex: 1 0 auto;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -358,18 +430,37 @@ p {
 	font-size: 1rem;
 	font-weight: 400;
 }
-.big {
-	font-size: clamp(8rem, 46vw, 15rem);
+.big,
+.tally {
 	line-height: 1.05;
 	font-weight: 600;
 	font-variant-numeric: lining-nums tabular-nums;
 }
+.big {
+	font-size: 5rem;
+}
+/* as large as its digits have room for, and in what height the words around it leave */
+.tally {
+	--size: min(var(--most, clamp(8rem, 46vw, 15rem)), 100cqi / (var(--n) * 0.6));
+	container-type: size;
+	flex: 1 1 3rem;
+	max-height: calc(var(--size) * 1.05);
+	width: 100%;
+	display: grid;
+	place-items: center;
+}
+.tally span {
+	font-size: min(var(--size), 100cqb / 1.05);
+}
 .glyph {
-	padding: 2rem 0 1rem;
+	flex: 1 1 5rem;
+	max-height: 12rem;
+	padding-block: min(2rem, 4vh) min(1rem, 2vh);
 }
 .glyph :global(svg) {
-	width: 9rem;
-	height: 9rem;
+	width: auto;
+	height: 100%;
+	aspect-ratio: 1;
 	stroke-width: 1.2;
 }
 .unit {
@@ -434,6 +525,7 @@ p {
 }
 .keys {
 	position: relative;
+	flex: none;
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: 10px;
@@ -442,7 +534,8 @@ p {
 	min-height: 84px;
 	border-radius: 16px;
 	background: color-mix(in srgb, currentColor 14%, transparent);
-	font-size: 1.0625rem;
+	font-size: min(1.0625rem, 7.5vw);
+	overflow-wrap: anywhere;
 	display: grid;
 	place-items: center;
 	align-content: center;
@@ -454,6 +547,7 @@ p {
 }
 .last {
 	position: relative;
+	flex: none;
 	display: flex;
 	gap: 10px;
 	margin-top: 8px;
@@ -473,16 +567,20 @@ p {
 	background-size: 100% 3px;
 	transition: background-size 0.8s linear;
 }
+/* it tells how long to hold, and is no decoration */
+@media (prefers-reduced-motion: reduce) {
+	.end.holding {
+		transition-duration: 0.8s !important;
+	}
+}
 .voice:has(.scroll) {
 	padding-top: calc(var(--top) + 40px);
-}
-.voice:has(.scroll) .big {
-	font-size: 5rem;
 }
 .scroll {
 	flex: 1;
 	overflow-y: auto;
 	margin-top: 1rem;
+	padding-top: 4px;
 }
 .slips {
 	list-style: none;
@@ -544,14 +642,40 @@ p {
 	font-weight: 600;
 }
 @media (max-height: 700px) {
-	.big {
-		font-size: 7rem;
+	.tally {
+		--most: 7rem;
 	}
 	.keys button {
 		min-height: 66px;
 	}
 	.place {
 		margin-top: 0.5rem;
+	}
+}
+/* a phone on its side: the keys stand beside the count, not under it */
+@media (max-height: 480px) and (min-width: 560px) {
+	.voice:has(.see) {
+		display: grid;
+		grid-template: 1fr auto auto auto 1fr / 1fr 1fr;
+		column-gap: 24px;
+		padding-top: calc(var(--top) + 16px);
+	}
+	.see {
+		grid-area: 1 / 1 / -1 / 2;
+	}
+	.speeds,
+	.keys,
+	.last {
+		grid-column: 2;
+	}
+	.speeds {
+		grid-row: 2;
+	}
+	.keys {
+		grid-row: 3;
+	}
+	.last {
+		grid-row: 4;
 	}
 }
 </style>
