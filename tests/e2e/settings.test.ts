@@ -251,3 +251,28 @@ test.describe('with Quran Lab stood in for', () => {
 		}
 	});
 });
+
+test.describe('in two tabs', () => {
+	test.use(phone);
+	test('what is chosen in one tab is so in the other, and each keeps its page @every', async ({
+		app,
+		page,
+		context,
+	}) => {
+		await app.open({ lang: 'en' });
+		const other = await context.newPage();
+		await other.goto('/');
+		await other.waitForSelector('.w[data-k="2:58"]');
+		await page.bringToFront();
+		await app.choose('settings');
+		await page.locator('#settings input[name=theme][value=dark]').check({ force: true });
+		await page.locator('#settings input[name=lang][value=id]').check({ force: true });
+		await expect(other.locator('html')).toHaveAttribute('data-theme', 'dark');
+		await expect(other.locator('.w[data-k="2:58"]').first(), 'and its page is drawn again').toBeAttached();
+		await other.bringToFront();
+		await other.keyboard.press('ArrowLeft');
+		await expect.poll(async () => (await app.prefs()).page).toBe(10);
+		expect(await app.prefs()).toMatchObject({ theme: 'dark', lang: 'id' });
+		expect(await app.pageNumber()).toBe(9);
+	});
+});

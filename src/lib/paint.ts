@@ -41,6 +41,7 @@ export function paint(page: HTMLElement, d: PageData) {
 			});
 		}
 }
+weak.onTaken(() => void repaint());
 export async function repaint() {
 	await Promise.all($$('.page[data-full]').map(async (e) => paint(e, await pageData(Number(e.dataset.p)))));
 }

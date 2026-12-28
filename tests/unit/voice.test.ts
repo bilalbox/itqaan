@@ -161,7 +161,7 @@ test('Ask me opening starts reader at the word after the opening, and finishes i
 	expect(sitting.place).toEqual({ k: '2:2', w: 4, ayahIndex: 0 });
 
 	// Opening words do not weaken weak words or become slips even if events appear before that
-	weak.set('2:2/0', [2, 2, '2026-01-01']);
+	weak.restore(new Map([['2:2/0', [2, 2, '2026-01-01']]]));
 	sitting.heard(words(0, 5));
 	expect(weak.marks['2:2/0']?.[0]).toBe(2);
 
@@ -173,7 +173,7 @@ test('Ask me opening starts reader at the word after the opening, and finishes i
 
 test('starting a new sitting lets words be missed or known afresh, and taking a slip back removes it from the end list', async () => {
 	const { sitting, recitation, weak } = setup();
-	weak.set('2:58/0', [2, 2, '2026-01-01']);
+	weak.restore(new Map([['2:58/0', [2, 2, '2026-01-01']]]));
 
 	sitting.begin();
 	await sitting.aim(['2:58']);

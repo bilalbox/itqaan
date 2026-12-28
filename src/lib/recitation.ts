@@ -270,15 +270,16 @@ export class Recitation {
 	}
 	/** "I said it right": as if it was never marked */
 	takeBack(check: Check) {
+		const was = new Map<WordId, Mark | undefined>();
 		for (const { id: x, mark, tried } of check.prev) {
 			this.#checks.delete(x);
 			this.#slipped.delete(x);
 			this.#said.add(x);
 			if (tried) continue;
-			this.#weak.set(x, mark);
+			was.set(x, mark);
 			this.#tried.delete(x);
 		}
-		this.#weak.keep();
+		this.#weak.restore(was);
 		this.#changed(new Set(check.prev.map((x) => x.id.split('/')[0])));
 	}
 }

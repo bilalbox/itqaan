@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { readPrefs } from '../../src/lib/prefs.svelte.ts';
+import { onDevice } from './device.ts';
 
 test('whoever had the vowel check on has listened before', () => {
 	expect(readPrefs('{"vowels":true}').listened).toBe(true);
@@ -59,4 +60,45 @@ test('voice mode settings are absent on first visit and validated when remembere
 		readPrefs(JSON.stringify({ voice: { act: 'bogus', unit: 'bad', from: -3, count: 99, lenUnit: 'x' } }))
 			.voice,
 	).toEqual({ act: 'listen', unit: 'juz', from: 1, to: 1, a0: 1, a1: 1, count: 5, len: 5, lenUnit: 'ayah' });
+});
+
+/** itqaan opened in another tab */
+async function tab() {
+	vi.resetModules();
+	return import('../../src/lib/prefs.svelte.ts');
+}
+test('what was chosen in one tab is not undone by turning a page in another', async () => {
+	const storage = onDevice();
+	const [one, two] = [await tab(), await tab()];
+	Object.assign(one.prefs, { qari: 'husary', lang: 'id', page: 50 });
+	one.save();
+	two.prefs.page = 9;
+	two.save();
+	expect(readPrefs(storage.getItem('itqaan'))).toMatchObject({ qari: 'husary', lang: 'id', page: 9 });
+	expect(two.prefs, 'and is taken in').toMatchObject({ qari: 'husary', lang: 'id', page: 9 });
+	one.prefs.marks = false;
+	one.save();
+	expect(one.prefs.page, 'each tab has its own place').toBe(50);
+	expect(readPrefs(storage.getItem('itqaan')).page, 'the one that moved last is where it opens').toBe(9);
+});
+
+test('a choice made in another tab is told of, and a page turned there is not', async () => {
+	const heeding: ((e: { key: string }) => void)[] = [];
+	onDevice();
+	vi.stubGlobal('addEventListener', (_: string, f: (e: { key: string }) => void) => heeding.push(f));
+	const [one, two] = [await tab(), await tab()];
+	const told = vi.fn();
+	two.onChosen(told);
+	const tell = () => {
+		for (const f of heeding) f({ key: 'itqaan' });
+	};
+	one.prefs.page = 50;
+	one.save();
+	tell();
+	expect(told).not.toHaveBeenCalled();
+	one.prefs.theme = 'dark';
+	one.save();
+	tell();
+	expect(told.mock.calls).toEqual([[['theme']]]);
+	expect(two.prefs.theme).toBe('dark');
 });

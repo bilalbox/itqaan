@@ -5,7 +5,7 @@ A muṣḥaf for strengthening Quran memorisation, especially for catching subtl
 ## Language
 
 **Recitation**:
-Everything from entering murājaʿah to leaving it, or one sitting in Voice mode: the ayāt revealed, the words recited and the possible slips.
+Everything from entering murājaʿah to leaving it, or one sitting in Voice mode: the ayāt revealed, the words recited and the possible slips. Going home leaves murājaʿah open to come back to. A sitting is over however Voice mode is left.
 _Avoid_: session
 
 **Attempt**:

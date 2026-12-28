@@ -2,6 +2,7 @@
 import { expect, test } from 'vitest';
 import { about, before, Recitation, type Report } from '../../src/lib/recitation.ts';
 import { Weak } from '../../src/lib/weak.svelte.ts';
+import { onDevice } from './device.ts';
 
 /** a recitation of ayat of three words each, with a clock that only moves when told */
 function begin() {
@@ -24,7 +25,7 @@ function begin() {
 			time += ms;
 		},
 		/** a mark left from an earlier day */
-		marked: (id: string, level: number) => weak.set(id, [level, level, '2026-01-01']),
+		marked: (id: string, level: number) => weak.restore(new Map([[id, [level, level, '2026-01-01']]])),
 		level: (id: string) => weak.marks[id]?.[0] ?? 0,
 	};
 }
@@ -204,13 +205,20 @@ test('says which ayat changed, so that no more than those are drawn again', () =
 });
 
 test('what another tab kept is not undone by the next miss here', () => {
-	const { weak } = begin();
-	weak.missed('2:1', [0]);
-	const theirs = JSON.stringify({ '2:1/0': [1, 1, '2026-01-01'], '3:1/0': [2, 2, '2026-01-01'] });
-	expect(weak.heed({ key: 'itqaan', newValue: '{}' })).toBe(false);
-	expect(weak.heed({ key: 'itqaan-weak-words', newValue: theirs })).toBe(true);
-	weak.missed('2:1', [1]);
+	const storage = onDevice();
+	const { r, weak } = begin();
+	r.peek('2:1', 0);
+	storage.setItem(
+		'itqaan-weak-words',
+		JSON.stringify({ '2:1/0': [1, 1, '2026-01-01'], '3:1/0': [2, 2, '2026-01-01'] }),
+	);
+	r.peek('2:1', 1); // before this tab has been told
 	expect(Object.keys(weak.marks).sort()).toEqual(['2:1/0', '2:1/1', '3:1/0']);
-	weak.heed({ key: null, newValue: null });
-	expect(weak.count).toBe(0);
+	r.heard([slip(2)]);
+	r.takeBack(r.check('2:1', 2)!);
+	expect(Object.keys(JSON.parse(storage.getItem('itqaan-weak-words')!)).sort()).toEqual([
+		'2:1/0',
+		'2:1/1',
+		'3:1/0',
+	]);
 });

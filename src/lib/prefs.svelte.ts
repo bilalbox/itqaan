@@ -1,3 +1,4 @@
+import { Kept } from './kept.svelte.ts';
 import { QARIS, type Qari } from './qaris.ts';
 import type { Facet, Lang, LenUnit, Range, Unit } from './types.ts';
 
@@ -110,18 +111,32 @@ export function readPrefs(text: string | null): Prefs {
 	return p;
 }
 
-export function stored(key: string): string | null {
-	try {
-		return localStorage.getItem(key);
-	} catch {
-		return null; // storage is blocked: itqaan works, and forgets
-	}
-}
-export function store(key: string, value: unknown) {
-	try {
-		localStorage.setItem(key, JSON.stringify(value));
-	} catch {}
-}
+const kept = new Kept(KEY, readPrefs);
+export const prefs = $state({ ...kept.now });
+/** as they were when they were last saved here, or taken in */
+let was: Prefs = $state.snapshot(prefs);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const NAMES = (x: Prefs, y: Prefs) => [...new Set([...Object.keys(x), ...Object.keys(y)])] as (keyof Prefs)[];
+const differing = (x: Prefs, y: Prefs) => NAMES(x, y).filter((k) => !same(x[k], y[k]));
 
-export const prefs = $state(readPrefs(stored(KEY)));
-export const save = () => store(KEY, prefs);
+/** Takes in what the reader chose in another tab. Where they are in the mushaf is each tab's own. Says what is new. */
+function takeIn(): (keyof Prefs)[] {
+	const fresh = differing(prefs, kept.now).filter((k) => k !== 'page' && k !== 'home');
+	Object.assign(prefs, Object.fromEntries(fresh.map((k) => [k, kept.now[k]])));
+	was = $state.snapshot(prefs);
+	return fresh;
+}
+/** Keeps what was changed here, and leaves the rest as another tab may have it. */
+export function save() {
+	const now = $state.snapshot(prefs);
+	const mine = differing(now, was);
+	if (!mine.length) return;
+	kept.change((last) => ({ ...last, ...Object.fromEntries(mine.map((k) => [k, now[k]])) }));
+	takeIn();
+}
+/** Told what the reader has chosen in another tab, once it is so here. */
+export const onChosen = (f: (what: (keyof Prefs)[]) => void) =>
+	kept.onTaken(() => {
+		const what = takeIn();
+		if (what.length) f(what);
+	});

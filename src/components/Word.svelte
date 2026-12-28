@@ -15,8 +15,7 @@ const entry = $derived(s.w.r ? s.d.raghib[s.w.r] : undefined);
 const clip = (x: string) => (x.length > 620 ? `${x.slice(0, x.lastIndexOf(' ', 620))} …` : x);
 
 function unmark() {
-	weak.set(id, undefined);
-	weak.keep();
+	weak.forget(id);
 	void repaint();
 	refit();
 }

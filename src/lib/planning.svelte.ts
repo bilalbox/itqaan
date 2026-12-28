@@ -1,6 +1,7 @@
 // The plan as the app keeps it: what is due today, the pages that were recited and wait to be called firm, shaky or weak, and which
 // of its screens is open. The rules are in plan.ts and passes.ts.
 import { ayatOf } from './data.ts';
+import { Kept } from './kept.svelte.ts';
 import {
 	dayOf,
 	type Firmness,
@@ -10,8 +11,8 @@ import {
 	type Waiting,
 	waitingWith,
 } from './passes.ts';
-import { type Due, dueOn, onDay, type Plan, packPlan, portionOf, readPlan, recited, setUp } from './plan.ts';
-import { PAGES, store, stored } from './prefs.svelte.ts';
+import { type Due, dueOn, onDay, packPlan, portionOf, readPlan, recited, setUp } from './plan.ts';
+import { PAGES } from './prefs.svelte.ts';
 import { recitation } from './recitation.ts';
 
 const KEY = 'itqaan-plan';
@@ -20,19 +21,26 @@ export type PlanScreen = 'today' | 'map' | 'setup';
 const NOTHING: Due = { portion: [], weak: [] };
 
 class Planning {
-	#kept = $state.raw<Plan | undefined>(readPlan(stored(KEY)));
+	#kept = new Kept(KEY, readPlan, (plan) => plan && packPlan(plan));
 	today = $state(dayOf(new Date()));
 	/** the plan as it stands today, or none if it was never set up */
-	plan = $derived(this.#kept && onDay(this.#kept, this.today));
+	plan = $derived(this.#kept.now && onDay(this.#kept.now, this.today));
 	due = $derived(this.plan ? dueOn(this.plan, this.today) : NOTHING);
 	/** in the order they are recited */
 	pages = $derived([...this.due.portion, ...this.due.weak]);
 	/** the portion as it was when it was begun */
 	portion = $derived(this.plan ? portionOf(this.plan) : []);
 
-	waiting = $state.raw<Waiting[]>(readWaiting(stored(WAITING), PAGES));
-	/** the reader is being asked how firm those that wait were */
-	asking = $state(false);
+	#waits = new Kept(WAITING, (text) => readWaiting(text, PAGES));
+	/** told by the reader, and only until they have said how it went */
+	#elsewhere = $state.raw<Waiting[] | null>(null);
+	/** what was recited in itqaan and waits */
+	waiting = $derived(this.#waits.now);
+	/** what the reader is asked about */
+	asked = $derived(this.#elsewhere ?? this.waiting);
+	#asks = $state(false);
+	/** the reader is being asked how firm those were. No longer once they have said so in another tab. */
+	asking = $derived(this.#asks && this.asked.length > 0);
 	screen = $state<PlanScreen | null>(null);
 	/** the pages being recited because they are due: + leads from one to the next, wherever they are */
 	route: number[] | null = null;
@@ -41,8 +49,8 @@ class Planning {
 
 	constructor() {
 		recitation.onOver(() => {
-			const more = this.#recited();
-			if (more.length) this.#wait(waitingWith(this.waiting, more));
+			this.goesOn();
+			this.#wait(this.#recited());
 		});
 	}
 
@@ -50,14 +58,8 @@ class Planning {
 	look() {
 		this.today = dayOf(new Date());
 	}
-	#save(plan: Plan | undefined) {
-		this.#kept = plan;
-		if (plan) store(KEY, packPlan(plan));
-		else store(KEY, null);
-	}
-	#wait(xs: Waiting[]) {
-		this.waiting = xs;
-		store(WAITING, xs);
+	#wait(more: Waiting[]) {
+		if (more.length) this.#waits.change((xs) => waitingWith(xs, more));
 	}
 	/** The pages of the recitation going on that are in the plan and were recited to their end. */
 	#recited(): Waiting[] {
@@ -66,41 +68,64 @@ class Planning {
 		const day = dayOf(new Date());
 		return passesIn(recitation).flatMap((x) => (plan.pages[x.p] ? { ...x, day } : []));
 	}
+	/** the pages kept by secure(), as they are kept, each with what waited of it before */
+	#secured = new Map<number, { now: string; had?: Waiting }>();
 	/** The page may never be seen again: what has been recited so far is not to be lost with it. */
 	secure() {
+		this.goesOn();
 		const more = this.#recited();
-		if (more.length) store(WAITING, waitingWith(this.waiting, more));
+		const had = new Map(this.waiting.map((x) => [x.p, x]));
+		this.#wait(more);
+		const now = new Map(this.waiting.map((x) => [x.p, x]));
+		for (const { p } of more) this.#secured.set(p, { now: JSON.stringify(now.get(p)), had: had.get(p) });
+	}
+	/** It is seen again, and the recitation is not over: what was secured does not wait yet, or it would count twice. */
+	goesOn() {
+		const secured = new Map(this.#secured);
+		this.#secured.clear();
+		if (!secured.size) return;
+		this.#waits.change((xs) =>
+			xs.flatMap((x) => {
+				const s = secured.get(x.p);
+				return s?.now === JSON.stringify(x) ? (s.had ?? []) : x;
+			}),
+		);
 	}
 
 	// ---------------------------------------------------------------- how it went
 	/** A recitation is over: asks how firm its pages were, if any was recited. */
 	ask() {
-		this.asking = this.waiting.length > 0;
-		if (!this.asking) this.fromPlan = false;
+		this.#elsewhere = null;
+		this.#asks = this.waiting.length > 0;
+		if (!this.#asks) this.fromPlan = false;
 	}
 	/** Recited in ṣalāh, or to a teacher: all that is due, until the reader says how far. */
 	elsewhere() {
 		this.look();
 		const misses = { peeks: 0, words: 0, sounds: 0 };
-		this.waiting = this.pages.map((p) => ({ p, day: this.today, how: 'elsewhere', misses }));
-		this.asking = this.waiting.length > 0;
+		this.#elsewhere = this.pages.map((p) => ({ p, day: this.today, how: 'elsewhere', misses }));
+		this.#asks = true;
 	}
+	/** The reader has said how firm these pages were. What they were not asked about goes on waiting. */
 	keep(firmness: ReadonlyMap<number, Firmness>) {
-		if (this.plan) {
-			const passes = this.waiting.flatMap(({ p, day, how }) => {
-				const f = firmness.get(p);
-				return f ? { p, day, how, firmness: f } : [];
-			});
-			this.#save(recited(this.plan, passes));
-		}
-		this.#wait([]);
-		this.asking = false;
+		let said = this.asked;
+		this.#waits.change((xs) => {
+			if (!this.#elsewhere) said = xs; // without those another tab has just been told of
+			return xs.filter((x) => !firmness.has(x.p));
+		});
+		const passes = said.flatMap(({ p, day, how }) => {
+			const f = firmness.get(p);
+			return f ? { p, day, how, firmness: f } : [];
+		});
+		this.#kept.change((plan) => plan && recited(onDay(plan, this.today), passes));
+		this.#asks = false;
+		this.#elsewhere = null;
 	}
 	/** Not now. What was recited in itqaan goes on waiting. */
 	later() {
-		this.asking = false;
+		this.#asks = false;
+		this.#elsewhere = null;
 		this.fromPlan = false;
-		if (this.waiting.some((x) => x.how === 'elsewhere')) this.waiting = readWaiting(stored(WAITING), PAGES);
 	}
 
 	// ---------------------------------------------------------------- the pages to recite
@@ -115,23 +140,19 @@ class Planning {
 	// ---------------------------------------------------------------- setting up
 	set(known: ReadonlyMap<number, Firmness>, pace: number) {
 		this.look();
-		this.#save(setUp(known, pace, this.today, this.plan));
+		this.#kept.change((was) => setUp(known, pace, this.today, was && onDay(was, this.today)));
 	}
 	clear() {
-		this.#save(undefined);
-		this.#wait([]);
+		this.#kept.change(() => undefined);
+		this.#waits.change(() => []);
 	}
 	/** the plan as a file to save */
 	file = () => JSON.stringify(this.plan && packPlan(this.plan));
 	/** Takes the plan of such a file in place of this one. Says whether it was one. */
 	take(text: string): boolean {
 		const plan = readPlan(text);
-		if (plan) this.#save(plan);
+		if (plan) this.#kept.change(() => plan);
 		return !!plan;
-	}
-	/** Another tab, or the installed itqaan, changed the plan. */
-	heed({ key, newValue }: Pick<StorageEvent, 'key' | 'newValue'>) {
-		if (key === KEY || key === null) this.#kept = readPlan(newValue);
 	}
 	record = (p: number): Pages[number] | undefined => this.plan?.pages[p];
 }

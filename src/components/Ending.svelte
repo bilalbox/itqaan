@@ -11,10 +11,10 @@ const MARKS: readonly Firmness[] = ['firm', 'shaky', 'weak'];
 /** what the reader has changed; the rest is as suggested */
 let said = $state<Record<number, Firmness>>({});
 /** recited elsewhere: how many of the pages that are due */
-let reached = $state(planning.waiting.length);
+let reached = $state(planning.asked.length);
 
-const elsewhere = $derived(planning.waiting.some((x) => x.how === 'elsewhere'));
-const pages = $derived(planning.waiting.slice(0, reached));
+const elsewhere = $derived(planning.asked.some((x) => x.how === 'elsewhere'));
+const pages = $derived(elsewhere ? planning.asked.slice(0, reached) : planning.asked);
 const doubted = $derived(pages.filter((x) => said[x.p] || suggest(x.misses) !== 'firm'));
 const well = $derived(pages.filter((x) => !doubted.includes(x)));
 const heard = $derived(pages.some((x) => x.misses.words + x.misses.sounds > 0));
@@ -37,8 +37,8 @@ const focus = (el: HTMLElement) => el.focus({ preventScroll: true });
 			<p>
 				{t().plan.reached}
 				<select aria-label={t().plan.reached} bind:value={reached}>
-					<option value={planning.waiting.length}>{t().plan.reachedAll(pagesN(planning.waiting.length))}</option>
-					{#each planning.waiting.slice(0, portion) as x, i (x.p)}{#if i + 1 < planning.waiting.length}<option value={i + 1}>{t().plan.upTo(x.p)}</option>{/if}{/each}
+					<option value={planning.asked.length}>{t().plan.reachedAll(pagesN(planning.asked.length))}</option>
+					{#each planning.asked.slice(0, portion) as x, i (x.p)}{#if i + 1 < planning.asked.length}<option value={i + 1}>{t().plan.upTo(x.p)}</option>{/if}{/each}
 				</select>.
 			</p>
 		{:else if well.length}<p>{t().plan.well(pagesN(well.length))}</p>{/if}
