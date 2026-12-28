@@ -20,7 +20,7 @@ git merge-base --is-ancestor "$COMMIT" origin/master || no "Built from a commit 
 [ "${1:-}" != --check ] || { echo "Ready to publish: $VERSION, build $CODE"; exit; }
 cp "$APK" dist/itqaan.apk
 gh release create "android-$CODE" dist/itqaan.apk --repo bilalbox/itqaan --target "$COMMIT" --latest --title "Itqaan $VERSION for Android" \
-	--notes "The Android app, for Android 10 or later: itqaan, and listening that goes on while the phone is locked. Download itqaan.apk and open it. To update, do the same: everything saved stays."
+	--notes "The Android app, for Android 10 or later: itqaan, with listening and reciting that go on while the phone is locked. Download itqaan.apk and open it. To update, do the same: everything saved stays."
 rm dist/itqaan.apk
 sed -i "s/^VITE_ANDROID_BUILD=.*/VITE_ANDROID_BUILD=$CODE/" ../.env
 echo "Published. To offer it in the settings, commit .env and run: pnpm run deploy"

@@ -39,7 +39,7 @@ import android.window.OnBackInvokedDispatcher;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Itqaan's site in a web view. All it adds is listening while the phone is locked: src/lib/pocket.ts is the other side of it. */
+/** Itqaan's site in a web view. All it adds is that listening, and Listen, go on while the phone is locked: src/lib/pocket.ts is the other side of it. */
 public class Main extends Activity {
     private static final String SITE = "https://itqaan.23p.dev/";
     private static final int ANSWER = 3000; // ms the page has to stop listening in
@@ -192,7 +192,7 @@ public class Main extends Activity {
                 });
             }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-                if (Listening.on) Listening.lost(Main.this);
+                if (Listening.on && !Listening.playing) Listening.lost(Main.this); // that the qari fell silent is heard anyway
                 release(); // nobody is listening any more
                 frame.removeView(v);
                 v.destroy();
@@ -315,9 +315,18 @@ public class Main extends Activity {
                 return false;
             }
         }
+        /** Listen begins: without a service Android refuses a locked phone the sound of the next ayah. listening(false) ends it. */
+        @JavascriptInterface public boolean playing() {
+            try {
+                startForegroundService(new Intent(Main.this, Listening.class).setAction(Listening.PLAY));
+                return true;
+            } catch (RuntimeException e) { // not from the background
+                android.util.Log.w("itqaan", e);
+                return false;
+            }
+        }
         /** Updates the lock-screen and notification controls for Voice mode while pocket mode is active. */
         @JavascriptInterface public void controls(String title, String subtitle, boolean paused, String prev, String next, String pause, String stop) {
-            if (!Listening.on) return;
             Intent i = new Intent(Main.this, Listening.class)
                 .setAction(Listening.UPDATE)
                 .putExtra("title", title)

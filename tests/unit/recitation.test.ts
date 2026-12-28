@@ -219,3 +219,18 @@ test('what another tab kept is not undone by the next miss here', () => {
 		'3:1/0',
 	]);
 });
+
+test('an ayah is begun once any of it is out or in question, and no more once it is hidden', () => {
+	const { r } = begin();
+	expect(r.isBegun('2:1')).toBe(false);
+	r.heard([word(0)]);
+	expect([r.isShown('2:1'), r.isBegun('2:1'), r.isBegun('2:2')]).toEqual([false, true, false]);
+	r.hide(['2:1']);
+	expect(r.isBegun('2:1')).toBe(false);
+	r.heard([slip(1)]);
+	expect(r.isBegun('2:1')).toBe(true);
+	r.hide(['2:1']);
+	r.reveal(['2:1']);
+	expect(r.isBegun('2:1')).toBe(true);
+	expect(r.recalled('2:1'), 'shown, not known').toBeUndefined();
+});

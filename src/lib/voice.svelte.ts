@@ -14,7 +14,13 @@ import { dismiss } from './menu.svelte.ts';
 import { Microphone } from './microphone.ts';
 import { fill, goPage, redraw } from './pager.ts';
 import { repaint } from './paint.ts';
-import { beginVoice, end as endPocket, type PocketAction, pause as pausePocket } from './pocket.ts';
+import {
+	beginListen,
+	beginVoice,
+	end as endPocket,
+	type PocketAction,
+	pause as pausePocket,
+} from './pocket.ts';
 import { prefs, type Speed, save, type VoiceAct } from './prefs.svelte.ts';
 import {
 	correct,
@@ -316,7 +322,7 @@ class VoiceMode {
 		this.#reset();
 		this.phase = 'on';
 		if (this.act === 'listen') {
-			void this.#recital.play(this.ayat, 0);
+			this.#playOn(0);
 			return;
 		}
 		this.#sitting = new Sitting(pageData, reciting.begin());
@@ -328,6 +334,11 @@ class VoiceMode {
 			this.n = this.stretch.from;
 		}
 		void this.#listen(false);
+	}
+	/** Listen, from ayah n on, also once the phone is locked. */
+	#playOn(n: number) {
+		beginListen((action) => this.#press(action));
+		void this.#recital.play(this.ayat, n);
 	}
 	/** Whole-screen tap: pause or resume. */
 	toggle() {
@@ -354,7 +365,7 @@ class VoiceMode {
 	resume() {
 		if (this.phase !== 'paused' || this.#ending) return;
 		this.phase = 'on';
-		if (this.act === 'listen') void this.#recital.play(this.ayat, this.n);
+		if (this.act === 'listen') this.#playOn(this.n);
 		else {
 			this.tone = 'quiet';
 			void this.#listen(true);

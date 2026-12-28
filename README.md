@@ -3,7 +3,7 @@
 # Itqaan · إتقان
 
 A quiet virtual muṣḥaf for strengthening what you have memorised of the Qurʾān, and for catching subtle mistakes.
-Hold a word for its meaning, the ayah's tafsīr and iʿrāb, and the ayat it is easily confused with. In murājaʿah the page is hidden and appears as you recite, and when you pause, or stop at the end of an ayah, what may have been a slip is pointed out: a word or letter left out, a vowel changed, or a look-alike wording. Until the ayah is over, a word left out or swapped is marked but stays hidden, so that you can go back and say it. A tap on a mark says what it is about. If you turn pings on in the settings, you also hear when a word was left out or swapped, and when you have put it right. A reciter can also say the missed words for you at the end of the ayah, with a few before them to lead in. It does not check tajwīd.
+Hold a word for its meaning, the ayah's tafsīr and iʿrāb, and the ayat it is easily confused with. In murājaʿah the page is hidden and appears as you recite (hold − to hide it all again, or + to reveal it), and when you pause, or stop at the end of an ayah, what may have been a slip is pointed out: a word or letter left out, a vowel changed, or a look-alike wording. Until the ayah is over, a word left out or swapped is marked but stays hidden, so that you can go back and say it. A tap on a mark says what it is about. If you turn pings on in the settings, you also hear when a word was left out or swapped, and when you have put it right. A reciter can also say the missed words for you at the end of the ayah, with a few before them to lead in. It does not check tajwīd.
 
 Any ayah can be played on from, recited by Ibrahim al-Akhdar, Mahmoud Khalil al-Husary, Ali al-Hudhaify or Saud al-Shuraim, with the word being said pointed out. A mark in murājaʿah can be heard as it is recited.
 
@@ -35,7 +35,7 @@ The tests that listen use the real model, and recordings that are not ours to pu
 | `src/lib/` | the muṣḥaf itself: pages, gestures, review, missed words. `plan.ts` and `passes.ts` are the rules of the review plan, and `planning.svelte.ts` keeps it. `layout.ts` decides how a page is set. `voice.svelte.ts` is Voice mode, `sitting.ts` what it asks of the reader, and `microphone.ts` and `hearing.ts` what it shares with murājaʿah |
 | `src/components/` | the notes, menus and settings, in Svelte |
 | `src/listen/` | following a recitation and pointing out possible slips. How it was measured: [research/recitation](research/recitation/README.md) |
-| `android/` | the Android app: the site, and listening while the phone is locked. `src/lib/pocket.ts` is its other half |
+| `android/` | the Android app: the site, and listening and Listen while the phone is locked. `src/lib/pocket.ts` is its other half |
 | `public/data/`, `public/fonts/` | what the pages are made of. `tools/` builds and fetches them |
 
 The design prototype this grew from is on the [`prototype` branch](https://github.com/bilalbox/itqaan/tree/prototype).
@@ -44,7 +44,7 @@ To rebuild the data (it reads the Lenses project beside this one): `python3 tool
 
 ## On Android, with the phone locked
 
-A browser gives a page silence once the phone is locked, so listening stops there. The app in `android/` opens the same site in a web view, beside a service that keeps the microphone, and listening goes on until it is paused or stopped, in itqaan or in the notification, or until 5 minutes pass with nothing recited. How that was tried: [research/pocket](research/pocket/README.md). Why itqaan is a web app first, and what may go in this one: [ADR 1](docs/adr/0001-web-first-with-optional-native-wrapper.md).
+A browser gives a page silence once the phone is locked, so listening stops there. The app in `android/` opens the same site in a web view, beside a service that keeps the microphone, and listening goes on until it is paused or stopped, in itqaan or in the notification, or until 5 minutes pass with nothing recited. Listen has such a service as well, without the microphone, or Android would stop it after the ayah being played. How that was tried: [research/pocket](research/pocket/README.md). Why itqaan is a web app first, and what may go in this one: [ADR 1](docs/adr/0001-web-first-with-optional-native-wrapper.md).
 
     android/build.sh          # android/dist/itqaan-debug.apk, with JDK 17 or later and the Android SDK alone (platform and build-tools 36)
 

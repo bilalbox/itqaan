@@ -11,6 +11,7 @@
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-feature android:name="android.hardware.microphone" android:required="false" />
   <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
   <!-- build.sh lets a debug build use plain http, for http://localhost over adb reverse, and gives it a name of its own -->
@@ -23,6 +24,6 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
-    <service android:name=".Listening" android:exported="false" android:foregroundServiceType="microphone" />
+    <service android:name=".Listening" android:exported="false" android:foregroundServiceType="microphone|mediaPlayback" />
   </application>
 </manifest>

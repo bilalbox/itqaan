@@ -25,7 +25,7 @@ import { onChosen, prefs } from './lib/prefs.svelte.ts';
 import { act, handlePresses } from './lib/press.ts';
 import { player, stop } from './lib/qari.svelte.ts';
 import { reciting } from './lib/reciting.ts';
-import { setMode, step } from './lib/review.ts';
+import { hideAll, revealAll, setMode, step } from './lib/review.ts';
 import { close } from './lib/surface.ts';
 import { applyTheme, onNight } from './lib/theme.ts';
 import { goBack, onScroll, turn } from './lib/turn.ts';
@@ -109,9 +109,11 @@ function onkeydown(e: KeyboardEvent) {
 	}
 	const onButton = (e.target as Element).closest?.('button, summary, a, #surface *, #chooser *');
 	const inside = (e.target as Element).closest?.('#surface *, #chooser *'); // where arrows are not for the page
-	if (ui.mode === 'review' && !onButton && [' ', '+', '=', '-'].includes(e.key)) {
+	if (ui.mode === 'review' && !onButton && [' ', '+', '=', '-', '_'].includes(e.key)) {
 		e.preventDefault();
-		step(e.key === '-' ? -1 : 1);
+		if (e.key === '_') hideAll();
+		else if (e.key === ' ' && e.shiftKey) revealAll();
+		else step(e.key === '-' ? -1 : 1);
 	} else if (e.key === 'Escape') {
 		if (chooser.now) dismiss();
 		else if (notes.sel) close();

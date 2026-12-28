@@ -12,7 +12,7 @@ JAR=$SDK/platforms/android-36/android.jar
 OUT=dist # git-ignored
 MODE=${1:-debug}
 [ "$MODE" = debug ] || [ "$MODE" = release ] || { echo "debug or release?" >&2; exit 1; }
-VERSION=0.2
+VERSION=0.3
 CODE=$(($(date +%s) / 60))
 NAME="$VERSION ($CODE, $(git rev-parse --short HEAD)$([ -z "$(git status --porcelain .)" ] || echo +))" # +: with changes not committed
 if [ "$MODE" = release ]; then

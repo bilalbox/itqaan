@@ -228,6 +228,55 @@ test('Listen goes at the speed chosen, at once and for every ayah after, and it 
 	await page.locator('#voice .v-close').click();
 });
 
+test('Listen in the Android app has a service before it plays, keeps it through a pause, and ends it', async ({
+	app,
+	page,
+}) => {
+	await everyAyah(app, () => 15);
+	await page.addInitScript(() => {
+		const shellLog: unknown[][] = [];
+		Object.assign(window, {
+			shellLog,
+			Shell: {
+				listening: (on: boolean) => {
+					shellLog.push(['listening', on]);
+					return on;
+				},
+				playing: () => shellLog.push(['playing']) > 0,
+				controls: (...args: unknown[]) => shellLog.push(['controls', ...args]),
+			},
+		});
+	});
+	const log = () => page.evaluate(() => (window as unknown as { shellLog: unknown[][] }).shellLog);
+	const press = (what: string) => page.evaluate((e) => dispatchEvent(new Event(e)), `itqaan-${what}`);
+	await app.open({ lang: 'en', page: 9 });
+	await app.choose('voice');
+	await page.locator('#voice .v-go').click();
+	await expect(page.locator('#voice .status')).toHaveText('Reciting');
+	const names = (await log()).map(([name]) => name);
+	expect(names).toContain('controls');
+	expect(names.indexOf('playing')).toBeLessThan(names.indexOf('controls'));
+
+	await page.evaluate(() => {
+		Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+		document.dispatchEvent(new Event('visibilitychange'));
+	});
+	const place = await page.locator('#voice .place').textContent();
+	await press('next');
+	await expect(page.locator('#voice .place')).not.toHaveText(place!);
+	await expect(page.locator('#voice .status')).toHaveText('Reciting');
+	await press('toggle');
+	await expect(page.locator('#voice .status')).toHaveText('Paused');
+	expect((await log()).at(-1)).toMatchObject({ 0: 'controls', 3: true });
+	await press('toggle');
+	await expect(page.locator('#voice .status')).toHaveText('Reciting');
+	expect((await log()).filter(([name]) => name === 'playing')).toHaveLength(1);
+	expect(await log()).not.toContainEqual(['listening', true]);
+	await press('stop');
+	await expect(page.locator('#voice .v-go')).toBeVisible();
+	expect((await log()).at(-1)).toEqual(['listening', false]);
+});
+
 test('a missing qari recording stops Listen and says so', async ({ app, page }) => {
 	await page.context().route(EVERY, (r) => r.abort());
 	await app.open({ lang: 'en', page: 9 });

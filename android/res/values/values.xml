@@ -3,6 +3,8 @@
   <string name="name">إتقان</string>
   <string name="listening">Itqaan is listening</string>
   <string name="stop">Stop listening</string>
+  <string name="playing">Itqaan is reciting</string>
+  <string name="silence">Stop</string>
   <string name="lost">Listening was cut off</string>
   <string name="offline">Itqaan needs a connection the first time it is opened. Check yours, then try again.</string>
   <string name="again">Try again</string>

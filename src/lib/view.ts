@@ -27,7 +27,7 @@ export function refresh(ks?: Iterable<AyahKey>) {
 			paintWords($$(`.w[data-k="${k}"]`, pageEl(p)));
 			tell(pageEl(p)!, [k]);
 		}
-	ui.canHide = ui.mode === 'review' && inSight().some(reciting.now.isShown);
+	ui.canHide = ui.mode === 'review' && inSight().some(reciting.now.isBegun);
 }
 reciting.onChange(refresh);
 

@@ -93,6 +93,18 @@ A page that does nothing but ask for the service, in the app before and after th
 | the page hangs, and Stop is pressed | nothing happened | ends after 3 s, and the page is loaded again |
 | the page's process is killed | the service ended, and nobody was told | the same, with a notification (and a tone, not listened to here) |
 
+## Listen while locked (2026-12-29, emulator, Android 16, web view 133, locked for 22 s)
+
+The report was of a real phone: in Voice mode's Listen the qari paused after every ayah once the phone was locked. Listen had no service.
+
+| | Without a service | With one of the media kind |
+|---|---|---|
+| the ayah playing when it is locked | plays to its end | plays to its end |
+| the next one | paused as it begins | plays, and so do those after it, into the next sura |
+| pause, play, next, previous and stop from the media controls | none | all do what they say |
+
+Not tried here: a real phone, or Android 17, which is stricter about sound from the background.
+
 ## What an hour costs
 
 Not measured: it takes a phone, unplugged. In the app's report `mAh` is what is left in the battery and `heat` the thermal state (0: none): lock it for 30 minutes and take the last `mAh` from the first. `charging` in a row makes it void.

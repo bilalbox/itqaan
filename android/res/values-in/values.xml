@@ -2,6 +2,8 @@
 <resources>
   <string name="listening">Itqaan sedang mendengarkan</string>
   <string name="stop">Berhenti mendengarkan</string>
+  <string name="playing">Itqaan sedang memutar bacaan</string>
+  <string name="silence">Hentikan</string>
   <string name="lost">Penyimakan terputus</string>
   <string name="offline">Itqaan memerlukan koneksi saat pertama kali dibuka. Periksa koneksi Anda, lalu coba lagi.</string>
   <string name="again">Coba lagi</string>

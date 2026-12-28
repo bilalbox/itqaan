@@ -115,6 +115,10 @@ export class Recitation {
 	/** recited, in an ayah that may not be revealed yet */
 	isSaid = (k: AyahKey, w: number) => this.#said.has(id(k, w));
 	isHidden = (k: AyahKey, w: number) => !this.isShown(k) && !this.isSaid(k, w);
+	/** Is there anything of it to hide: revealed, or recited or questioned in part? */
+	isBegun = (k: AyahKey) =>
+		this.isShown(k) ||
+		Array.from({ length: this.#size(k) }, (_, w) => w).some((w) => this.isSaid(k, w) || !!this.slipAt(k, w));
 	/** the open possible slip that this word is part of */
 	slipAt = (k: AyahKey, w: number) => this.#open.get(id(k, w));
 	/** Every open possible slip, in mushaf order. */

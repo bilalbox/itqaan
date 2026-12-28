@@ -33,6 +33,62 @@ test.describe('murājaʿah on a phone', () => {
 		expect(await app.count('.w.hid[data-k="2:58"]')).toBe(0);
 	});
 
+	test('− held hides the whole page again, and marks stay @every', async ({ app, page }) => {
+		await app.open({ lang: 'en' });
+		await app.choose('review');
+		const all = await app.count('.w.hid');
+		await app.word('2:58', 5).click(); // a miss
+		const marks = await app.marks();
+		for (let i = 0; i < 3; i++) await app.plus();
+		await app.minus();
+		expect(await app.count('.w.hid[data-k="2:59"]'), 'a tap hides one').toBe(0);
+		await expect(app.tip()).toHaveText('Hold − to hide the whole page, or + to reveal it');
+
+		const minus = page.locator('#bar [data-s="-1"]');
+		await minus.hover();
+		await page.mouse.down();
+		await expect(minus).toBeDisabled();
+		await page.mouse.up();
+		expect(await app.count('.w.hid')).toBe(all);
+		expect(await app.marks()).toEqual(marks);
+		expect(await app.pageNumber()).toBe(9);
+
+		await app.plus();
+		await app.plus();
+		await app.minus();
+		expect(await app.count('.w.hid[data-k="2:58"]'), 'a tap after it hides one again').toBe(0);
+		await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+		await page.keyboard.press('_');
+		await app.wait(300);
+		expect(await app.count('.w.hid'), 'and by keyboard').toBe(all);
+	});
+
+	test('+ held reveals the whole page, stays on it, and counts nothing as known @every', async ({
+		app,
+		page,
+	}) => {
+		await app.open({ lang: 'en' });
+		await app.choose('review');
+		const all = await app.count('.w.hid');
+		await app.word('2:58', 5).click(); // a miss, that reciting the ayah would ease
+		const marks = await app.marks();
+		await app.wait(2600); // time enough to have said something
+		await page.locator('#bar [data-s="1"]').hover();
+		await page.mouse.down();
+		await expect.poll(() => app.count('.w.hid')).toBe(0);
+		await page.mouse.up();
+		await app.wait(900);
+		expect(await app.pageNumber(), 'letting go does not turn the page').toBe(9);
+		expect(await app.marks()).toEqual(marks);
+		await page.evaluate(() => (document.activeElement as HTMLElement).blur()); // keys on a button are the button's
+		await page.keyboard.press('_');
+		await app.wait(300);
+		expect(await app.count('.w.hid')).toBe(all);
+		await page.keyboard.press('Shift+Space');
+		await app.wait(300);
+		expect(await app.count('.w.hid'), 'and by keyboard').toBe(0);
+	});
+
 	test('long presses, and on to the next page', async ({ app, page }) => {
 		await app.open();
 		await app.choose('review');

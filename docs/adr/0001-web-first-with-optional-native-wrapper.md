@@ -5,7 +5,7 @@ date: 2026-12-27
 
 # Itqaan is a web app first, with an optional native wrapper
 
-Itqaan is one cross-platform PWA. A thin native app may wrap it to do what a browser cannot, and today that is one thing: to go on listening while the phone is locked, on Android. Features are made for the web first and never depend on the wrapper, so that they reach every device from one codebase and one deploy.
+Itqaan is one cross-platform PWA. A thin native app may wrap it to do what a browser cannot, and today that is one thing: to go on while the phone is locked, on Android, with listening and with Listen. Features are made for the web first and never depend on the wrapper, so that they reach every device from one codebase and one deploy.
 
 ## What this asks of a change
 
@@ -24,6 +24,7 @@ The measurements are in [research/pocket](../../research/pocket/README.md).
 
 ## Consequences
 
+- Listen needs the wrapper on Android too. Since Android 15 an app that is not on screen may begin to play only while it runs a foreground service, so without one a locked phone finishes the ayah it is playing and refuses the next. The service for it is of the media kind and asks for no microphone.
 - Listening while locked is for Android only, for now. Elsewhere listening stops when the page is hidden.
 - The app needs Android 10 and a web view of version 123 or later.
 - To be looked at again if long locked sessions cost too much battery, heat the phone or are cut off by Android, or if a phone worth supporting cannot keep up. The first step then is the third option, not a full native app.

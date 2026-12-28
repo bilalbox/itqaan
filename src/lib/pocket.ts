@@ -1,5 +1,6 @@
 // Pocket mode: listening goes on while the phone is locked. Only itqaan's Android app (android/) can do that, with a service that
 // lets it keep the microphone: a browser is given silence there and told nothing. How that was found out: research/pocket/README.md.
+// Listen needs such a service too: without one Android lets a locked phone finish the ayah it is playing, and not begin the next.
 
 export type PocketAction = 'toggle' | 'prev' | 'next' | 'stop';
 export interface PocketState {
@@ -16,6 +17,8 @@ export interface PocketState {
 interface Shell {
 	/** Listening begins, or is over. Says whether it may go on while the phone is locked. */
 	listening(on: boolean): boolean;
+	/** Listen begins; listening(false) ends this too. Says whether it may go on while the phone is locked. Absent in older wrappers. */
+	playing?(): boolean;
 	/** Updates the Android lock-screen and notification controls for Voice mode. Absent in older wrappers. */
 	controls?(
 		title: string,
@@ -57,7 +60,7 @@ export function appOffer(
 
 let listeners: [string, () => void][] = [];
 let carries = false;
-/** may listening go on while the page cannot be seen? */
+/** may what is going on, listening or Listen, go on while the page cannot be seen? */
 export const inPocket = () => carries;
 
 function hear(to: [string, () => void][]) {
@@ -77,6 +80,11 @@ export function begin(onStop: () => void) {
 /** The same for Voice mode, whose notification has more to press. Also goes on after pause(): a locked phone may not begin anew. */
 export function beginVoice(onAction: (action: PocketAction) => void) {
 	carries ||= shell()?.listening(true) === true;
+	if (carries) hear(EVENTS.map(([event, action]) => [event, () => onAction(action)]));
+}
+/** The same for Listen, which needs no microphone. To be called while the page is on screen. */
+export function beginListen(onAction: (action: PocketAction) => void) {
+	carries ||= shell()?.playing?.() === true;
 	if (carries) hear(EVENTS.map(([event, action]) => [event, () => onAction(action)]));
 }
 /** Voice mode is paused: the controls stay, to go on from a locked phone. An app too old to show them stops instead. */

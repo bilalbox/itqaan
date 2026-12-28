@@ -21,15 +21,18 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 
-/** Lets the page keep the microphone while the phone is locked, and offers lock-screen controls in Voice mode. Records nothing itself. */
+/** Lets the page keep the microphone, or go on playing a qari, while the phone is locked, and offers lock-screen controls in Voice mode. Records and plays nothing itself. */
 public class Listening extends Service {
     static final String STOP = "stop";
     static final String TOGGLE = "toggle";
     static final String PREV = "prev";
     static final String NEXT = "next";
     static final String UPDATE = "update";
-    /** has the page the microphone, as far as this app knows? */
+    static final String PLAY = "play";
+    /** is the page listening or playing, as far as this app knows? */
     static volatile boolean on;
+    /** it plays a qari, and has no microphone */
+    static volatile boolean playing;
     private static final int LOST = 2; // the notification; 1 is that itqaan is listening
     private PowerManager.WakeLock awake;
     private MediaSession media;
@@ -41,7 +44,7 @@ public class Listening extends Service {
     private Notification.Builder baseNotification(String title, String subtitle) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, Main.class), PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder n = new Notification.Builder(this, "listening")
-            .setSmallIcon(R.drawable.mic)
+            .setSmallIcon(playing ? R.drawable.play : R.drawable.mic)
             .setContentTitle(title)
             .setContentIntent(open)
             .setVisibility(Notification.VISIBILITY_PUBLIC) // or a locked phone may hide the controls
@@ -66,7 +69,10 @@ public class Listening extends Service {
     }
 
     private void updateVoiceNotification(Intent intent) {
-        if (!on) return;
+        if (!on) { // it has ended meanwhile, and this must not begin it anew
+            stopSelf();
+            return;
+        }
         String title = intent.getStringExtra("title");
         String subtitle = intent.getStringExtra("subtitle");
         boolean paused = intent.getBooleanExtra("paused", false);
@@ -74,7 +80,7 @@ public class Listening extends Service {
         String next = intent.getStringExtra("next");
         String pause = intent.getStringExtra("pause");
         String stop = intent.getStringExtra("stop");
-        if (title == null || title.isEmpty()) title = getString(R.string.listening);
+        if (title == null || title.isEmpty()) title = getString(playing ? R.string.playing : R.string.listening);
         if (stop == null || stop.isEmpty()) stop = getString(R.string.stop);
         ensureMedia();
         media.setMetadata(new MediaMetadata.Builder()
@@ -130,12 +136,13 @@ public class Listening extends Service {
             updateVoiceNotification(intent);
             return START_NOT_STICKY;
         }
+        playing = PLAY.equals(action);
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("listening", getString(R.string.listening), NotificationManager.IMPORTANCE_LOW));
-        Notification.Builder n = baseNotification(getString(R.string.listening), null)
-            .addAction(new Notification.Action.Builder(null, getString(R.string.stop), actionIntent(1, STOP)).build());
+        Notification.Builder n = baseNotification(getString(playing ? R.string.playing : R.string.listening), null)
+            .addAction(new Notification.Action.Builder(null, getString(playing ? R.string.silence : R.string.stop), actionIntent(1, STOP)).build());
         try {
-            if (Build.VERSION.SDK_INT >= 30) startForeground(1, n.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            if (Build.VERSION.SDK_INT >= 30) startForeground(1, n.build(), playing ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK : ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
             else startForeground(1, n.build());
         } catch (RuntimeException e) { // the app had left the screen, or may not use the microphone
             android.util.Log.w("itqaan", e);

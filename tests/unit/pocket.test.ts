@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import {
 	appOffer,
+	beginListen,
 	beginVoice,
 	end,
 	inPocket,
@@ -122,6 +123,39 @@ test('Voice mode pocket contract: notifies shell, forwards lock-screen actions, 
 	} finally {
 		globalThis.addEventListener = prevAdd;
 		globalThis.removeEventListener = prevRemove;
+		g.Shell = prevShell;
+	}
+});
+
+test('Listen has a service of its own, that asks for no microphone, and older apps go without', () => {
+	const target = new EventTarget();
+	const prev = [globalThis.addEventListener, globalThis.removeEventListener] as const;
+	globalThis.addEventListener = target.addEventListener.bind(target) as typeof addEventListener;
+	globalThis.removeEventListener = target.removeEventListener.bind(target) as typeof removeEventListener;
+	const g = globalThis as { Shell?: unknown };
+	const prevShell = g.Shell;
+	try {
+		const calls: unknown[] = [];
+		const actions: PocketAction[] = [];
+		const listening = (on: boolean) => {
+			calls.push(on);
+			return on;
+		};
+		g.Shell = { listening, playing: () => calls.push('playing') > 0 };
+		beginListen((a) => actions.push(a));
+		beginListen((a) => actions.push(a)); // gone on with, after a pause
+		expect(inPocket()).toBe(true);
+		target.dispatchEvent(new Event('itqaan-toggle'));
+		expect(actions, 'told once').toEqual(['toggle']);
+		end();
+		expect([calls, inPocket()]).toEqual([['playing', false], false]);
+
+		calls.length = 0;
+		g.Shell = { listening };
+		beginListen(() => {});
+		expect([calls, inPocket()], 'never the microphone').toEqual([[], false]);
+	} finally {
+		[globalThis.addEventListener, globalThis.removeEventListener] = prev;
 		g.Shell = prevShell;
 	}
 });

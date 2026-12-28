@@ -25,6 +25,7 @@ import { voice } from './voice.svelte.ts';
 import { weak } from './weak.svelte.ts';
 
 let tipped = false;
+let toldOfHold = false;
 /** Is the bare page before the reader, and nothing else? A question that comes a moment late does not interrupt. */
 const bare = () =>
 	ui.mode === 'read' &&
@@ -139,9 +140,28 @@ export function step(by: 1 | -1) {
 		} else turn(1);
 		reciting.now.restart();
 	} else {
-		const k = ks.findLast(reciting.now.isShown);
-		if (k) reciting.now.hide([k]);
+		const k = ks.findLast(reciting.now.isShown) ?? ks.findLast(reciting.now.isBegun);
+		if (!k) return;
+		reciting.now.hide([k]);
+		if (!toldOfHold && ui.canHide) showTip(t().holdTip, 5000);
+		toldOfHold = true;
 	}
+}
+/** − was held: all that can be seen is hidden again, to be recited from the top. What was missed stays marked. */
+export function hideAll() {
+	close();
+	dismiss();
+	hideTip();
+	toldOfHold = true;
+	reciting.now.hide(inSight().filter(reciting.now.isBegun));
+}
+/** + was held: all that can be seen is shown. That says nothing about whether it is known, and the page stays. */
+export function revealAll() {
+	close();
+	dismiss();
+	hideTip();
+	toldOfHold = true;
+	reciting.now.reveal(inSight());
 }
 /** an ayah's number was tapped */
 export function toggleAyah(k: string) {
