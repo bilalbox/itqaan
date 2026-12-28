@@ -42,8 +42,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      # without somewhere for sound to go, a recording does not play on in Firefox
-      - run: sudo apt-get install -y pulseaudio && pulseaudio --start
+      # without somewhere for sound to go, a recording does not play on in Firefox. By itself it quits after 20 seconds of silence,
+      # before the tests that play one have begun.
+      - run: sudo apt-get install -y pulseaudio && pulseaudio --start --exit-idle-time=-1
       - run: pnpm e2e --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
