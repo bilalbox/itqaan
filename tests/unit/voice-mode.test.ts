@@ -415,3 +415,20 @@ test('Close asks how it went, and leads back to the plan', async () => {
 	expect([waiting(), planning.asking, planning.back]).toEqual([[604], true, true]);
 	planning.later();
 });
+
+test("a prompt that a call breaks off leaves it the reader's turn, and one broken off by the next prompt does not", async () => {
+	await recite(58, 60);
+	stage.qari = async () => 'stopped';
+	await voice.prompt();
+	expect(voice.tone).toBe('you');
+	const said: ((how: string) => void)[] = [];
+	stage.qari = () => new Promise((ok) => said.push(ok));
+	const first = voice.prompt();
+	const second = voice.prompt();
+	said[0]('stopped');
+	await first;
+	expect(voice.tone).toBe('helps');
+	said[1]('done');
+	await second;
+	expect(voice.tone).toBe('you');
+});

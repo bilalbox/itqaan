@@ -121,6 +121,8 @@ class VoiceMode {
 	/** the sitting is ending, and its last take is being judged */
 	#ending = false;
 	#recitedAt = 0;
+	/** how often the reader has been prompted: only the latest prompt says when it is their turn again */
+	#prompts = 0;
 	#lit = new Lit();
 	#recital = new Recital({
 		at: (n) => {
@@ -635,13 +637,15 @@ class VoiceMode {
 		const span = this.#sitting.prompt();
 		if (!span) return;
 		const step = this.#step;
+		const mine = ++this.#prompts;
 		this.tone = 'helps';
 		this.#sync();
 		const how = await playVoiceSegment(span);
 		if (step !== this.#step) return;
 		if (how === 'error') return this.#end('setup');
-		if (how !== 'done') return; // broken off, by what now says how things stand
-		this.#listener?.recall([span.script]);
+		// broken off by the reader, and what they did says how things stand; or by a call, and it is their turn again
+		if (how !== 'done' && (mine !== this.#prompts || this.tone !== 'helps')) return;
+		if (how === 'done') this.#listener?.recall([span.script]);
 		this.tone = 'you';
 		this.#sync();
 	}

@@ -179,6 +179,31 @@ test.describe('on a phone', () => {
 		await expect(line(page), 'back to the plan').toHaveText('Today: 1 page left of pages 603–604');
 	});
 
+	test('back puts away the question, and leaves what is under it @every', async ({ app, page }) => {
+		await clock(page);
+		await begin(app, planOf([603, 604]));
+		await line(page).click();
+		await page.getByRole('button', { name: 'Recited elsewhere' }).click();
+		const ending = page.locator('#ending');
+		await expect(ending).toBeVisible();
+		await page.goBack();
+		await expect(ending).toHaveCount(0);
+		await app.wait(300);
+		await expect(page.locator('#plan h1'), 'the plan is still there').toHaveText('Today');
+
+		await page.locator('#plan .main').click();
+		await byHand(app, page, 603);
+		await page.click('#bar [data-s="0"]');
+		await expect(ending).toBeVisible();
+		await page.goBack();
+		await expect(ending).toHaveCount(0);
+		await app.wait(300);
+		await expect(page.locator('#find'), 'and so is the page').toBeHidden();
+		expect(await app.pageNumber()).toBe(603);
+		await page.goBack();
+		await expect(line(page), 'then back leads home').toHaveText('How did it go? 1 page');
+	});
+
 	test('recited elsewhere, all of it or up to a page', async ({ app, page }) => {
 		await begin(app, planOf([600, 601, 602, 603, 604], [590]));
 		await line(page).click();

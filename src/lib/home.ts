@@ -16,6 +16,19 @@ type Place = 'home' | 'plan' | 'mushaf' | 'voice';
 const place = (): Place | undefined => history.state?.place;
 /** a screen of the plan that stands on the mushaf */
 const onMushaf = () => place() === 'plan' && history.state.over === true;
+/** how many places the one before the reader stands on */
+const height = () =>
+	place() === 'voice' || onMushaf() ? 2 : place() === 'mushaf' || place() === 'plan' ? 1 : 0;
+/** and how many it did before back or forward was pressed */
+let stood = height();
+function put(state: object) {
+	history.replaceState(state, '');
+	stood = height();
+}
+function lay(state: object) {
+	history.pushState(state, '');
+	stood = height();
+}
 
 function show(home: boolean) {
 	planning.screen = place() === 'plan' ? history.state.screen : null;
@@ -38,15 +51,15 @@ function show(home: boolean) {
 /** Puts home under a mushaf that was opened straight away. */
 function layHome() {
 	if (place()) return;
-	history.replaceState({ place: 'home' }, '');
-	history.pushState({ place: 'mushaf' }, '');
+	put({ place: 'home' });
+	lay({ place: 'mushaf' });
 }
 const TOUCHED = ['keydown', 'mousedown', 'pointerup', 'touchend'] as const;
 
 /** Voice mode is opened, or begun again after back has ended a sitting: back is to lead out of it, not past it. */
 export function layVoice() {
 	layHome();
-	if (place() !== 'voice') history.pushState({ place: 'voice' }, '');
+	if (place() !== 'voice') lay({ place: 'voice' });
 }
 /** Voice mode is closed by other means than back. */
 export function liftVoice() {
@@ -56,10 +69,26 @@ export function liftVoice() {
 }
 /** going back was not the reader's doing, and does not put away what they are asked */
 let lifting = false;
+/** on the way to where the reader was when they were asked */
+let returning = false;
 /** Back or forward was pressed. */
 function moved() {
 	const at = place();
-	if (planning.asking && !lifting) planning.later();
+	const by = stood - height();
+	stood = height();
+	if (returning) {
+		returning = false;
+		return;
+	}
+	if (planning.asking && !lifting) {
+		planning.later();
+		// back puts away the question and nothing under it, as Escape does
+		if (by) {
+			returning = true;
+			history.go(by);
+			return;
+		}
+	}
 	lifting = false;
 	if (at === 'voice') {
 		if (!voice.open) voice.enter();
@@ -73,7 +102,8 @@ function moved() {
 export function arrive() {
 	const off = new AbortController();
 	const { signal } = off;
-	if (!place() && prefs.home) history.replaceState({ place: 'home' }, '');
+	if (!place() && prefs.home) put({ place: 'home' });
+	stood = height();
 	show(place() ? place() === 'home' || place() === 'plan' : prefs.home);
 	liftVoice(); // loaded again in Voice mode, which is not kept
 	// not before the first touch or key: browsers skip, or never keep, what a page adds to the history by itself
@@ -95,24 +125,24 @@ export function goHome() {
 }
 export function openMushaf() {
 	if (onMushaf()) history.back();
-	else if (place() === 'plan') history.replaceState({ place: 'mushaf' }, '');
-	else if (place() !== 'mushaf') history.pushState({ place: 'mushaf' }, '');
+	else if (place() === 'plan') put({ place: 'mushaf' });
+	else if (place() !== 'mushaf') lay({ place: 'mushaf' });
 	show(false);
 	planning.screen = null; // going back takes a moment
 }
 /** The mushaf, for Voice mode to be opened over it at once. */
 export function openUnderVoice() {
 	if (!onMushaf()) return openMushaf();
-	history.replaceState({ place: 'voice' }, '');
+	put({ place: 'voice' });
 	show(false);
 }
 /** A screen of the review plan, from home, from the mushaf, or from another of them. */
 export function openPlan(screen: PlanScreen) {
-	if (place() === 'plan') history.replaceState({ ...history.state, screen }, '');
+	if (place() === 'plan') put({ ...history.state, screen });
 	else {
-		if (ui.finding && !place()) history.replaceState({ place: 'home' }, '');
+		if (ui.finding && !place()) put({ place: 'home' });
 		layHome();
-		history.pushState({ place: 'plan', screen, over: !ui.finding }, '');
+		lay({ place: 'plan', screen, over: !ui.finding });
 		close();
 		dismiss();
 		hideTip();
