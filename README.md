@@ -50,7 +50,7 @@ A browser gives a page silence once the phone is locked, so listening stops ther
 
 To give it to others, build it with `android/build.sh release`: it asks for the password of `~/keys/itqaan-upload.jks`. Every update has to be signed with that key, or a phone refuses it. A debug build is for trying things only: it can be inspected, and another app can have it open any page.
 
-Then `android/publish.sh` puts it on [GitHub](https://github.com/bilalbox/itqaan/releases/latest) and writes its build number in `.env`. Once that is deployed, the settings offer the app to browsers on Android, and to an older app. `android/publish.sh --check` only says whether it could be published.
+Then `android/publish.sh` puts it on [GitHub](https://github.com/bilalbox/itqaan/releases/latest) and writes its build number in `.env`. Once that is deployed, the settings offer the app to browsers on Android, and an older app says so: its gear glows, and from 0.3 on it fetches and installs the new one itself when asked (`Update.java`). To try that with debug builds, start the older one with `--es apk` and the address of the newer. `android/publish.sh --check` only says whether it could be published.
 
 It shows what is online: `src/lib/pocket.ts` has to be deployed for the app to use it. A debug build can be pointed at `pnpm dev`: `adb reverse tcp:4180 tcp:4180`, then `adb shell am start -n dev.twenty3p.itqaan.debug/dev.twenty3p.itqaan.Main --es url http://localhost:4180/`.
 

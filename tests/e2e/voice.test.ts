@@ -277,6 +277,27 @@ test('Listen in the Android app has a service before it plays, keeps it through 
 	expect((await log()).at(-1)).toEqual(['listening', false]);
 });
 
+test('an Android app that a locked phone cuts off says so once, when Listen begins', async ({
+	app,
+	page,
+}) => {
+	await everyAyah(app, () => 15);
+	await page.addInitScript(() => {
+		Object.assign(window, { Shell: { listening: () => false, version: () => '0.2 (7)' } });
+	});
+	await app.open({ lang: 'en', page: 9 });
+	await app.choose('voice');
+	await page.locator('#voice .v-go').click();
+	await expect(app.tip()).toContainText('update the app');
+	await expect(page.locator('#voice .status')).toHaveText('Reciting');
+	await page.reload();
+	await app.ready();
+	await app.choose('voice');
+	await page.locator('#voice .v-go').click();
+	await expect(page.locator('#voice .status')).toHaveText('Reciting');
+	await expect(app.tip()).not.toContainText('update the app');
+});
+
 test('a missing qari recording stops Listen and says so', async ({ app, page }) => {
 	await page.context().route(EVERY, (r) => r.abort());
 	await app.open({ lang: 'en', page: 9 });

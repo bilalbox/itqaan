@@ -1,5 +1,6 @@
 <script lang="ts">
 import { tick } from 'svelte';
+import { appUpdate } from '../lib/app-update.svelte.ts';
 import { CUES, play } from '../lib/cues.ts';
 import { els, outside } from '../lib/dom.ts';
 import { planLine } from '../lib/due.ts';
@@ -8,7 +9,7 @@ import { mushaf, offline, recitations } from '../lib/offline.svelte.ts';
 import { redraw } from '../lib/pager.ts';
 import { repaint } from '../lib/paint.ts';
 import { planning } from '../lib/planning.svelte.ts';
-import { APP, appOffer, appVersion } from '../lib/pocket.ts';
+import { APP, appOffer, appVersion, updatesItself } from '../lib/pocket.ts';
 import { type Cues, PAGES, prefs, save } from '../lib/prefs.svelte.ts';
 import { prime, stop } from '../lib/qari.svelte.ts';
 import { QARIS, type Qari } from '../lib/qaris.ts';
@@ -37,6 +38,7 @@ const langs: [Lang, string][] = [
 	['id', 'Indonesia'],
 ];
 const app = appOffer();
+const byHand = $derived(!updatesItself() || appUpdate.state === 'failed'); // how a newer Android app is had
 let copied = $state<boolean | null>(null);
 let planSure = $state(false); // so does clearing the plan
 let replacing = $state(false); // and so does taking another in its place
@@ -173,9 +175,16 @@ function clear() {
 		</header>
 		<div role="status">
 			{#if update.ready}
-				<div id="update">
+				<div id="update" class="newer">
 					<span>{t().newer}<small>{t().newerHint}</small></span>
 					<button type="button" disabled={update.applying} onclick={() => update.apply()}>{update.applying ? t().updating : t().update}</button>
+				</div>
+			{/if}
+			{#if appUpdate.due}
+				<div id="app-update" class="newer">
+					<span>{t().appNewer}<small>{appUpdate.state === 'failed' ? t().appFailed : byHand ? t().appNewerHint : t().appSelfHint}</small></span>
+					{#if byHand}<a href={APP}>{t().appGet}</a>
+					{:else}<button type="button" disabled={appUpdate.state === 'getting'} onclick={appUpdate.apply}>{appUpdate.state === 'getting' ? t().updating : t().update}</button>{/if}
 				</div>
 			{/if}
 		</div>
@@ -269,9 +278,9 @@ function clear() {
 				</span>
 			</div>
 		{/if}
-		{#if canListen && app}
+		{#if canListen && app === 'get'}
 			<div class="row" id="app-offer">
-				<span>{app === 'get' ? t().app : t().appNewer}<small class="hint">{app === 'get' ? t().appHint : t().appNewerHint}</small></span>
+				<span>{t().app}<small class="hint">{t().appHint}</small></span>
 				<a class="act" href={APP}>{t().appGet}</a>
 			</div>
 		{/if}

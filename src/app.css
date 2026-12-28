@@ -1126,7 +1126,7 @@ button.cr:active {
 	margin-inline-end: -12px;
 	color: var(--soft);
 }
-#update {
+.newer {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
@@ -1138,22 +1138,25 @@ button.cr:active {
 	color: var(--paper);
 	font-weight: 600;
 }
-#update small {
+.newer small {
 	display: block;
 	font-size: 0.875rem;
 	font-weight: 400;
 	line-height: 1.5;
 }
-#update button {
+.newer :is(button, a) {
 	flex: none;
+	display: grid;
+	place-items: center;
 	min-height: 44px;
 	padding: 0 16px;
 	border-radius: 10px;
 	background: var(--paper);
 	color: var(--here);
 	font-weight: 600;
+	text-decoration: none;
 }
-#update button:focus-visible {
+.newer :is(button, a):focus-visible {
 	outline-color: var(--paper);
 	outline-offset: 2px;
 }

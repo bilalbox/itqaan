@@ -113,6 +113,10 @@ const ar = {
 	appHint:
 		'ليستمر الاستماع والتلاوة والهاتف مقفل. افتح الملف بعد تنزيله. لأندرويد ١٠ فأحدث، ولا تنتقل إليه إعداداتك ولا كلماتك المظلّلة.',
 	appNewer: 'توجد نسخة أحدث من التطبيق',
+	appSelfHint:
+		'سينزّله إتقان، وقد يسألك أندرويد عن السماح به. يُغلق التطبيق بعدها فافتحه من جديد، ويبقى كل ما هو محفوظ.',
+	appFailed: 'تعذّر التحديث. نزّل الملف وافتحه بدلًا من ذلك، ويبقى كل ما هو محفوظ.',
+	appLocked: 'لتستمر التلاوة والهاتف مقفل، حدّث التطبيق من الإعدادات',
 	appNewerHint: 'افتح الملف بعد تنزيله لتحديث التطبيق، ويبقى كل ما هو محفوظ.',
 	appGet: 'نزّل',
 	newer: 'توجد نسخة جديدة',
@@ -362,6 +366,10 @@ const en: typeof ar = {
 	appHint:
 		'Keeps listening, and reciting, with the phone locked. Open the file once it’s downloaded. For Android 10 or later. Your settings and shaded words don’t move to it.',
 	appNewer: 'A newer Android app is available',
+	appSelfHint:
+		'Itqaan downloads it, and Android may ask you to allow it. The app then closes: open it again. Everything you’ve saved stays.',
+	appFailed: 'The update didn’t work. Download the file and open it instead. Everything you’ve saved stays.',
+	appLocked: 'To keep reciting with the phone locked, update the app in the settings',
 	appNewerHint: 'Open the file once it’s downloaded to update. Everything you’ve saved stays.',
 	appGet: 'Download',
 	newer: 'An update is available',
@@ -612,6 +620,10 @@ const id: typeof ar = {
 	appHint:
 		'Tetap mendengarkan dan memutar bacaan saat ponsel terkunci. Buka berkasnya setelah diunduh. Untuk Android 10 ke atas. Pengaturan dan kata yang ditandai tidak ikut berpindah.',
 	appNewer: 'Ada aplikasi Android yang lebih baru',
+	appSelfHint:
+		'Itqaan akan mengunduhnya, dan Android mungkin meminta izin Anda. Aplikasi lalu tertutup: buka lagi. Semua yang tersimpan tetap ada.',
+	appFailed: 'Pembaruan gagal. Unduh berkasnya lalu buka. Semua yang tersimpan tetap ada.',
+	appLocked: 'Agar bacaan tetap diputar saat ponsel terkunci, perbarui aplikasi di pengaturan',
 	appNewerHint: 'Buka berkasnya setelah diunduh untuk memperbarui. Semua yang tersimpan tetap ada.',
 	appGet: 'Unduh',
 	newer: 'Pembaruan tersedia',

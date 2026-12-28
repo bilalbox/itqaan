@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -39,7 +40,7 @@ import android.window.OnBackInvokedDispatcher;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Itqaan's site in a web view. All it adds is that listening, and Listen, go on while the phone is locked: src/lib/pocket.ts is the other side of it. */
+/** Itqaan's site in a web view. All it adds is that listening, and Listen, go on while the phone is locked, and updating itself: src/lib/pocket.ts is the other side of it. */
 public class Main extends Activity {
     private static final String SITE = "https://itqaan.23p.dev/";
     private static final int ANSWER = 3000; // ms the page has to stop listening in
@@ -53,6 +54,9 @@ public class Main extends Activity {
     private Uri site;
     /** the page's wish for the microphone, while the reciter is asked */
     private PermissionRequest asking;
+    private static final int ALLOW = 2;
+    /** the update to go on with, while the reader is asked whether this app may install it */
+    private String updateWanted;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -270,6 +274,49 @@ public class Main extends Activity {
         return true;
     }
 
+    /** Android first wants to be told that this app may install one. Asked by its own dialog it forgets the update meanwhile: so before it. */
+    private void updateFrom(String apk) {
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            try {
+                startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), ALLOW);
+                updateWanted = apk;
+                return;
+            } catch (ActivityNotFoundException e) { // then its dialog has to do
+                android.util.Log.w("itqaan", e);
+            }
+        }
+        Update.begin(this, apk);
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code != ALLOW || updateWanted == null) return;
+        String apk = updateWanted;
+        updateWanted = null;
+        if (getPackageManager().canRequestPackageInstalls()) Update.begin(this, apk);
+        else updating("declined");
+    }
+
+    /** Tells the page how updating the app goes: asking, declined or failed. */
+    static void updating(String how) {
+        Main m = now;
+        if (m != null) m.runOnUiThread(() -> {
+            if (m.web != null) m.web.evaluateJavascript("dispatchEvent(new CustomEvent('itqaan-update', { detail: '" + how + "' }))", null);
+        });
+    }
+
+    /** Android's own question, over the page. False when there is no page to show it over. */
+    static boolean show(Intent question) {
+        Main m = now;
+        if (m == null) return false;
+        try {
+            m.startActivity(question);
+            return true;
+        } catch (RuntimeException e) {
+            android.util.Log.w("itqaan", e);
+            return false;
+        }
+    }
+
     private void stop() {
         WebView asked = web;
         Runnable hung = () -> { // it does not answer: Stop has to stop it all the same
@@ -302,6 +349,12 @@ public class Main extends Activity {
             } catch (PackageManager.NameNotFoundException e) {
                 return "?";
             }
+        }
+        /** The reader wants the newest version of this app. */
+        @JavascriptInterface public void update() {
+            boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+            String other = debug ? getIntent().getStringExtra("apk") : null; // adb: --es apk http://localhost:4180/some.apk
+            runOnUiThread(() -> updateFrom(other == null ? Update.APK : other));
         }
         @JavascriptInterface public boolean listening(boolean on) {
             Intent i = new Intent(Main.this, Listening.class);

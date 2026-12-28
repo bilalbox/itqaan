@@ -2,6 +2,7 @@
 // What a stretch asks of the reader is in sitting.ts, the qari's playing in recital.ts, the microphone in microphone.ts.
 import { Listener } from '../listen/listener.ts';
 import { canListen, judgeTake, openSession } from '../listen/model.svelte.ts';
+import { appUpdate } from './app-update.svelte.ts';
 import { clearControls, showControls } from './controls.ts';
 import { play, rest } from './cues.ts';
 import { mushafIndex, pageData, pageOfAyah } from './data.ts';
@@ -17,6 +18,7 @@ import { repaint } from './paint.ts';
 import {
 	beginListen,
 	beginVoice,
+	cutsListen,
 	end as endPocket,
 	type PocketAction,
 	pause as pausePocket,
@@ -323,6 +325,11 @@ class VoiceMode {
 		this.phase = 'on';
 		if (this.act === 'listen') {
 			this.#playOn(0);
+			if (appUpdate.due && cutsListen() && !prefs.toldLocked) {
+				prefs.toldLocked = true;
+				save();
+				showTip(t().appLocked, 8000);
+			}
 			return;
 		}
 		this.#sitting = new Sitting(pageData, reciting.begin());

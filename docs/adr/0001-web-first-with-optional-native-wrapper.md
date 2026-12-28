@@ -12,6 +12,7 @@ Itqaan is one cross-platform PWA. A thin native app may wrap it to do what a bro
 - A feature goes in the web app, and works in a plain browser. The wrapper gets only what the web platform cannot do.
 - The page asks whether the wrapper is there and does without it if not. All of that is in `src/lib/pocket.ts`.
 - The wrapper holds no copy of the mushaf, the following or the judging. It opens the live site, so a deploy reaches its users too, and the site has to go on working with wrappers installed earlier.
+- The wrapper may also update itself, as it comes from GitHub and no store does it. It fetches one fixed address, only when asked, and Android checks the signature. A build for Google Play would have to go without.
 - Another small benefit may be added to the wrapper when it is found, on the same terms. So may a wrapper for another platform: only Android has one now.
 
 ## Considered options

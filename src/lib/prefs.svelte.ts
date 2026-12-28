@@ -35,6 +35,8 @@ export interface Prefs {
 	home: boolean;
 	/** has held a word before: the hint is no longer needed */
 	held: boolean;
+	/** has been told that this Android app cannot go on with Listen while the phone is locked */
+	toldLocked: boolean;
 	/** last Voice mode activity, range, and question settings; absent before the first visit */
 	voice?: VoicePrefs;
 }
@@ -87,6 +89,7 @@ export function readPrefs(text: string | null): Prefs {
 		page: 1,
 		home: true,
 		held: false,
+		toldLocked: false,
 	};
 	let o: Partial<Record<keyof Prefs, unknown>>;
 	try {
@@ -100,7 +103,7 @@ export function readPrefs(text: string | null): Prefs {
 	p.qari = QARIS.find((x) => x.id === o.qari)?.id ?? p.qari;
 	p.speed = SPEEDS.find((x) => x === o.speed) ?? p.speed;
 	p.facet = FACETS.find((x) => x === o.facet) ?? p.facet;
-	for (const k of ['tajwid', 'marks', 'listened', 'repeat', 'held'] as const) {
+	for (const k of ['tajwid', 'marks', 'listened', 'repeat', 'held', 'toldLocked'] as const) {
 		const v = o[k];
 		if (typeof v === 'boolean') p[k] = v;
 	}

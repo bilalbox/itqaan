@@ -31,6 +31,8 @@ interface Shell {
 	): void;
 	/** which build of the app this is; the first ones do not say */
 	version?(): string;
+	/** Fetches the newest app and has Android install it. How it goes comes as itqaan-update events. Absent in older wrappers. */
+	update?(): void;
 }
 const shell = () => (globalThis as { Shell?: Shell }).Shell;
 const EVENTS: readonly [string, PocketAction][] = [
@@ -57,6 +59,23 @@ export function appOffer(
 	const build = Number(/\((\d+)/.exec(appVersion() ?? '')?.[1] ?? 0); // "0.2 (29972492, 318fbe5)"; the first ones do not say
 	return build < released ? 'update' : null;
 }
+
+export type AppUpdating = 'asking' | 'declined' | 'failed';
+let updating: ((e: Event) => void) | null = null;
+/** Has the app update itself, and tells how it goes. False if it is too old to. */
+export function updateApp(told: (how: AppUpdating) => void): boolean {
+	const app = shell();
+	if (!app?.update) return false;
+	if (updating) removeEventListener('itqaan-update', updating);
+	updating = (e) => told((e as CustomEvent<AppUpdating>).detail);
+	addEventListener('itqaan-update', updating);
+	app.update();
+	return true;
+}
+/** Can this app update itself? */
+export const updatesItself = () => !!shell()?.update;
+/** Is this an app that lets a locked phone cut Listen off after an ayah? */
+export const cutsListen = () => !!shell() && !shell()?.playing;
 
 let listeners: [string, () => void][] = [];
 let carries = false;

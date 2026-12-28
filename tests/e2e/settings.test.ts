@@ -160,12 +160,52 @@ test.describe('on a phone', () => {
 		await app.open({ lang: 'en' });
 		await app.choose('settings');
 		await expect(page.locator('#version bdi')).toHaveText(/^itqaan \d{4}-\d\d-\d\d.* · Android 0\.2 \(7\)$/);
-		await expect(page.locator('#app-offer'), 'an older app').toContainText('A newer Android app');
+		await expect(page.locator('#app-update'), 'an older app').toContainText('A newer Android app');
 		await page.click('#version button');
 		await expect(page.locator('#version button')).toHaveText('Copied');
 		const copied = await page.evaluate(() => (window as unknown as { copied: string }).copied);
 		expect(copied).toContain('Android 0.2 (7)');
 		expect(copied).toContain('Mozilla/');
+	});
+
+	test('an older app glows, and updates itself where it can, or else by hand', async ({ app, page }) => {
+		await page.addInitScript(() => {
+			const w = window as unknown as { asked: number };
+			w.asked = 0;
+			const Shell = { listening: () => false, version: () => '0.3 (7)', update: () => void w.asked++ };
+			Object.assign(window, { Shell });
+		});
+		const told = (how: string) =>
+			page.evaluate((detail) => dispatchEvent(new CustomEvent('itqaan-update', { detail })), how);
+		await app.open({ lang: 'en' });
+		const { width, height } = page.viewportSize()!;
+		await page.mouse.click(width / 2, height - 22);
+		await expect(page.locator('#strip .glows')).toHaveAttribute(
+			'aria-label',
+			'Settings: A newer Android app is available',
+		);
+		await page.click('#strip [data-a=settings]');
+		const offer = page.locator('#app-update');
+		await offer.locator('button').click();
+		await expect(offer.locator('button')).toBeDisabled();
+		await expect(offer.locator('button')).toHaveText('Updating…');
+		await told('asking');
+		await expect(
+			offer.locator('button'),
+			'Android’s question may be lost: it can be asked again',
+		).toBeEnabled();
+		await told('declined');
+		await offer.locator('button').click();
+		expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(2);
+		await told('failed');
+		await expect(offer).toContainText('The update didn’t work.');
+		await expect(offer.locator('a')).toHaveAttribute('href', /itqaan\.apk$/);
+		for (const lang of ['ar', 'id', 'en']) {
+			await page.locator(`[name=lang][value=${lang}] + span`).click();
+			const settings = page.locator('#settings');
+			expect(await settings.evaluate((e) => e.scrollWidth <= e.clientWidth), 'no sideways scroll').toBe(true);
+		}
+		if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/app-update.png` });
 	});
 
 	test.describe('in a browser on Android', () => {
@@ -209,7 +249,7 @@ test.describe('on a phone', () => {
 		await app.ready();
 		await app.choose('settings');
 		await expect(page.locator('#version bdi')).toContainText('Android 0.2 (100');
-		await expect(page.locator('#app-offer')).toHaveCount(0);
+		await expect(page.locator('#app-offer, #app-update')).toHaveCount(0);
 	});
 
 	test('privacy follows the language chosen', async ({ app, page }) => {
