@@ -1,6 +1,7 @@
 // Home, which is the search, the mushaf opened from it, and Voice mode over the mushaf. In the browser's history each stands on top
 // of the one before, so that the back button or gesture leads from one to the other, and from home out of itqaan. The screens of the
-// review plan stand on home too, one at a time, and the mushaf takes their place when it is opened from them.
+// review plan stand on home too, one at a time, and the mushaf takes their place when it is opened from them. Opened from the settings
+// over the mushaf they stand on the mushaf, and lead back to it.
 import { els } from './dom.ts';
 import { quiet } from './listen.svelte.ts';
 import { dismiss } from './menu.svelte.ts';
@@ -13,6 +14,8 @@ import { voice } from './voice.svelte.ts';
 
 type Place = 'home' | 'plan' | 'mushaf' | 'voice';
 const place = (): Place | undefined => history.state?.place;
+/** a screen of the plan that stands on the mushaf */
+const onMushaf = () => place() === 'plan' && history.state.over === true;
 
 function show(home: boolean) {
 	planning.screen = place() === 'plan' ? history.state.screen : null;
@@ -47,12 +50,17 @@ export function layVoice() {
 }
 /** Voice mode is closed by other means than back. */
 export function liftVoice() {
-	if (place() === 'voice') history.back();
+	if (place() !== 'voice') return;
+	lifting = true;
+	history.back();
 }
+/** going back was not the reader's doing, and does not put away what they are asked */
+let lifting = false;
 /** Back or forward was pressed. */
 function moved() {
 	const at = place();
-	if (planning.asking) planning.later();
+	if (planning.asking && !lifting) planning.later();
+	lifting = false;
 	if (at === 'voice') {
 		if (!voice.open) voice.enter();
 	} else if (at === 'mushaf') {
@@ -86,17 +94,30 @@ export function goHome() {
 	history.go(place() === 'voice' ? -2 : -1);
 }
 export function openMushaf() {
-	if (place() === 'plan') history.replaceState({ place: 'mushaf' }, '');
+	if (onMushaf()) history.back();
+	else if (place() === 'plan') history.replaceState({ place: 'mushaf' }, '');
 	else if (place() !== 'mushaf') history.pushState({ place: 'mushaf' }, '');
 	show(false);
+	planning.screen = null; // going back takes a moment
 }
-/** A screen of the review plan, from home or from another of them. */
+/** The mushaf, for Voice mode to be opened over it at once. */
+export function openUnderVoice() {
+	if (!onMushaf()) return openMushaf();
+	history.replaceState({ place: 'voice' }, '');
+	show(false);
+}
+/** A screen of the review plan, from home, from the mushaf, or from another of them. */
 export function openPlan(screen: PlanScreen) {
-	const to = { place: 'plan', screen };
-	if (place() === 'plan') history.replaceState(to, '');
+	if (place() === 'plan') history.replaceState({ ...history.state, screen }, '');
 	else {
-		if (!place()) history.replaceState({ place: 'home' }, '');
-		history.pushState(to, '');
+		if (ui.finding && !place()) history.replaceState({ place: 'home' }, '');
+		layHome();
+		history.pushState({ place: 'plan', screen, over: !ui.finding }, '');
+		close();
+		dismiss();
+		hideTip();
+		quiet();
+		stop();
 	}
 	planning.look();
 	planning.screen = screen;

@@ -66,6 +66,7 @@ function settings() {
 	close();
 	ui.strip = false;
 	els.settings.showModal();
+	planning.look();
 	void kept.count();
 	void recitations[prefs.qari].count();
 	if (prefs.listened) connect().catch(() => {}); // for the choice about sharing recordings
@@ -132,7 +133,7 @@ function onresize() {
 <Voice />
 {#if planning.asking}<Ending />{/if}
 <!-- while the reader is at home or in Voice mode nothing under it can be reached -->
-<div id="book" inert={ui.finding || voice.covering || planning.asking}>
+<div id="book" inert={ui.finding || voice.covering || planning.asking || !!planning.screen}>
 	<main id="mushaf" class={{ stripped: ui.strip, reviewing: ui.mode === 'review' }} aria-label={t().book} {@attach mushaf}></main>
 	<button class="turn next" aria-label={t().next} onclick={() => turn(1)}><Icon name="next" /></button>
 	<button class="turn prev" aria-label={t().prev} onclick={() => turn(-1)}><Icon name="prev" /></button>

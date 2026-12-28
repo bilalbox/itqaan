@@ -2,6 +2,7 @@
 import { tick } from 'svelte';
 import { CUES, play } from '../lib/cues.ts';
 import { els, outside } from '../lib/dom.ts';
+import { planLine } from '../lib/due.ts';
 import { by, t, words } from '../lib/i18n.ts';
 import { mushaf, offline, recitations } from '../lib/offline.svelte.ts';
 import { redraw } from '../lib/pager.ts';
@@ -11,6 +12,7 @@ import { APP, appOffer, appVersion } from '../lib/pocket.ts';
 import { type Cues, PAGES, prefs, save } from '../lib/prefs.svelte.ts';
 import { prime, stop } from '../lib/qari.svelte.ts';
 import { QARIS, type Qari } from '../lib/qaris.ts';
+import { openToday } from '../lib/review.ts';
 import { sources } from '../lib/sources.ts';
 import { LEGEND } from '../lib/tajwid.ts';
 import { canShade, setTheme } from '../lib/theme.ts';
@@ -18,6 +20,7 @@ import type { Lang } from '../lib/types.ts';
 import { ui } from '../lib/ui.svelte.ts';
 import { update } from '../lib/update.svelte.ts';
 import { copyDetails, versions } from '../lib/versions.ts';
+import { voice } from '../lib/voice.svelte.ts';
 import { weak } from '../lib/weak.svelte.ts';
 import { canListen, lab } from '../listen/model.svelte.ts';
 import Icon from './Icon.svelte';
@@ -68,6 +71,10 @@ async function remove() {
 	await recitation.remove();
 }
 
+function toPlan() {
+	els.settings.close();
+	openToday();
+}
 function savePlan() {
 	const a = document.createElement('a');
 	a.href = URL.createObjectURL(new Blob([planning.file()], { type: 'application/json' }));
@@ -194,10 +201,16 @@ function clear() {
 			<span>{weak.count ? words(weak.count) : t().none}</span>
 			{#if weak.count}<button type="button" data-clear onclick={clear}>{sure ? t().sure : t().clear}</button>{/if}
 		</p>
+		<!-- not while a sitting of Voice mode waits for the reader to come back from the page -->
+		{#if !voice.open}
+			<button type="button" class="row" id="plan-open" onclick={toPlan}>
+				<span>{#if planning.plan}{t().plan.file}<small>{planLine()}</small>{:else}{planLine()}{/if}</span><Icon name="next" />
+			</button>
+		{/if}
 		<!-- the Android app can neither save a file nor open one -->
 		{#if planning.plan || appVersion() === null}
 			<div class="row tall" id="plan-file">
-				<span>{t().plan.file}<small class="hint" role="status">{planNote || (appVersion() === null ? t().plan.fileHint : '')}</small></span>
+				<small class="hint" role="status">{planNote || (appVersion() === null ? t().plan.fileHint : '')}</small>
 				<span class="acts">
 					{#if appVersion() === null}
 						{#if planning.plan}<button type="button" class="act" onclick={savePlan}>{t().plan.saveFile}</button>{/if}

@@ -3,7 +3,7 @@
 
 import { pageData, pageOfAyah } from './data.ts';
 import { $, clear, wait } from './dom.ts';
-import { goHome, openMushaf, openPlan } from './home.ts';
+import { goHome, openMushaf, openPlan, openUnderVoice } from './home.ts';
 import { t } from './i18n.ts';
 import { quiet, ready } from './listen.svelte.ts';
 import { plain, questions } from './lookalikes.ts';
@@ -50,7 +50,7 @@ export function setMode(mode: typeof ui.mode) {
 }
 
 // ---------------------------------------------------------------- what is due
-/** The line on home: first how the last pages went, if that was not said yet, then today. */
+/** The line on home and in the settings: first how the last pages went, if that was not said yet, then today. */
 export function openToday() {
 	if (ui.mode !== 'read') setMode('read');
 	planning.ask();
@@ -68,7 +68,7 @@ export function recite(pages: number[]) {
 export function reciteAloud(pages: number[]) {
 	const [from] = pages;
 	const to = from + pages.findIndex((p, i) => pages[i + 1] !== p + 1);
-	openMushaf();
+	openUnderVoice();
 	visit(from);
 	voice.enter({ unit: 'page', from, to, a0: 1, a1: 1 });
 	planning.fromPlan = true;

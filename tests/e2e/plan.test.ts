@@ -236,6 +236,67 @@ test.describe('on a phone', () => {
 		expect(await kept(page)).toBeNull();
 	});
 
+	test('from the settings over the mushaf, and back to the page @every', async ({ app, page }) => {
+		await begin(app, undefined, { home: false });
+		const row = page.locator('#plan-open');
+		const plan = page.locator('#plan');
+		await app.choose('settings');
+		await expect(row).toContainText('Plan your review');
+		await shot(page, 'settings-none');
+		await row.click();
+		await expect(page.locator('#settings')).toBeHidden();
+		await page.click('#plan .tiles [data-n="30"]');
+		await page.locator('#plan .main').click();
+		await expect(plan).toHaveCount(0);
+		await expect(page.locator('#find'), 'back on the page').toBeHidden();
+		expect(await app.pageNumber()).toBe(9);
+
+		await app.choose('settings');
+		await expect(row).toContainText('Today: ');
+		await shot(page, 'settings-plan');
+		await row.click();
+		await page.getByRole('button', { name: 'Map', exact: true }).click();
+		await page.goBack();
+		await expect(plan).toHaveCount(0);
+		await expect(page.locator('#find')).toBeHidden();
+		await page.goForward();
+		await expect(page.locator('#plan h1')).toHaveText('Map');
+		await page.reload();
+		await expect(page.locator('#plan h1')).toHaveText('Map');
+		await page.keyboard.press('Escape');
+		await expect(plan).toHaveCount(0);
+		await expect(page.locator('#find')).toBeHidden();
+
+		// reciting from it leaves one mushaf over home
+		await app.choose('settings');
+		await row.click();
+		await page.locator('#plan .main').click();
+		await expect.poll(app.pageNumber).toBe(582);
+		await expect(page.locator('.page[data-p="582"] .w.hid').first()).toBeVisible();
+		await app.choose('settings');
+		await row.click();
+		await expect(page.locator('#plan h1')).toHaveText('Today');
+		await page.getByRole('button', { name: 'Hear me without the page' }).click();
+		await expect(page.locator('#voice .say')).toContainText('582');
+		await app.wait(300);
+		await page.goBack();
+		await expect(page.locator('#voice')).toHaveCount(0);
+		await expect(page.locator('#find')).toBeHidden();
+		await page.goBack();
+		await expect(page.locator('#find')).toBeVisible();
+	});
+
+	test('closing Voice mode asks how it went, and goes on asking', async ({ app, page }) => {
+		const misses = { peeks: 0, words: 0, sounds: 0 };
+		const waiting = [{ p: 603, day: DAY, how: 'heard', misses }];
+		await begin(app, planOf([603, 604]), { home: false }, { 'itqaan-recited': waiting });
+		await app.choose('voice');
+		await page.locator('#voice .v-close').click();
+		await expect(page.locator('#voice')).toHaveCount(0);
+		await app.wait(400);
+		await expect(page.locator('#ending')).toBeVisible();
+	});
+
 	test('it is saved to a file, cleared, and brought back', async ({ app, page }) => {
 		const plan = planOf([603, 604], [590], 7);
 		await begin(app, plan);

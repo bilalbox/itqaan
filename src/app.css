@@ -1367,11 +1367,29 @@ a.act {
 	align-items: center;
 	text-decoration: none;
 }
+#plan-open {
+	width: 100%;
+	text-align: start;
+}
+#plan-open svg {
+	flex: none;
+	color: var(--soft);
+}
+[dir="ltr"] #plan-open svg {
+	rotate: 180deg;
+}
+#plan-file {
+	margin-top: 0;
+}
 #plan-file .acts {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0 18px;
 }
+#plan-open small {
+	color: var(--soft);
+}
+#plan-open small,
 #plan-file small,
 #away small,
 #recited small,

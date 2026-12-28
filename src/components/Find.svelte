@@ -2,10 +2,10 @@
 import { tick } from 'svelte';
 import { mushafIndex, mushafText } from '../lib/data.ts';
 import { $ as at, els } from '../lib/dom.ts';
-import { dueLine } from '../lib/due.ts';
+import { planLine } from '../lib/due.ts';
 import { type Found, pageOf, places, search, type Text } from '../lib/find.ts';
 import { openMushaf } from '../lib/home.ts';
-import { by, num, pagesN, refOf, suraName, t } from '../lib/i18n.ts';
+import { by, num, refOf, suraName, t } from '../lib/i18n.ts';
 import { planning } from '../lib/planning.svelte.ts';
 import { prefs } from '../lib/prefs.svelte.ts';
 import { openToday } from '../lib/review.ts';
@@ -119,7 +119,7 @@ function fit(home: HTMLElement) {
 	</button>
 	<button class={['today', { over: planning.plan && !planning.pages.length && !planning.waiting.length }]} onclick={openToday}>
 		<span
-			>{#if planning.waiting.length}{t().plan.waits(pagesN(planning.waiting.length))}{:else if planning.plan}{dueLine()}{:else}{t().plan.set}{/if}</span
+			>{planLine()}</span
 		><Icon name="next" />
 	</button>
 	<div class="list" tabindex="-1" bind:this={list}>

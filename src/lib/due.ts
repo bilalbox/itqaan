@@ -16,7 +16,7 @@ export function portionName(ps: readonly number[]): string {
 	return b - a + 1 === ps.length ? t().plan.span(a, b) : pagesN(ps.length);
 }
 /** "Today: Juzʾ 14 and 3 weak pages" */
-export function dueLine(): string {
+function dueLine(): string {
 	const { due, portion } = planning;
 	const parts: string[] = [];
 	if (due.portion.length === portion.length && portion.length) parts.push(portionName(portion));
@@ -24,5 +24,11 @@ export function dueLine(): string {
 	if (due.weak.length) parts.push(weakN(due.weak.length));
 	if (!parts.length) return t().plan.done;
 	return t().plan.todayIs(parts.length > 1 ? t().plan.and(parts[0], parts[1]) : parts[0]);
+}
+/** What the plan has to say on home and in the settings. */
+export function planLine(): string {
+	const { waiting, plan } = planning;
+	if (waiting.length) return t().plan.waits(pagesN(waiting.length));
+	return plan ? dueLine() : t().plan.set;
 }
 export const weakN = (n: number) => t().plan.early(pagesN(n));
