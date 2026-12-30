@@ -5,40 +5,10 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { Page } from '@playwright/test';
-import { type App, EVERY, expect, phone, test } from './app.ts';
+import { type App, expect, phone, test } from './app.ts';
+import { noQaris, qaris, SURAS } from './qaris.ts';
 
 test.use({ ...phone, serviceWorkers: 'block' });
-
-/** Stands in for EveryAyah: silent WAV recordings of a chosen duration. */
-async function everyAyah(app: App, seconds: (file: string) => number) {
-	const asked: string[] = [];
-	await app.page.context().route(EVERY, async (r) => {
-		const file = r.request().url().split('/data/')[1];
-		asked.push(file);
-		const n = Math.round(seconds(file) * 8000);
-		const wav = Buffer.alloc(44 + n, 128);
-		wav.write('RIFF', 0);
-		wav.writeUInt32LE(36 + n, 4);
-		wav.write('WAVEfmt ', 8);
-		for (const [at, v] of [
-			[16, 16],
-			[24, 8000],
-			[28, 8000],
-		])
-			wav.writeUInt32LE(v, at);
-		for (const [at, v] of [
-			[20, 1],
-			[22, 1],
-			[32, 1],
-			[34, 8],
-		])
-			wav.writeUInt16LE(v, at);
-		wav.write('data', 36);
-		wav.writeUInt32LE(n, 40);
-		await r.fulfill({ body: wav, contentType: 'audio/wav', headers: { 'access-control-allow-origin': '*' } });
-	});
-	return asked;
-}
 
 test('the strip shows Voice mode in Arabic, English, and Indonesian, and Close returns to the same page', async ({
 	app,
@@ -126,7 +96,7 @@ test('Listen plays the qari through a range with basmala, prev/next stay inside 
 	app,
 	page,
 }) => {
-	const asked = await everyAyah(app, () => 0.35);
+	const asked = await qaris(app, () => 0.35);
 	await app.open({ lang: 'en', page: 604 }, undefined, '112:1');
 	await app.choose('voice');
 	// Choose surah 113:4 to 114:2 (crosses into surah 114 -> basmala should play!)
@@ -146,16 +116,17 @@ test('Listen plays the qari through a range with basmala, prev/next stay inside 
 
 	await page.locator('#voice .v-go').click();
 	await expect(page.locator('#voice .status')).toHaveText('Reciting');
-	// Plays through 113:4, 113:5, basmala 1:1, 114:1, 114:2 and returns to setup
+	// Plays through 113:4, 113:5, the basmala, 114:1, 114:2 and returns to setup
 	await expect(page.locator('#voice .v-go')).toBeVisible({ timeout: 15_000 });
-	expect(asked).toContain('Ibrahim_Akhdar_32kbps/113004.mp3');
-	expect(asked).toContain('Ibrahim_Akhdar_32kbps/001001.mp3');
-	expect(asked).toContain('Ibrahim_Akhdar_32kbps/114002.mp3');
-	expect(asked).not.toContain('Ibrahim_Akhdar_32kbps/114003.mp3');
+	expect(asked, 'a recording for each sura, and nothing else').toEqual(['akhdar 113', 'akhdar 114']);
 
 	// Now use longer recordings to verify prev/next clamping, pause/resume, Stop -> setup, and Close -> mushaf
-	await page.context().unroute(EVERY);
-	await everyAyah(app, () => 15);
+	await page.context().unrouteAll();
+	await qaris(app);
+	await page.evaluate(() => caches.delete('itqaan-qari-akhdar'));
+	await page.reload();
+	await app.ready('112:1');
+	await app.choose('voice');
 	await page.locator('#voice .v-go').click();
 	await expect(page.locator('#voice .place')).toContainText('4');
 	// Previous at start stays at 113:4
@@ -183,7 +154,7 @@ test('Listen goes at the speed chosen, at once and for every ayah after, and it 
 	app,
 	page,
 }) => {
-	await everyAyah(app, (file) => (file.endsWith('001001.mp3') ? 4 : 15));
+	await qaris(app, (k) => (k === '1:1' ? 4 : 15));
 	await page.addInitScript(() => {
 		const { play } = HTMLMediaElement.prototype;
 		HTMLMediaElement.prototype.play = function () {
@@ -232,7 +203,7 @@ test('Listen in the Android app has a service before it plays, keeps it through 
 	app,
 	page,
 }) => {
-	await everyAyah(app, () => 15);
+	await qaris(app);
 	await page.addInitScript(() => {
 		const shellLog: unknown[][] = [];
 		Object.assign(window, {
@@ -281,7 +252,7 @@ test('an Android app that a locked phone cuts off says so once, when Listen begi
 	app,
 	page,
 }) => {
-	await everyAyah(app, () => 15);
+	await qaris(app);
 	await page.addInitScript(() => {
 		Object.assign(window, { Shell: { listening: () => false, version: () => '0.2 (7)' } });
 	});
@@ -299,7 +270,7 @@ test('an Android app that a locked phone cuts off says so once, when Listen begi
 });
 
 test('a missing qari recording stops Listen and says so', async ({ app, page }) => {
-	await page.context().route(EVERY, (r) => r.abort());
+	await noQaris(app);
 	await app.open({ lang: 'en', page: 9 });
 	await app.choose('voice');
 	await page.locator('#voice .v-go').click();
@@ -310,8 +281,8 @@ test('a missing qari recording stops Listen and says so', async ({ app, page }) 
 test('Listen paused before the recording has arrived goes on when asked to @every', async ({ app, page }) => {
 	let arrive = () => {};
 	const held = new Promise<void>((ok) => (arrive = ok));
-	await everyAyah(app, () => 15);
-	await page.context().route(EVERY, async (r) => {
+	await qaris(app);
+	await page.context().route(SURAS, async (r) => {
 		await held;
 		await r.fallback();
 	});
@@ -418,7 +389,7 @@ test('after Prompt me the page is said to be repeated, for a reader who has chos
 	page,
 }) => {
 	await standIn(page);
-	await everyAyah(app, () => 1);
+	await qaris(app, () => 1);
 	await app.open({
 		lang: 'en',
 		page: 9,
@@ -556,8 +527,53 @@ test('without a listening key, Listen is offered and Hear me recite and Ask me a
 	}
 });
 
+test('Prompt me is said from the sura once that is here, and until then from the ayah alone', async ({
+	app,
+	page,
+}) => {
+	await standIn(page);
+	const asked = await qaris(app, () => 1);
+	await app.open({
+		lang: 'en',
+		page: 9,
+		voice: { act: 'drill', unit: 'page', from: 9, to: 9, a0: 1, a1: 1, count: 5, len: 5, lenUnit: 'ayah' },
+	});
+	await app.hold('2:59', 3);
+	const prompted = async () => {
+		await page.evaluate(() => {
+			const { play } = HTMLMediaElement.prototype;
+			Object.assign(window, { from: null });
+			HTMLMediaElement.prototype.play = function () {
+				if (this.src.startsWith('blob:')) Object.assign(window, { from: this.currentTime });
+				return play.call(this);
+			};
+		});
+		await app.choose('voice');
+		await page.locator('#voice .v-go').click();
+		await expect(page.locator('#voice .status')).toHaveText('Listening to you');
+		await page.getByRole('button', { name: 'Prompt me' }).click();
+		await expect
+			.poll(() => page.evaluate(() => (window as unknown as { from: number | null }).from))
+			.not.toBeNull();
+		const from = await page.evaluate(() => (window as unknown as { from: number }).from);
+		await page.locator('#voice .v-close').click();
+		return from;
+	};
+	await app.escape();
+	expect(await prompted()).toBeLessThan(1);
+	expect(asked).toEqual(['002058']);
+	await app.hold('2:59', 3);
+	await page.locator('.play').click();
+	await expect.poll(() => asked).toContain('akhdar 002');
+	await expect(page.locator('.w.said').first()).toBeVisible();
+	await page.click('#playing');
+	const n = asked.length;
+	expect(await prompted(), 'the basmala and 57 ayat before it').toBeGreaterThan(57);
+	expect(asked).toHaveLength(n);
+});
+
 test('back leads out of Voice mode to the mushaf, and from there home @every', async ({ app, page }) => {
-	await everyAyah(app, () => 15);
+	await qaris(app);
 	await app.open({ lang: 'en', home: false });
 	await app.choose('voice');
 	await page.locator('#voice .v-go').click();
@@ -669,7 +685,7 @@ test('the focus is seen on every colour, goes into Voice mode, and comes back fr
 	app,
 	page,
 }) => {
-	await everyAyah(app, () => 15);
+	await qaris(app);
 	await app.open({ lang: 'en', theme: 'light', voice: SURAH });
 	await app.choose('voice');
 	await expect(page.getByRole('dialog', { name: 'Voice mode' })).toBeFocused();
