@@ -2,11 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-vi.stubEnv('VITE_SURAHS', 'https://suras.test');
-const { ayahAt, beginsAt, byAyah, endsAt, heard, isKept, keepSura, runEnd, sura, wholeSize, wholeSuras } =
-	await import('../../src/lib/surahs.svelte.ts');
-const { filesToKeep, keepAhead, said } = await import('../../src/lib/recordings.ts');
-const { loadIndex } = await import('../../src/lib/data.ts');
+import { loadIndex } from '../../src/lib/data.ts';
+import { byAyah, QARIS } from '../../src/lib/qaris.ts';
+import { filesToKeep, keepAhead, said } from '../../src/lib/recordings.ts';
+import { ayahAt, beginsAt, endsAt, isKept, keepSura, runEnd, sura } from '../../src/lib/surahs.svelte.ts';
 
 const starts = [800, 1700, 2300];
 test('the ayah being recited is the last that has begun; the basmala is of the first', () => {
@@ -23,8 +22,14 @@ test('ayat are recited on to the end of their sura, or of what was asked for', (
 	expect([0, 1, 2, 3].map((n) => runEnd(ayat, n))).toEqual([1, 1, 3, 3]);
 });
 test('there are whole suras of every qari, and of Saber nothing else', () => {
-	expect(heard.map(({ id }) => id).every(wholeSuras)).toBe(true);
-	expect(heard.filter(({ id }) => !byAyah(id)).map(({ id }) => id)).toEqual(['saber']);
+	for (const { id, mb } of QARIS) {
+		const { bytes } = JSON.parse(readFileSync(`public/data/${id}/surahs.json`, 'utf8')) as {
+			bytes: number[];
+		};
+		expect(bytes, id).toHaveLength(114);
+		expect(Math.round(bytes.reduce((a, b) => a + b) / 1e6), `${id}, as the settings say`).toBe(mb);
+	}
+	expect(QARIS.filter(({ id }) => !byAyah(id)).map(({ id }) => id)).toEqual(['saber']);
 });
 
 let asked: string[];
@@ -113,7 +118,6 @@ test('to keep a page is to keep the suras on it, and when their ayat begin', asy
 		'001-1.m4a',
 		'001-2.m4a',
 	]);
-	expect(wholeSize('akhdar')).toBe(494);
 });
 test('nothing more is kept ahead of what is in a sura that is here', async () => {
 	await loadIndex();

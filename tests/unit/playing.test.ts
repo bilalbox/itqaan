@@ -22,7 +22,6 @@ vi.mock('../../src/lib/data.ts', () => ({
 /** a sura whose ayat begin after 5, 10 and 15 s */
 vi.mock('../../src/lib/surahs.svelte.ts', async (whole) => ({
 	...(await whole<typeof import('../../src/lib/surahs.svelte.ts')>()),
-	wholeSuras: () => true,
 	keepSura: async () => {},
 	sura: async (_: string, s: number) => ({
 		blob: new Blob([`${s}`]),
@@ -73,8 +72,9 @@ vi.stubGlobal('requestAnimationFrame', (f: () => void) => frames.push(f));
 vi.stubGlobal('cancelAnimationFrame', () => {
 	frames = [];
 });
-const { overheard, pauseVoice, playVoiceAyah, playVoiceSura, resumeVoice, playVoiceSegment, stop } =
-	await import('../../src/lib/qari.svelte.ts');
+const { overheard, pauseVoice, playVoiceSura, resumeVoice, playVoiceSegment, stop } = await import(
+	'../../src/lib/qari.svelte.ts'
+);
 
 const loaded = async () => {
 	await vi.waitFor(() => expect(audio.src).toMatch(/^blob:/));
@@ -105,9 +105,9 @@ test('a recitation begun over another plays, whenever the other notices that it 
 });
 
 test('the same in Listen', async () => {
-	const first = playVoiceAyah('2:1');
+	const first = playVoiceSura(['2:1'], 0, () => {});
 	await loaded();
-	const second = playVoiceAyah('2:2');
+	const second = playVoiceSura(['2:2'], 0, () => {});
 	await vi.waitFor(() => expect(audio.src).toMatch(/^blob:/));
 	audio.paused = true;
 	await loaded();

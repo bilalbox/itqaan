@@ -4,10 +4,9 @@
 import { pageOfAyah } from '../lib/data.ts';
 import { ayatN, by, num, pagesN, questionsN, refOf, suraName, t } from '../lib/i18n.ts';
 import { LENS, prefs, SPEEDS, UNITS, type VoiceAct } from '../lib/prefs.svelte.ts';
-import type { Qari } from '../lib/qaris.ts';
+import { QARIS, type Qari } from '../lib/qaris.ts';
 import { juzOf } from '../lib/range.ts';
 import { slipId } from '../lib/recitation.ts';
-import { heard } from '../lib/surahs.svelte.ts';
 import { edge } from '../lib/theme.ts';
 import type { LenUnit, Unit } from '../lib/types.ts';
 import { voice } from '../lib/voice.svelte.ts';
@@ -174,7 +173,7 @@ const restatement = $derived.by(() => {
 					value={prefs.qari}
 					onchange={(e) => voice.setQari(e.currentTarget.value as Qari)}
 				>
-					{#each heard as q (q.id)}<option value={q.id}>{t().short[q.id]}</option>{/each}
+					{#each QARIS as q (q.id)}<option value={q.id}>{t().short[q.id]}</option>{/each}
 				</select>
 			</p>
 			<p class="restate">{#each restatement as line (line)}<span>{line}</span>{/each}</p>

@@ -1,14 +1,16 @@
 import type { AyahKey } from './types.ts';
 
 export type Qari = 'akhdar' | 'husary' | 'hudhaify' | 'shuraim' | 'saber';
-/** Whose recordings can be played. at: where EveryAyah has them ayah by ayah, and mb: how much that is; null: it has not. */
+/** Whose recordings can be played. at: where EveryAyah has them ayah by ayah; null: it has not. mb: how much his whole suras are. */
 export const QARIS: readonly { id: Qari; at: string | null; mb: number }[] = [
-	{ id: 'akhdar', at: 'Ibrahim_Akhdar_32kbps', mb: 460 },
-	{ id: 'husary', at: 'Husary_64kbps', mb: 1230 },
-	{ id: 'hudhaify', at: 'Hudhaify_64kbps', mb: 855 },
-	{ id: 'shuraim', at: 'Saood_ash-Shuraym_64kbps', mb: 530 },
-	{ id: 'saber', at: null, mb: 0 }, // with qasr al-munfasil
+	{ id: 'akhdar', at: 'Ibrahim_Akhdar_32kbps', mb: 494 },
+	{ id: 'husary', at: 'Husary_64kbps', mb: 662 },
+	{ id: 'hudhaify', at: 'Hudhaify_64kbps', mb: 444 },
+	{ id: 'shuraim', at: 'Saood_ash-Shuraym_64kbps', mb: 286 },
+	{ id: 'saber', at: null, mb: 451 }, // with qasr al-munfasil
 ];
+/** has he recordings of single ayat too? */
+export const byAyah = (qari: Qari) => QARIS.some((x) => x.id === qari && x.at);
 /** the one ayah that everyayah.com answered 404 for, and www.everyayah.com did not (2026-12-27) */
 const onWww = (qari: Qari, k: AyahKey) => qari === 'shuraim' && k === '4:31';
 export const fileOf = (qari: Qari, k: AyahKey) => {

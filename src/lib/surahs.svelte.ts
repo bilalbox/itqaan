@@ -2,26 +2,11 @@
 // anew. Each comes in pieces, to go on from where a download was cut off, and is played once it is all here.
 import { recited, through } from './caches.ts';
 import { asset, recent } from './data.ts';
-import { QARIS, type Qari } from './qaris.ts';
+import type { Qari } from './qaris.ts';
 import type { AyahKey } from './types.ts';
 
-/** where they are put online (tools/build_surahs.py makes them). Without it every ayah is played from a recording of its own. */
-const AT: string | undefined = import.meta.env.VITE_SURAHS;
-/** whose there are, and the MB they come to */
-const WHOLE: Partial<Record<Qari, number>> = {
-	akhdar: 494,
-	husary: 662,
-	hudhaify: 444,
-	shuraim: 286,
-	saber: 451,
-};
-/** Can this qari be heard a whole sura at a time? */
-export const wholeSuras = (qari: Qari) => !!AT && qari in WHOLE;
-/** those who can be heard here */
-export const heard = QARIS.filter(({ id, at }) => at || wholeSuras(id));
-/** has he recordings of single ayat too? */
-export const byAyah = (qari: Qari) => QARIS.some((x) => x.id === qari && x.at);
-export const wholeSize = (qari: Qari) => (wholeSuras(qari) ? WHOLE[qari]! : null);
+/** where they are put online (tools/build_surahs.py makes them) */
+const AT: string = import.meta.env.VITE_SURAHS;
 
 interface Suras {
 	/** bytes in each piece but the last */
@@ -122,7 +107,6 @@ export async function filesOf(qari: Qari, s: number): Promise<string[]> {
 }
 /** Is all of a sura on this device? */
 export async function isKept(qari: Qari, s: number): Promise<boolean> {
-	if (!wholeSuras(qari)) return false;
 	try {
 		const cache = await caches.open(recited(qari));
 		const had = await Promise.all((await filesOf(qari, s)).map((file) => cache.match(file)));

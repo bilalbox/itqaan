@@ -83,9 +83,9 @@ vi.mock('../../src/lib/qari.svelte.ts', () => ({
 	correct: async () => 'never',
 	overheard: () => false,
 	pauseVoice: () => false,
-	playVoiceAyah: (k: string) => {
-		stage.said.push(k);
-		return stage.qari(k);
+	playVoiceSura: (ayat: string[], n: number) => {
+		stage.said.push(ayat[n]);
+		return stage.qari(ayat[n]);
 	},
 	playVoiceSegment: ({ k }: { k: string }) => {
 		stage.said.push(k);
@@ -362,7 +362,7 @@ test('an opening that will not play shows the slips of the questions before it',
 	expect(voice.slips).toHaveLength(1);
 });
 
-test('Listen paused before its recording has arrived begins that ayah again', async () => {
+test('Listen paused before its recording has arrived begins there again', async () => {
 	voice.enter();
 	voice.setAct('listen');
 	voice.range = { unit: 'sura', from: 2, to: 2, a0: 58, a1: 60 };

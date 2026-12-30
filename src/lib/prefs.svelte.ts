@@ -1,6 +1,5 @@
 import { Kept } from './kept.svelte.ts';
-import type { Qari } from './qaris.ts';
-import { heard } from './surahs.svelte.ts';
+import { QARIS, type Qari } from './qaris.ts';
 import type { Facet, Lang, LenUnit, Range, Unit } from './types.ts';
 
 export type Cues = 'silent' | 'pings' | 'reciter';
@@ -101,7 +100,7 @@ export function readPrefs(text: string | null): Prefs {
 	p.lang = LANGS.find((x) => x === o.lang) ?? p.lang;
 	if (o.theme === 'light' || o.theme === 'dark') p.theme = o.theme;
 	if (o.cues === 'pings' || o.cues === 'reciter') p.cues = o.cues;
-	p.qari = heard.find((x) => x.id === o.qari)?.id ?? p.qari;
+	p.qari = QARIS.find((x) => x.id === o.qari)?.id ?? p.qari;
 	p.speed = SPEEDS.find((x) => x === o.speed) ?? p.speed;
 	p.facet = FACETS.find((x) => x === o.facet) ?? p.facet;
 	for (const k of ['tajwid', 'marks', 'listened', 'repeat', 'held', 'toldLocked'] as const) {

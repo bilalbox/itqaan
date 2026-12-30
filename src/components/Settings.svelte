@@ -15,7 +15,6 @@ import { prime, stop } from '../lib/qari.svelte.ts';
 import { QARIS, type Qari } from '../lib/qaris.ts';
 import { openToday } from '../lib/review.ts';
 import { sources } from '../lib/sources.ts';
-import { heard, wholeSize } from '../lib/surahs.svelte.ts';
 import { LEGEND } from '../lib/tajwid.ts';
 import { canShade, setTheme } from '../lib/theme.ts';
 import type { Lang } from '../lib/types.ts';
@@ -49,11 +48,7 @@ let sure = $state(false); // clearing cannot be undone, so it takes two taps
 const awayNote = $derived(noteOf(mushaf, t().awayAll, t().awayHint(prefs.tajwid ? 175 : 125)));
 const recitation = $derived(recitations[prefs.qari]);
 const recitedNote = $derived(
-	noteOf(
-		recitation,
-		t().keptAll,
-		t().keptHint(wholeSize(prefs.qari) ?? QARIS.find((x) => x.id === prefs.qari)!.mb),
-	),
+	noteOf(recitation, t().keptAll, t().keptHint(QARIS.find((x) => x.id === prefs.qari)!.mb)),
 );
 let removing = $state(false);
 let credits = $state(false); // the sources are unfolded
@@ -246,7 +241,7 @@ function clear() {
 		<div class="row tall" role="radiogroup" aria-labelledby="qari-label">
 			<span id="qari-label">{t().qari}</span>
 			<div class="seg pairs">
-				{#each heard as { id }}
+				{#each QARIS as { id }}
 					<label><input type="radio" name="qari" value={id} checked={prefs.qari === id} onchange={() => choose(id)} /><span>{t().short[id]}</span></label>
 				{/each}
 			</div>

@@ -88,6 +88,6 @@ export default defineConfig({
 		target: 'es2022',
 		rollupOptions: { input: [at('index.html'), at('privacy/index.html')] },
 	},
-	// VITE_SURAHS: empty whatever the shell has, or the tests would depend on where they are run
-	test: { include: ['tests/unit/**/*.test.ts'], env: { VITE_SURAHS: '' } },
+	// VITE_SURAHS: the same whatever the shell has, or the tests would depend on where they are run
+	test: { include: ['tests/unit/**/*.test.ts'], env: { VITE_SURAHS: 'https://suras.test' } },
 });

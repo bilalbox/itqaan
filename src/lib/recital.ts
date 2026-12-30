@@ -1,9 +1,6 @@
-// Listen: the qari through a stretch, ayah after ayah, and no further.
-import { prefs } from './prefs.svelte.ts';
-import { pauseVoice, playVoiceAyah, playVoiceSura, resumeVoice } from './qari.svelte.ts';
-import { BASMALA, opens } from './qaris.ts';
-import { recording } from './recordings.ts';
-import { runEnd, wholeSuras } from './surahs.svelte.ts';
+// Listen: the qari through a stretch, sura after sura, and no further.
+import { pauseVoice, playVoiceSura, resumeVoice } from './qari.svelte.ts';
+import { runEnd } from './surahs.svelte.ts';
 import type { AyahKey } from './types.ts';
 
 export class Recital {
@@ -28,15 +25,11 @@ export class Recital {
 			this.#held = true;
 			this.#to.paused();
 		};
-		const whole = wholeSuras(prefs.qari);
-		for (; n < ayat.length; n = whole ? runEnd(ayat, n) + 1 : n + 1) {
+		for (; n < ayat.length; n = runEnd(ayat, n) + 1) {
 			this.#to.at(n);
-			if (!whole) this.#fetch(ayat[n + 1]);
 			const how = await (held
 				? resumeVoice(cutOff)
-				: whole
-					? playVoiceSura(ayat, n, (at) => this.#to.at(at), cutOff)
-					: playVoiceAyah(ayat[n], cutOff));
+				: playVoiceSura(ayat, n, (at) => this.#to.at(at), cutOff));
 			if (mine !== this.#round) return;
 			if (how !== 'done') break;
 			held = false;
@@ -51,11 +44,5 @@ export class Recital {
 	drop() {
 		this.#round++;
 		this.#held = false;
-	}
-	/** Has the next recording ready, so that there is no gap. */
-	#fetch(k: AyahKey | undefined) {
-		if (!k) return;
-		void recording(prefs.qari, k).catch(() => {});
-		if (opens(k)) void recording(prefs.qari, BASMALA).catch(() => {});
 	}
 }

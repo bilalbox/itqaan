@@ -1,6 +1,6 @@
 // A qari's recording: played from an ayah on, with the word being said pointed out, or only for the words of a possible slip.
 import { often } from './beat.ts';
-import { ayatOf, following, pageData, pageOfAyah, type Times, timesOf } from './data.ts';
+import { pageData, pageOfAyah, timesOf } from './data.ts';
 import { clear, els, wait } from './dom.ts';
 import { t } from './i18n.ts';
 import { quiet } from './listen.svelte.ts';
@@ -8,8 +8,8 @@ import { notes } from './notes.svelte.ts';
 import { bring, goPage, open } from './pager.ts';
 import { prefs } from './prefs.svelte.ts';
 import { BASMALA, opens, phrases, type Qari, type Span, wordAt } from './qaris.ts';
-import { keepAhead, keepNoMore, recording, type Said, said } from './recordings.ts';
-import { ayahAt, beginsAt, endsAt, keepSura, numbers, runEnd, sura, wholeSuras } from './surahs.svelte.ts';
+import { keepNoMore, recording, type Said, said } from './recordings.ts';
+import { ayahAt, beginsAt, endsAt, keepSura, numbers, runEnd, sura } from './surahs.svelte.ts';
 import type { AyahKey } from './types.ts';
 import { showTip } from './ui.svelte.ts';
 
@@ -28,10 +28,9 @@ let audio: HTMLAudioElement | null = null;
 let round = 0; // whatever was asked for before the last play or stop no longer counts
 let sounding = false;
 let mutedTo = 0;
-/** Voice mode: the recording loaded now, kept through a pause, and those that follow it */
+/** Voice mode: the sura loaded now, kept through a pause */
 let heldUrl: string | null = null;
-let queue: Blob[] = [];
-/** what of it is to be heard, when it is a whole sura */
+/** what of it is to be heard */
 let within: Within | null = null;
 interface Within {
 	from: number;
@@ -45,7 +44,6 @@ export const overheard = () => sounding || performance.now() < mutedTo;
 function dropHeld() {
 	if (heldUrl) URL.revokeObjectURL(heldUrl);
 	heldUrl = null;
-	queue = [];
 	within = null;
 }
 
@@ -174,7 +172,7 @@ function keepNext(qari: Qari, s: number | null) {
 		void keepSura(qari, s!);
 	};
 }
-/** The same as playFrom, from the recordings of whole suras. */
+/** Sura after sura from an ayah on, each from the recording of the whole of it. */
 async function playSuras(mine: number, qari: Qari, first: AyahKey) {
 	const [s1, a1] = numbers(first);
 	for (let s = s1; s <= 114; s++) {
@@ -233,32 +231,7 @@ export async function playFrom(first: AyahKey) {
 	player.k = first;
 	sounding = true;
 	try {
-		if (wholeSuras(qari)) return await playSuras(mine, qari, first);
-		for (let k: AyahKey | null = first; k; k = following(k)) {
-			const p = pageOfAyah(k);
-			const [blob, times, basmala] = await Promise.all([
-				recording(qari, k),
-				timesOf(qari, p).catch((): Times => ({})), // it still plays, without the word pointed out
-				opens(k) ? recording(qari, BASMALA) : null,
-			]);
-			if (mine !== round) return;
-			if (k === first || k === ayatOf(p)[0]) void keepAhead(qari, k);
-			if (k !== first) follow(p);
-			player.k = k;
-			if (basmala) await sound(mine, basmala);
-			if (mine !== round) return;
-			let at = -1;
-			const of = times[k] ?? [];
-			await sound(mine, blob, (now) => {
-				const i = wordAt(of, now * 100);
-				if (i === at) return;
-				at = i;
-				point(k!, i);
-			});
-			if (mine !== round) return;
-			clear('said');
-		}
-		stop();
+		await playSuras(mine, qari, first);
 	} catch (e) {
 		failed(mine, e);
 	}
@@ -397,43 +370,23 @@ function playHeld(
 		else start();
 	});
 }
-/** Plays what is loaded, or first, and then the queue. */
-async function playQueue(
+/** The same, and lets go of it once it has been heard to its end. */
+async function playOut(
 	mine: number,
-	first: Blob | null,
+	blob: Blob | null,
 	onExternalPause?: () => void,
 ): Promise<VoicePlayResult> {
-	for (let blob: Blob | null | undefined = first; blob !== undefined; blob = queue.shift()) {
-		const how = await playHeld(mine, blob, onExternalPause);
-		if (how !== 'done') return how;
-		if (mine !== round) return 'stopped';
-	}
+	const how = await playHeld(mine, blob, onExternalPause);
+	if (how !== 'done') return how;
+	if (mine !== round) return 'stopped';
 	sounding = false;
 	dropHeld();
 	return 'done';
 }
 
-/** Plays one ayah, and its basmala when it opens a surah, for Voice mode Listen. */
-export async function playVoiceAyah(k: AyahKey, onExternalPause?: () => void): Promise<VoicePlayResult> {
-	const mine = begin();
-	const { qari } = prefs;
-	sounding = true;
-	try {
-		const [blob, basmala] = await Promise.all([
-			recording(qari, k),
-			opens(k) ? recording(qari, BASMALA) : null,
-		]);
-		if (mine !== round) return 'stopped';
-		queue = basmala ? [blob] : [];
-		return await playQueue(mine, basmala ?? blob, onExternalPause);
-	} catch (e) {
-		failed(mine, e);
-		return 'error';
-	}
-}
 /**
- * The same for the ayat from the nth on that are in one sura, from the recording of the whole of it: nothing begins anew between
- * them. at: told of each as it begins.
+ * For Voice mode's Listen: the ayat from the nth on that are in one sura, from the recording of the whole of it. at: told of each
+ * as it begins.
  */
 export async function playVoiceSura(
 	ayat: readonly AyahKey[],
@@ -462,7 +415,7 @@ export async function playVoiceSura(
 				at(i);
 			},
 		};
-		return await playQueue(mine, blob, onExternalPause);
+		return await playOut(mine, blob, onExternalPause);
 	} catch (e) {
 		failed(mine, e);
 		return 'error';
@@ -475,7 +428,7 @@ export async function resumeVoice(onExternalPause?: () => void): Promise<VoicePl
 	const mine = ++round;
 	sounding = true;
 	try {
-		return await playQueue(mine, null, onExternalPause);
+		return await playOut(mine, null, onExternalPause);
 	} catch (e) {
 		failed(mine, e);
 		return 'error';

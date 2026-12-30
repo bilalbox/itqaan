@@ -4,8 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 import { keep, recited } from '../../src/lib/caches.ts';
 import { loadIndex, pageOfAyah } from '../../src/lib/data.ts';
 import { recitations } from '../../src/lib/offline.svelte.ts';
-import { fileOf } from '../../src/lib/qaris.ts';
 import { filesFor, keepAhead, keepNoMore, recording } from '../../src/lib/recordings.ts';
+import { pieceOf } from '../../src/lib/surahs.svelte.ts';
 
 let asked: string[] = [];
 let kept: Map<string, Map<string, Response>>;
@@ -25,6 +25,8 @@ beforeEach(() => {
 	full = false;
 	during = () => {};
 	vi.stubGlobal('fetch', async (file: string, o?: { signal?: AbortSignal }) => {
+		const table = /data\/\w+\/surahs\.json$/.exec(file);
+		if (table) return new Response(readFileSync(`public/${table[0]}`)); // when the suras begin is not what is counted here
 		o?.signal?.throwIfAborted();
 		asked.push(file);
 		await during();
@@ -158,25 +160,30 @@ describe('all of a recitation', () => {
 		vi.stubGlobal('location', { href: 'http://localhost/' });
 		vi.stubGlobal('navigator', {});
 	});
-	test('is fetched six ayat at a time, each once, and then only what is missing', async () => {
+	test('is fetched six pieces at a time, each once, and then only what is missing', async () => {
 		let now = 0;
 		let most = 0;
 		during = async () => {
 			most = Math.max(most, ++now);
-			await Promise.resolve();
+			await new Promise((done) => setTimeout(done));
 			now--;
 		};
 		const all = recitations.shuraim;
 		await all.download();
 		expect([all.state, all.saved]).toEqual(['idle', 604]);
 		expect(most).toBe(6);
-		expect(asked).toHaveLength(6236 + 604);
+		const { bytes, piece } = JSON.parse(readFileSync('public/data/shuraim/surahs.json', 'utf8')) as {
+			bytes: number[];
+			piece: number;
+		};
+		expect(asked).toHaveLength(bytes.reduce((n, b) => n + Math.ceil(b / piece), 0) + 604);
 		expect(new Set(asked).size).toBe(asked.length);
 
-		kept.get(recited('shuraim'))!.delete(fileOf('shuraim', '4:31'));
+		const one = pieceOf('shuraim', 4, 1);
+		expect(kept.get(recited('shuraim'))!.delete(one)).toBe(true);
 		asked = [];
 		await all.download();
-		expect(asked).toEqual([fileOf('shuraim', '4:31')]);
+		expect(asked).toEqual([one]);
 		expect(all.saved).toBe(604);
 	});
 	test('says that there is no room, and asks for no more', async () => {

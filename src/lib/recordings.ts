@@ -3,21 +3,14 @@
 import { CACHE, keepAll, recited, through } from './caches.ts';
 import { asset, ayatOf, pageOfAyah, timesFile } from './data.ts';
 import { PAGES } from './prefs.svelte.ts';
-import { BASMALA, fileOf, opens, type Qari } from './qaris.ts';
-import {
-	byAyah,
-	endsAt,
-	filesOf,
-	isKept,
-	keepSura,
-	numbers,
-	sura,
-	surasFile,
-	wholeSuras,
-} from './surahs.svelte.ts';
+import { BASMALA, byAyah, fileOf, opens, type Qari } from './qaris.ts';
+import { endsAt, filesOf, isKept, keepSura, numbers, sura, surasFile } from './surahs.svelte.ts';
 import type { AyahKey } from './types.ts';
 
-/** What it takes to recite a page, or the rest of it from an ayah on: each file, after the cache it belongs in. */
+/**
+ * What it takes to say any ayah of a page, or of the rest of it from one on, while its sura is not here: each file, after the cache it
+ * belongs in.
+ */
 export function filesFor(qari: Qari, p: number, from?: AyahKey): [cache: string, file: string][] {
 	const page = ayatOf(p);
 	const ayat = from ? page.slice(page.indexOf(from)) : page;
@@ -75,7 +68,6 @@ export async function said(qari: Qari, k: AyahKey): Promise<Said> {
 
 /** All that is needed to hear a page without a connection. */
 export async function filesToKeep(qari: Qari, p: number): Promise<[cache: string, file: string][]> {
-	if (!wholeSuras(qari)) return filesFor(qari, p);
 	const files = await Promise.all(surasOn(p).map((s) => filesOf(qari, s)));
 	return [
 		[CACHE.data, asset(timesFile(qari, p))],
@@ -87,8 +79,8 @@ const surasOn = (p: number) => [...new Set(ayatOf(p).map((k) => numbers(k)[0]))]
 
 let ahead: AbortController | null = null;
 /**
- * Keeps the rest of a page and the next one, several files at a time, so that a lost connection does not cut the recitation
- * short. In place of what was being kept before; what cannot be fetched is asked for again when it is played.
+ * Keeps what it takes to correct or prompt a reader on the rest of a page and the next one, several files at a time, so that it is
+ * said at once and without a connection. In place of what was being kept before; what cannot be fetched is asked for again when it is played.
  */
 export async function keepAhead(qari: Qari, k: AyahKey): Promise<void> {
 	keepNoMore();
@@ -96,14 +88,12 @@ export async function keepAhead(qari: Qari, k: AyahKey): Promise<void> {
 	ahead = mine;
 	const p = pageOfAyah(k);
 	try {
-		if (wholeSuras(qari)) {
-			// nothing more of what is on these pages, if it is here already
-			const on = [...surasOn(p), ...(p < PAGES ? surasOn(p + 1) : [])];
-			if ((await Promise.all(on.map((s) => isKept(qari, s)))).every(Boolean)) return;
-			if (!byAyah(qari)) {
-				for (const s of new Set(on)) if (!mine.signal.aborted) await keepSura(qari, s);
-				return;
-			}
+		// nothing more of what is on these pages, if it is here already
+		const on = [...surasOn(p), ...(p < PAGES ? surasOn(p + 1) : [])];
+		if ((await Promise.all(on.map((s) => isKept(qari, s)))).every(Boolean)) return;
+		if (!byAyah(qari)) {
+			for (const s of new Set(on)) if (!mine.signal.aborted) await keepSura(qari, s);
+			return;
 		}
 		await keepAll([...filesFor(qari, p, k), ...(p < PAGES ? filesFor(qari, p + 1) : [])], mine.signal);
 	} catch {}
