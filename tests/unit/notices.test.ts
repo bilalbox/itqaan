@@ -19,7 +19,13 @@ function over(about: WordSlip['about'], words: string[]): WordSlip {
 const settle = () => new Promise<void>((r) => setTimeout(r));
 
 function begin(wants: Cues = 'reciter') {
-	const log = { pings: [] as Cue[][], corrected: [] as Span[][], recalled: [] as Span[][], silenced: 0 };
+	const log = {
+		pings: [] as Cue[][],
+		corrected: [] as Span[][],
+		recalled: [] as Span[][],
+		back: [] as Span[],
+		silenced: 0,
+	};
 	const now = {
 		wants,
 		rested: true,
@@ -56,6 +62,7 @@ function begin(wants: Cues = 'reciter') {
 		rested: () => now.rested,
 		inQuestion: (k, w) => !now.settled.has(`${k}/${w}`),
 		corrected: (spans) => log.recalled.push(spans),
+		sentBack: (opening) => log.back.push(opening),
 	};
 	const notices = new Notices(to);
 	notices.begin();
@@ -63,7 +70,7 @@ function begin(wants: Cues = 'reciter') {
 		log,
 		now,
 		notices,
-		slip: (about: 'skip' | 'swap', ...words: string[]) =>
+		slip: (about: WordSlip['about'], ...words: string[]) =>
 			notices.heard({ asked: [over(about, words)], right: [] }),
 		right: (...words: string[]) => notices.heard({ asked: [], right: words }),
 		voice: () => notices.hears(VOICE, false),
@@ -288,4 +295,83 @@ test('a change of what is wanted counts for slips heard from then on', async () 
 	await quiet();
 	expect(log.pings, 'nor put right what was never told of').toHaveLength(2);
 	expect(log.corrected).toHaveLength(1);
+});
+
+// ---------------------------------------------------------------- a part of the text passed over
+test('a part passed over is told of at the first breath, inside any ayah, and they are sent back', async () => {
+	const { log, now, slip, voice, quiet } = begin();
+	now.rested = false;
+	now.slow.pings = true;
+	slip('skip', '2:60/3');
+	slip('passed', '2:61/0', '2:61/1', '2:61/2');
+	slip('passed', '2:59/0', '2:59/1', '2:59/2');
+	await quiet();
+	expect(log.pings).toEqual([['skip', 'passed', 'passed']]);
+	voice(); // they go on: he speaks all the same
+	now.rung!();
+	await settle();
+	expect(log.corrected, 'only the first: they come to the other').toEqual([[span('2:59', 0, 2)]]);
+	expect(log.back).toEqual([span('2:59', 0, 2)]);
+	expect(log.recalled).toEqual([]);
+});
+test('who recites on past it without a breath is told after four seconds, and of nothing else', async () => {
+	const { log, notices, slip, voice } = begin();
+	notices.at('2:60');
+	slip('skip', '2:59/7');
+	slip('passed', '2:59/0', '2:59/1', '2:59/2');
+	for (let i = 0; i < 40; i++) voice();
+	await settle();
+	expect(log.pings).toEqual([]);
+	voice();
+	await settle();
+	expect(log.pings).toHaveLength(1);
+	expect(log.corrected).toEqual([[span('2:59', 0, 2)]]);
+	for (let i = 0; i < 60; i++) voice();
+	await settle();
+	expect(log.corrected).toHaveLength(1);
+});
+test('a part gone back to before he could speak is not told of', async () => {
+	const { log, now, slip, quiet } = begin();
+	slip('passed', '2:59/0', '2:59/1', '2:59/2');
+	for (const w of [0, 1, 2]) now.settled.add(`2:59/${w}`);
+	await quiet();
+	expect(log.corrected).toEqual([]);
+});
+
+// ---------------------------------------------------------------- readers who hardly pause
+test('what was known before an ayah is told at its end without waiting for it to be judged', async () => {
+	const { log, now, notices, slip, quiet } = begin();
+	now.rested = false;
+	slip('skip', '2:59/2');
+	slip('skip', '2:60/1');
+	notices.at('2:60');
+	await quiet();
+	expect(log.corrected).toEqual([[span('2:59', 2)]]);
+});
+test('put off once, it is told at the end of the next ayah even if they have gone on again', async () => {
+	const { log, now, notices, slip, voice, quiet } = begin();
+	now.slow.pings = true;
+	slip('skip', '2:59/2');
+	for (const k of ['2:59', '2:60']) {
+		notices.at(k);
+		await quiet();
+		voice();
+		notices.at(null);
+		now.rung!();
+		await settle();
+	}
+	expect(log.corrected).toEqual([[span('2:59', 2)]]);
+});
+test('at the very end what is left is told, wherever it was, before it is over', async () => {
+	const { log, now, notices, slip } = begin();
+	slip('skip', '2:59/2');
+	slip('other', '2:60/1');
+	now.rested = false;
+	await notices.last();
+	expect(log.pings).toEqual([['skip', 'swap']]);
+	expect(log.corrected).toEqual([[span('2:59', 2), span('2:60', 1)]]);
+	const y = begin('pings');
+	y.slip('skip', '2:59/2');
+	y.notices.over();
+	expect(y.log.pings, 'and listening that ends loses no ping').toEqual([['skip']]);
 });

@@ -62,6 +62,8 @@ export class Sitting {
 	repeats = false;
 	/** that page. There is only ever one: nobody gets past it, and whoever goes back before it comes to its top again. */
 	#again: number | null = null;
+	/** the last word of a part that was passed over: what comes after it was said before it */
+	#missed: Spot | null = null;
 
 	constructor(page: (p: number) => Promise<PageData>, recitation: Recitation, index?: MushafIndex) {
 		this.#recitation = recitation;
@@ -123,6 +125,7 @@ export class Sitting {
 		this.#pages = pages;
 		this.#read = read;
 		this.#reading = false;
+		if (!at) this.#missed = null;
 		this.#passage.items = all.items;
 
 		let opening: Span | undefined;
@@ -183,11 +186,27 @@ export class Sitting {
 	}
 	/** What a take turned out to hold once it was judged, in ayat that have been begun. */
 	judged(events: Event[]): Slips {
-		const own = this.#own(events).filter((e) => this.#passage.begun(e.i, this.#start));
+		const own = this.#own(events).filter((e) => this.#passage.counts(e, this.#start));
 		if (!own.length) return NONE;
 		this.#heardAny = true;
-		return this.#recitation.heard(this.#passage.reports(own));
+		const out = this.#recitation.heard(this.#passage.reports(own));
+		if (out.asked.some((x) => x.about === 'passed'))
+			for (const e of own) if (e.type === 'skip' && e.n) this.#missed = this.#passage.items[e.i + e.n - 1];
+		return out;
 	}
+	/**
+	 * The reader has passed over a part of the stretch: they are to go on from there. said: how it begins, if the qari has just said
+	 * that. at: where that is in the script, or -1; from: where they may go on at the latest.
+	 */
+	sendBack(said?: Span): { at: number; from: number } {
+		const at = said ? this.find(said.k, said.from) : this.#passage.back();
+		if (at >= 0) this.#cursor = at;
+		if (!said) return { at, from: at };
+		this.#recitation.uncover(said.k, said.from);
+		return { at, from: this.find(said.k, said.to) + 1 };
+	}
+	/** the ayah that ends with this word of the script, if one does */
+	ends = (i: number) => (this.#passage.items[i] ? this.#passage.ends(i) : null);
 	/** Letters and vowels that sounded otherwise in a judged take. */
 	sounds(xs: (Spot & { was: Marked; heard: Marked | null })[]): Slips {
 		const out = { ...NONE };
@@ -204,7 +223,13 @@ export class Sitting {
 	}
 	/** Is the stretch finished by a judged take that reached this far? Only the take with its last word finishes it. */
 	finishedBy(reached: number): boolean {
-		return this.#allRead && reached >= this.#passage.items.length;
+		const { items } = this.#passage;
+		if (!this.#allRead || this.#passage.back() >= 0) return false;
+		if (reached >= items.length) return true;
+		// the end was reached before, and they have been back for what was missing
+		const said = (x: Spot, i: number) =>
+			i < this.#start || !this.#recitation.isHidden(x.k, x.w) || !!this.#recitation.slipAt(x.k, x.w);
+		return !!this.#missed && reached > this.find(this.#missed.k, this.#missed.w) && items.every(said);
 	}
 
 	/**
@@ -233,7 +258,7 @@ export class Sitting {
 	}
 	/** Has a judged take that reached this far come to the end of it? */
 	repeatsAfter(reached: number): boolean {
-		return this.willRepeat && reached >= this.#end;
+		return this.willRepeat && reached >= this.#end && this.#passage.back() < 0;
 	}
 	/** Goes back to the top of that page, or to where the stretch begins on it. pos: where that is in the script. */
 	repeat(): number {
@@ -260,9 +285,14 @@ export class Sitting {
 		const to = w > 0 && this.#cursor > this.#start ? k : this.#stretch[Math.max(0, ayahIndex - 1)];
 		const at = this.find(to, 0);
 		this.#beginAgain(to);
+		this.#recitation.retry(this.#passage.items.slice(Math.max(this.#start, at), this.#cursor));
 		if (at < 0) return { k: to, w: 0, pos: null };
 		this.#cursor = Math.max(this.#start, at);
 		return { k: to, w: this.place.w, pos: this.#cursor };
+	}
+	/** The question is asked once more, and what was said of it is to be said again. */
+	restart() {
+		this.#recitation.retry(this.#passage.items.slice(this.#start, this.#cursor));
 	}
 
 	/** Currently open possible slips across the whole sitting, in mushaf order. */

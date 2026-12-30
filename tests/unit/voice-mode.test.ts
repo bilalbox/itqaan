@@ -18,11 +18,14 @@ const stage = vi.hoisted(() => ({
 	load: async () => {},
 	ahead: 0,
 	played: [] as string[],
+	correct: async (_: { k: string }[], _ready: () => boolean): Promise<string> => 'never',
 }));
 interface Fake {
 	to: Listening;
 	turn: number;
 	pos: number;
+	/** the word they are to go on from */
+	from?: number;
 	/** what the last take turns out to hold, once the listener is stopped */
 	last: () => void | Promise<void>;
 }
@@ -30,12 +33,14 @@ vi.mock('../../src/listen/listener.ts', () => ({
 	Listener: class implements Fake {
 		turn = 0;
 		pos = 0;
+		from?: number;
 		last = () => {};
 		rested = true;
 		constructor(readonly to: Listening) {
 			stage.made.push(this);
 		}
-		text(_: unknown, pos: number, turn: number) {
+		text(_: unknown, pos: number, turn: number, from?: number) {
+			this.from = from;
 			this.pos = pos;
 			this.turn = turn;
 		}
@@ -80,7 +85,7 @@ vi.mock('../../src/lib/microphone.ts', () => ({
 	},
 }));
 vi.mock('../../src/lib/qari.svelte.ts', () => ({
-	correct: async () => 'never',
+	correct: async (spans: { k: string }[], ready: () => boolean) => stage.correct(spans, ready),
 	overheard: () => false,
 	pauseVoice: () => false,
 	playVoiceSura: (ayat: string[], n: number) => {
@@ -158,7 +163,13 @@ beforeEach(() => {
 	weak.clear();
 	vi.useFakeTimers({ shouldAdvanceTime: true });
 	Object.assign(stage, { made: [], said: [], pushed: 0, qari: async () => 'done' });
-	Object.assign(stage, { loaded: true, load: async () => {}, ahead: 0, played: [] });
+	Object.assign(stage, {
+		loaded: true,
+		load: async () => {},
+		ahead: 0,
+		played: [],
+		correct: async () => 'never',
+	});
 	Object.assign(prefs, { repeat: false, cues: 'silent' });
 });
 
@@ -604,4 +615,63 @@ test('a page with a prompt waits for the reader to say how it went only once it 
 		expect(waiting()).toEqual(clean ? [604] : []);
 	}
 	expect(planning.waiting[0].misses.peeks, 'the prompt is still told of').toBe(1);
+});
+
+test('an ayah passed over: a sound even when sounds are off, and back to it; the sitting is not over before it is said', async () => {
+	const l = await recite(58, 60);
+	const [a, b, c] = ['2:58', '2:59', '2:60'].map(ayahSize);
+	l.to.onHeard([...words(0, a), ...words(a + b, a + b + c)], l.turn);
+	const before = l.turn;
+	l.to.onJudged([{ type: 'skip', i: a, n: b }], l.turn);
+	l.to.onSettled!(before, 999);
+	await settle();
+	expect([voice.phase, voice.k, stage.played.at(-1)]).toEqual(['on', '2:59', 'passed']);
+	expect([l.pos, l.from]).toEqual([a, a]);
+	l.to.onHeard(words(a, a + b), l.turn);
+	l.to.onSettled!(l.turn, a + b);
+	await settle();
+	expect(voice.phase).toBe('done');
+});
+
+test('the qari says how it begins, and they may go on after him', async () => {
+	prefs.cues = 'reciter';
+	const said: unknown[] = [];
+	stage.correct = async (spans, ready) => {
+		if (!ready()) return 'later';
+		said.push(...spans);
+		return 'told';
+	};
+	const l = await recite(58, 60);
+	const [a, b, c] = ['2:58', '2:59', '2:60'].map(ayahSize);
+	l.to.onHeard([...words(0, a), ...words(a + b, a + b + c)], l.turn);
+	l.to.onJudged([{ type: 'skip', i: a, n: b }], l.turn);
+	stage.mic!.hears(0.2, false);
+	for (let i = 0; i < 5; i++) stage.mic!.hears(0.001, false);
+	await settle();
+	expect(said).toEqual([{ k: '2:59', from: 0, to: 2 }]);
+	expect([l.pos, l.from]).toEqual([a, a + 3]);
+});
+
+test('what was missed in the last ayah is corrected before the sitting is over, and Back then goes on', async () => {
+	prefs.cues = 'reciter';
+	let told = (_: string) => {};
+	stage.correct = () => new Promise<string>((ok) => (told = ok));
+	const end = async () => {
+		const l = await recite(58, 58);
+		l.to.onHeard([...words(0, 2), ...words(3, 24)], l.turn);
+		l.to.onJudged([{ type: 'skip', i: 2 }], l.turn);
+		l.to.onSettled!(l.turn, 999);
+		await vi.advanceTimersByTimeAsync(500);
+		expect(voice.phase, 'he is speaking').toBe('on');
+	};
+	await end();
+	told('told');
+	await settle();
+	expect([voice.phase, stage.played.includes('skip')]).toEqual(['done', true]);
+	stage.made.length = 0;
+	await end();
+	voice.back();
+	told('told');
+	await settle();
+	expect(voice.phase).toBe('on');
 });

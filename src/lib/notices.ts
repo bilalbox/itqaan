@@ -1,10 +1,10 @@
 // When a reciter who is not looking is told of a possible slip: by a ping once they are quiet, and, if they asked for it, by a qari
-// who corrects them once the ayah is over. It is told what happens and decides what sounds. The sounds are handed in, so that tests
-// can stand in for them: cues.ts and qari.svelte.ts make them.
+// who corrects them once the ayah is over, or at once where they passed over a part of the text. It is told what happens and decides
+// what sounds. The sounds are handed in, so that tests can stand in for them: cues.ts and qari.svelte.ts make them.
 import type { Cue } from './cues.ts';
 import type { Cues } from './prefs.svelte.ts';
 import type { Span } from './qaris.ts';
-import { before, type Heard, type WordSlip, wordsOf } from './recitation.ts';
+import { type About, before, type Heard, type WordSlip, wordsOf } from './recitation.ts';
 import type { AyahKey, WordId } from './types.ts';
 
 export interface Telling {
@@ -23,8 +23,11 @@ export interface Telling {
 	inQuestion(k: AyahKey, w: number): boolean;
 	/** The reciter was corrected on these, and may say them again. */
 	corrected(spans: Span[]): void;
+	/** They were told how the part they passed over begins, and are to go on from there, or from after these words. */
+	sentBack(opening: Span): void;
 }
 
+const PATIENCE = 40; // blocks of a tenth of a second: who recites on past a part of the text without a breath is told after these
 const AFTER = 400; // ms of quiet after a ping: they are the reciter's
 
 export class Notices {
@@ -35,9 +38,12 @@ export class Notices {
 	#still = new Quiet();
 	/** they are quiet now */
 	#calm = false;
+	/** blocks heard since a part was passed over that they were not told of yet */
+	#untold: number | null = null;
 	/** the reciter has just come to the end of this ayah */
 	#ended: AyahKey | null = null;
 	#correcting = false;
+	#telling: Promise<void> = Promise.resolve();
 	/** goes up when they move on by hand, or listening begins or ends: what was to be corrected before then is forgotten */
 	#round = 0;
 
@@ -55,7 +61,22 @@ export class Notices {
 	/** Listening is over. What was said last is still judged, and pinged about at once; nothing is corrected any more. */
 	over() {
 		this.#listening = false;
+		if (this.#wants() !== 'silent') this.#pings.quiet();
 		this.#forgetCorrections();
+	}
+	/** All that was to be recited has been, and judged: what is still to be told is told now. Settled then. */
+	async last() {
+		if (this.#wants() === 'silent') return;
+		this.#pings.quiet();
+		await this.#telling;
+		const mine = this.#round;
+		const spans = this.#wants() === 'reciter' ? this.#corrections.take(null, this.#open) : [];
+		await this.#tell(
+			spans,
+			AFTER,
+			() => mine === this.#round,
+			(x) => this.#to.corrected(x),
+		);
 	}
 	/** What was heard: possible slips, and words put right. */
 	heard({ asked, right }: Pick<Heard, 'asked' | 'right'>) {
@@ -63,6 +84,7 @@ export class Notices {
 		if (wants === 'silent') return;
 		this.#pings.right(right);
 		for (const x of asked) this.#pings.ask(x);
+		if (asked.some((x) => x.about === 'passed')) this.#untold ??= 0;
 		if (!this.#listening) this.#pings.quiet();
 		else if (wants === 'reciter') for (const x of asked) this.#corrections.ask(x);
 	}
@@ -74,7 +96,10 @@ export class Notices {
 	hears(rms: number, qari: boolean) {
 		const wants = this.#wants();
 		this.#calm = this.#still.hears(rms) && !qari;
-		if (!this.#calm) return;
+		if (this.#untold !== null) this.#untold++;
+		const overdue = !qari && (this.#untold ?? 0) > PATIENCE;
+		if (!this.#calm && !overdue) return;
+		this.#untold = null;
 		this.#pings.quiet();
 		if (wants === 'reciter') void this.#correct();
 	}
@@ -91,6 +116,7 @@ export class Notices {
 
 	#forgetCorrections() {
 		this.#round++;
+		this.#untold = null;
 		this.#corrections.forget();
 		this.#ended = null;
 	}
@@ -101,26 +127,53 @@ export class Notices {
 		if (wants !== 'reciter') this.#corrections.forget();
 		return wants;
 	}
-	/** Corrects what was missed up to the ayah that has ended. Whoever has already gone on is told at the end of the next. */
+	#open = (k: AyahKey, w: number) => this.#to.inQuestion(k, w);
+	/**
+	 * Corrects what was missed. A part of the text passed over is told of at the first breath, or soon without one: they are to go back.
+	 * Words, once the ayah has ended. Whoever has already gone on is told at the end of the next, and then even if they go on again.
+	 */
 	async #correct() {
+		if (this.#correcting) return;
+		const mine = this.#round;
+		const wanted = () => mine === this.#round && this.#to.wants() === 'reciter';
+		const part = this.#corrections.takePart(this.#open);
+		if (part) return this.#tell([part], 0, wanted, () => this.#to.sentBack(part));
+
 		const at = this.#ended;
-		if (this.#correcting || !at || !this.#to.rested()) return;
-		const spans = this.#corrections.take(at, (k, w) => this.#to.inQuestion(k, w));
-		if (!spans.length) return;
+		if (!at) return;
+		// what was known before this ayah need not wait until this one is judged
+		const rested = this.#to.rested();
+		const spans = this.#corrections.take(at, this.#open, !rested);
+		const late = spans.some((x) => this.#corrections.late.has(x));
+		const here = () => this.#ended === at && this.#calm && (!rested || this.#to.rested());
+		await this.#tell(
+			spans,
+			rested ? AFTER : 0,
+			() => wanted() && (late || here()),
+			(x) => {
+				this.#ended = null;
+				this.#to.corrected(x);
+			},
+		);
+	}
+	/** Has the qari say these, ms after the pings, if ready() still. told: what follows, unless they moved on by hand meanwhile. */
+	#tell(spans: Span[], ms: number, ready: () => boolean, told: (spans: Span[]) => void): Promise<void> {
+		if (!spans.length) return Promise.resolve();
 		this.#correcting = true;
 		const mine = this.#round;
-		const here = () => mine === this.#round && this.#ended === at;
-		try {
-			await this.#to.afterPings(AFTER);
-			const ready = () => here() && this.#calm && this.#to.wants() === 'reciter' && this.#to.rested();
-			const how = await this.#to.correct(spans, ready);
-			if (how === 'later' && mine === this.#round) this.#corrections.giveBack(spans);
-			if (how !== 'told' || !here()) return;
-			this.#ended = null;
-			this.#to.corrected(spans);
-		} finally {
-			this.#correcting = false;
-		}
+		const telling = async () => {
+			try {
+				await this.#to.afterPings(ms);
+				const how = await this.#to.correct(spans, ready);
+				if (mine !== this.#round) return;
+				if (how === 'later') this.#corrections.giveBack(spans);
+				if (how === 'told') told(spans);
+			} finally {
+				this.#correcting = false;
+			}
+		};
+		this.#telling = telling();
+		return this.#telling;
 	}
 }
 
@@ -136,9 +189,13 @@ class Quiet {
 	}
 }
 
+type SlipCue = 'skip' | 'swap' | 'passed';
+/** The sound that tells of a slip over words. */
+export const cueOf = (about: About): SlipCue => (about === 'skip' || about === 'passed' ? about : 'swap');
+
 /** The slips to ping about, kept until the reciter is quiet. */
 class Pings {
-	#waiting: { cue: 'skip' | 'swap' | 'right'; words: WordId[] }[] = [];
+	#waiting: { cue: SlipCue | 'right'; words: WordId[] }[] = [];
 	/** told of, and not put right yet */
 	#told = new Map<WordId, WordId[]>();
 	#play: (cues: Cue[]) => void;
@@ -147,7 +204,7 @@ class Pings {
 		this.#play = play;
 	}
 	ask(slip: WordSlip) {
-		this.#waiting.push({ cue: slip.about, words: wordsOf(slip) });
+		this.#waiting.push({ cue: cueOf(slip.about), words: wordsOf(slip) });
 	}
 	/** These have been said as they are. A slip put right before it was told of is not told of at all. */
 	right(words: WordId[]) {
@@ -173,25 +230,41 @@ class Pings {
 	}
 }
 
-/** The slips still to be corrected: each once, at the end of an ayah. What was put right meanwhile, or taken back, is let go. */
+/** The slips still to be corrected, each once. What was put right meanwhile, or taken back, is let go. */
 class Corrections {
 	#waiting: Span[] = [];
+	/** where parts begin that were passed over */
+	#parts: Span[] = [];
+	/** those that could not be told when their time had come */
+	readonly late = new WeakSet<Span>();
 
-	ask({ k, from, to }: WordSlip) {
-		this.#waiting.push({ k, from, to });
+	ask({ k, from, to, about }: WordSlip) {
+		(about === 'passed' ? this.#parts : this.#waiting).push({ k, from, to });
 	}
-	/** Takes those of the ayat up to k, oldest first. */
-	take(k: AyahKey, open: (k: AyahKey, w: number) => boolean): Span[] {
+	/** Takes those of the ayat up to k, or all, oldest first. earlier: only those of ayat before it. */
+	take(k: AyahKey | null, open: (k: AyahKey, w: number) => boolean, earlier = false): Span[] {
 		this.#waiting = this.#waiting.filter((x) => open(x.k, x.from) || open(x.k, x.to));
-		const due = this.#waiting.filter((x) => before(x.k, k) <= 0);
+		const due = this.#waiting.filter(
+			(x) => k === null || (earlier ? before(x.k, k) < 0 : before(x.k, k) <= 0),
+		);
 		this.#waiting = this.#waiting.filter((x) => !due.includes(x));
 		return due.sort((a, b) => before(a.k, b.k) || a.from - b.from);
 	}
+	/** Takes the first part that was passed over: whoever goes back to it comes to the others. */
+	takePart(open: (k: AyahKey, w: number) => boolean): Span | null {
+		const [first] = this.#parts
+			.splice(0)
+			.filter((x) => open(x.k, x.from) || open(x.k, x.to))
+			.sort((a, b) => before(a.k, b.k) || a.from - b.from);
+		return first ?? null;
+	}
 	/** They could not be told now. */
 	giveBack(spans: Span[]) {
+		for (const x of spans) this.late.add(x);
 		this.#waiting.unshift(...spans);
 	}
 	forget() {
 		this.#waiting = [];
+		this.#parts = [];
 	}
 }

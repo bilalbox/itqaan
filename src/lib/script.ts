@@ -32,11 +32,15 @@ export class Script {
 
 	/** is any of these pages one being followed? */
 	follows = (open: number[]) => open.some((p) => this.#pages.includes(p));
-	begun = (i: number) => this.#passage.begun(i);
+	counts = (e: Event) => this.#passage.counts(e);
 	ends = (i: number) => this.#passage.ends(i);
 	find = (k: AyahKey, w: number) => this.#passage.find(k, w);
-	/** where the first word still hidden stands; a gap already asked about is behind the reader */
+	/** where the reader is to go on after passing over a part of the text, if they have not said it since; or -1 */
+	back = () => this.#passage.back();
+	/** where the first word still hidden stands; a gap already asked about is behind the reader, but not a part passed over */
 	next(): number {
+		const back = this.back();
+		if (back >= 0) return back;
 		const i = this.#passage.items.findIndex(
 			(x) => this.#recitation.isHidden(x.k, x.w) && !this.#recitation.slipAt(x.k, x.w),
 		);
@@ -62,7 +66,8 @@ export class Script {
 		const end = this.#pages.at(-1)!;
 		const ahead = word !== undefined && items[word.i].p > end; // a gap may be left behind: go where the reader is
 		const done = now.every(this.#recitation.isShown) && items.some((x) => x.p > end);
-		return { ...slips, turn: ahead ? 'now' : done ? 'soon' : null };
+		const held = this.#recitation.passed() !== null; // they are to go back first
+		return { ...slips, turn: held ? null : ahead ? 'now' : done ? 'soon' : null };
 	}
 	/**
 	 * Reads on, so that the follower keeps running across the turn. Null when there is nothing to do: a turn is already under way,

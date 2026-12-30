@@ -6,7 +6,7 @@ import type { AyahKey, WordId } from './types.ts';
 import type { Mark, Weak } from './weak.svelte.ts';
 
 /** What a slip is about. */
-export type About = 'skip' | 'swap' | 'vowel' | 'letter';
+export type About = 'skip' | 'swap' | 'other' | 'passed' | 'vowel' | 'letter';
 /** A slip that may have been heard, over one word or several in a row. */
 export interface PossibleSlip {
 	readonly k: AyahKey;
@@ -16,16 +16,21 @@ export interface PossibleSlip {
 	readonly about: About;
 	/** a look-alike wording that was heard instead */
 	readonly alt?: string;
+	/** Where a part of the text was passed over: all its words. The slip itself is only over the first few, where it begins. */
+	readonly part?: readonly Spot[];
 	/** how it sounded, and how the ayah has it; heard is null for a letter that was not heard */
 	readonly sound?: { heard: Marked | null; was: Marked };
 }
+/** of a part passed over, how many words are in question */
+const OPENING = 3;
+const isWords = (x: PossibleSlip): x is WordSlip => !x.sound;
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 export const wordsOf = ({ k, from, to }: Pick<PossibleSlip, 'k' | 'from' | 'to'>): WordId[] =>
 	range(from, to).map((w) => id(k, w));
 /** what tells one possible slip from another */
 export const slipId = ({ k, from }: Pick<PossibleSlip, 'k' | 'from'>): WordId => id(k, from);
 /** One about whole words: a notice can be given of it. */
-export type WordSlip = PossibleSlip & { about: 'skip' | 'swap' };
+export type WordSlip = PossibleSlip & { about: 'skip' | 'swap' | 'other' | 'passed' };
 /** What a miss did to the weak words: nothing, something, or the very first mark. */
 export type Missed = ReturnType<Weak['missed']>;
 export interface Spot {
@@ -33,7 +38,8 @@ export interface Spot {
 	w: number;
 }
 /** What was heard: a word, or words in a row that may not have been said as written (of one ayah). */
-export type Report = ({ type: 'word' } & Spot) | { type: 'slip'; words: Spot[]; alt?: string };
+export type Report =
+	({ type: 'word' } & Spot) | { type: 'slip'; about: WordSlip['about']; words: Spot[]; alt?: string };
 export interface Heard {
 	/** how many possible slips are new */
 	slips: number;
@@ -82,6 +88,8 @@ export class Recitation {
 	#before = new WeakMap<PossibleSlip, Map<WordId, { mark: Mark | undefined; tried: boolean }>>();
 	/** missed in this attempt: a second peek at the same word does not count again */
 	#tried = new Set<WordId>();
+	/** open slips the reader has gone back to since they were told */
+	#retried = new Set<WordId>();
 	/** ayat recited from memory to their end, at least once */
 	#recalled = new Map<AyahKey, Recalled>();
 	/** ayat that are to be recited again: until then, reaching their end is not recalling them */
@@ -127,6 +135,18 @@ export class Recitation {
 		return [...each.values()].sort((a, b) => before(a.k, b.k) || a.from - b.from);
 	}
 
+	/**
+	 * Where the reader is to go on: the first word still hidden of a part that was passed over. Null once they have said it, taken it
+	 * back or had it revealed.
+	 */
+	passed(): Spot | null {
+		for (const { part } of this.openSlips()) {
+			const at = part?.find((x) => this.isHidden(x.k, x.w));
+			if (at) return at;
+		}
+		return null;
+	}
+
 	/** Was this ayah recited from memory to its end, and how is that known? Not if it was only revealed, or tapped straight through. */
 	recalled = (k: AyahKey) => this.#recalled.get(k);
 	/** the ayat that were, in mushaf order */
@@ -169,7 +189,7 @@ export class Recitation {
 	hide(ks: AyahKey[]) {
 		for (const k of ks) {
 			this.#shown.delete(k);
-			for (const kept of [this.#said, this.#open, this.#tried])
+			for (const kept of [this.#said, this.#open, this.#tried, this.#retried])
 				for (const x of kept.keys()) if (x.startsWith(`${k}/`)) kept.delete(x);
 		}
 		this.#tell.changed(ks);
@@ -181,6 +201,19 @@ export class Recitation {
 			this.#owed.add(k);
 			this.#recalled.delete(k);
 		}
+	}
+	/** The reader went back to say these words once more: a slip in them counts again, and one that is open is told again. */
+	retry(words: Iterable<Spot>) {
+		const ks = new Set<AyahKey>();
+		for (const { k, w } of words) {
+			const x = id(k, w);
+			ks.add(k);
+			this.#shown.delete(k);
+			this.#said.delete(x);
+			if (this.#open.has(x)) this.#retried.add(x);
+			else this.#tried.delete(x);
+		}
+		this.#tell.changed(ks);
 	}
 	/** They are begun again, and this attempt counts. What was missed before stays so, and a possible slip until it is said right. */
 	again(ks: AyahKey[]) {
@@ -229,6 +262,7 @@ export class Recitation {
 			if (r.type === 'word') {
 				const x = id(r.k, r.w);
 				touched.add(r.k);
+				this.#retried.delete(x);
 				if (this.#open.delete(x)) {
 					out.right.push(x); // went back and said it right: the line goes, the shading stays
 					this.#slipped.delete(x);
@@ -236,16 +270,25 @@ export class Recitation {
 				this.#said.add(x);
 				continue;
 			}
-			// already out, or already asked about: a repeat proves nothing
-			if (r.words.every((s) => !this.isHidden(s.k, s.w) || this.slipAt(s.k, s.w))) continue;
+			if (r.about === 'passed') {
+				const slip = this.#pass(r.words, out);
+				if (slip) {
+					touched.add(slip.k);
+					out.asked.push(slip);
+				}
+				continue;
+			}
+			// already asked about: a repeat proves nothing, unless they have gone back since to say it
+			const asked = this.slipAt(r.words[0].k, r.words[0].w);
+			if (asked && !asked.sound && r.words.some((s) => this.#retried.delete(id(s.k, s.w)))) {
+				if (isWords(asked)) out.asked.push(asked);
+				continue;
+			}
+			// already out: neither does that; but a word taken to have been said may turn out to have been another
+			if (r.words.every((s) => this.slipAt(s.k, s.w) || (r.about !== 'other' && !this.isHidden(s.k, s.w))))
+				continue;
 			const [{ k, w: from }] = r.words;
-			const slip: WordSlip = {
-				k,
-				from,
-				to: from + r.words.length - 1,
-				about: r.alt ? 'swap' : 'skip',
-				alt: r.alt,
-			};
+			const slip: WordSlip = { k, from, to: from + r.words.length - 1, about: r.about, alt: r.alt };
 			touched.add(k);
 			this.#question(slip); // still hidden: the reader may yet remember it
 			const what = this.#miss(k, range(slip.from, slip.to));
@@ -257,12 +300,38 @@ export class Recitation {
 		this.#tell.changed(touched);
 		return out;
 	}
+	/** A part of the text was passed over. Only where it begins is in question: the reader is to say the rest yet. */
+	#pass(words: Spot[], out: Heard): WordSlip | null {
+		const first = words.find((s) => this.isHidden(s.k, s.w));
+		if (!first) return null;
+		// passed over once more: told again, and no further miss
+		const known = this.openSlips().find((x) => x.part?.some((s) => s.k === first.k && s.w === first.w));
+		if (known && isWords(known)) return known;
+		const { k, w: from } = first;
+		const here = words.filter((s) => s.k === k && s.w >= from && s.w < from + OPENING);
+		const slip: WordSlip = { k, from, to: here.at(-1)!.w, about: 'passed', part: words };
+		this.#question(slip);
+		const what = this.#miss(k, range(slip.from, slip.to));
+		out.slips++;
+		out.first ||= what === 'first';
+		return slip;
+	}
 	/** Once the end of an ayah is reached its marked gaps are shown; once all its words are, it is revealed. */
 	#settle(k: AyahKey) {
 		const ws = Array.from({ length: this.#size(k) }, (_, w) => w);
 		if (!ws.length) return;
 		const out = (w: number) => this.isSaid(k, w) || !!this.slipAt(k, w);
-		if (out(ws.length - 1)) for (const w of ws) if (this.slipAt(k, w)) this.#said.add(id(k, w));
+		const end = ws.length - 1;
+		// not where a part was passed over that is still to be said
+		const due = (slip: PossibleSlip) =>
+			!!slip.part &&
+			(this.slipAt(k, end) === slip ||
+				slip.part.some((s) => s.k === k && this.isHidden(k, s.w) && this.slipAt(k, s.w) !== slip));
+		if (out(end))
+			for (const w of ws) {
+				const slip = this.slipAt(k, w);
+				if (slip && !due(slip)) this.#said.add(id(k, w));
+			}
 		if (!ws.every((w) => this.isSaid(k, w))) return;
 		if (!this.isShown(k) && !this.#owed.has(k)) this.#recalled.set(k, 'heard'); // said over a revealed ayah, it may have been read
 		this.#shown.add(k);
@@ -300,6 +369,10 @@ export class Recitation {
 			this.#tried.delete(x);
 		}
 		this.#weak.restore(was);
-		this.#tell.changed([slip.k]);
+		for (const s of slip.part ?? []) this.#said.add(id(s.k, s.w));
+		const ks = new Set([slip.k, ...(slip.part ?? []).map((s) => s.k)]);
+		if (slip.part) for (const k of ks) this.#settle(k);
+		this.#tell.changed(ks);
+		if (slip.part) this.restart(); // they are followed from after it again
 	}
 }

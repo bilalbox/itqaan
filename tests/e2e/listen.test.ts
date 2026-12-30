@@ -458,3 +458,50 @@ base('through a real capture device', async () => {
 	await app.choose('review');
 	await expect(ear, 'the microphone is off when it is opened again').toHaveAttribute('data-ear', '');
 });
+
+// 78:6, 7, 9 and 10, a silence in which the qari may speak, and then 78:8, 9 and 10
+base.describe('an ayah passed over', () => {
+	base.skip(!existsSync('tests/audio/passed.wav'), 'no such recording in tests/audio');
+	const begin = async (prefs: object) => {
+		const app = new App(await browser.newPage());
+		await app.page.goto('/privacy/');
+		await app.page.evaluate(() => localStorage.clear());
+		await akhdar(app.page);
+		await app.microphone('tests/audio/passed.wav');
+		await loudspeaker(app.page);
+		await app.hearTones();
+		await app.open({ lang: 'en', cues: 'reciter', page: 582, ...prefs }, undefined, '78:6');
+		return app;
+	};
+	const heard = (app: App) => app.page.evaluate(() => (window as unknown as { heard: number }).heard);
+	const wait = { timeout: 40_000 };
+
+	base('in murājaʿah the page goes back to it, and the qari says how it begins', async () => {
+		const app = await begin({});
+		await app.choose('review');
+		for (let i = 0; i < 5; i++) await app.plus();
+		await app.listen();
+		await expect.poll(() => app.flags(), wait).toEqual(['78:8/0', '78:8/1']);
+		await expect(app.tip()).toContainText('You passed over part of');
+		await expect.poll(() => heard(app), { timeout: 15_000 }).toBe(1);
+		expect(await app.tones()).toContain('330 330 330');
+		await expect.poll(() => app.flags(), { ...wait, message: 'said after all' }).toEqual([]);
+		expect(await app.pageNumber()).toBe(582);
+		await app.page.close();
+	});
+
+	base('a sitting in Voice mode is over only once it has been said', async () => {
+		const range = { unit: 'sura', from: 78, to: 78, a0: 6, a1: 10 };
+		const app = await begin({ voice: { act: 'drill', ...range, count: 5, len: 5, lenUnit: 'ayah' } });
+		const { page } = app;
+		await app.choose('voice');
+		await page.locator('#voice .v-go').click();
+		await expect(page.locator('#voice .status')).toHaveText('Listening to you', { timeout: 25_000 });
+		await page.evaluate(() => (window as unknown as { play(): void }).play());
+		await expect.poll(() => heard(app), wait).toBe(1);
+		await expect(page.locator('#voice .place')).toContainText('8');
+		await expect(page.locator('#voice .scroll'), 'not over yet').toHaveCount(0);
+		await expect(page.locator('#voice .scroll'), 'and over at last').toHaveCount(1, { timeout: 50_000 });
+		await page.close();
+	});
+});

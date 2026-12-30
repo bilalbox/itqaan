@@ -7,7 +7,7 @@ import { clearControls, showControls } from './controls.ts';
 import { play, rest } from './cues.ts';
 import { mushafIndex, pageData, pageOfAyah } from './data.ts';
 import { wait } from './dom.ts';
-import { ended, getReady, IDLE, Lit, letGo, noticesOf, say, shown, spokenText } from './hearing.ts';
+import { ended, getReady, IDLE, Lit, letGo, loud, noticesOf, say, shown, spokenText } from './hearing.ts';
 import { layVoice, liftVoice } from './home.ts';
 import { num, refOf, t } from './i18n.ts';
 import { ready, quiet as stopMurajaah } from './listen.svelte.ts';
@@ -32,7 +32,7 @@ import {
 	silence as silenceQari,
 	stop as stopQari,
 } from './qari.svelte.ts';
-import type { Qari } from './qaris.ts';
+import type { Qari, Span } from './qaris.ts';
 import {
 	ayahCount,
 	ayatIn,
@@ -162,6 +162,7 @@ class VoiceMode {
 			if (this.tone === 'corrects') this.tone = 'you';
 			return how;
 		},
+		sentBack: (said) => this.#goBack(said),
 	});
 
 	constructor() {
@@ -218,6 +219,7 @@ class VoiceMode {
 		this.#ending = false;
 		this.#heeded = null;
 		this.#recital.drop();
+		this.#notices.moved();
 		void this.#hush();
 		stopQari();
 		endPocket();
@@ -527,7 +529,7 @@ class VoiceMode {
 			const text = await spoken;
 			if (over()) return;
 			const l = this.#hear(this.#mic!);
-			l.text(text, aimed.pos, ++this.#turn);
+			l.text(text, aimed.pos, ++this.#turn, aimed.pos);
 			this.#mic!.follow((x, lag) => this.#listener?.push(x, lag));
 			if (prefs.cues === 'reciter') void keepAhead(prefs.qari, this.k);
 			if (this.tone !== 'you') say('start'); // not after Back: listening went on
@@ -557,16 +559,22 @@ class VoiceMode {
 				if (turn !== this.#turn) return;
 				const out = sitting.heard(events);
 				if (!counts()) return;
-				this.#notices.at(out.endedAyah);
 				mind(out);
 				if (this.#listener !== l) return;
 				if (this.tone === 'quiet' || this.tone === 'repeats') this.tone = 'you';
 				this.#place();
 				if (out.needMore) void this.#readOn(l);
 			},
+			onPlace: (i, turn) => {
+				if (turn === this.#turn && counts()) this.#notices.at(sitting.ends(i));
+			},
 			onJudged: (events) => {
 				const out = sitting.judged(events);
-				if (counts()) mind(out);
+				if (!counts()) return;
+				mind(out);
+				if (!out.asked.some((x) => x.about === 'passed')) return;
+				if (this.#listener === l && !loud()) play(['passed']); // also when sounds are off, as in #repeatOnceQuiet
+				this.#goBack();
 			},
 			onSounds: (xs) => {
 				const out = sitting.sounds(xs.map((x) => ({ k: x.k, w: x.w, ...shown(x) })));
@@ -591,6 +599,14 @@ class VoiceMode {
 		this.#listener = l;
 		return l;
 	}
+	/** The reader passed over a part of the stretch: they are followed from there again. said: how it begins, if the qari has said that. */
+	#goBack(said?: Span) {
+		const { at, from } = this.#sitting.sendBack(said);
+		if (at < 0) return;
+		this.#overAt = null;
+		this.#listener?.seek(at, ++this.#turn, from);
+		this.#place();
+	}
 	/** The page was recited to its end with a prompt: back to its top, without speaking over the reader. */
 	#repeatOnceQuiet(deaf: boolean) {
 		if (this.#overAt === null || !this.#listener || deaf) return;
@@ -600,7 +616,8 @@ class VoiceMode {
 		play(['again']); // also when sounds are off: whoever is not looking would recite on, and not be followed
 		navigator.vibrate?.([60, 80, 60]);
 		this.tone = 'repeats';
-		this.#listener.seek(this.#sitting.repeat(), ++this.#turn);
+		const top = this.#sitting.repeat();
+		this.#listener.seek(top, ++this.#turn, top);
 		this.willRepeat = false;
 		this.#place();
 	}
@@ -625,6 +642,8 @@ class VoiceMode {
 	async #stretchOver() {
 		const step = ++this.#step;
 		this.#complete = true;
+		await this.#notices.last();
+		if (step !== this.#step) return;
 		if (this.#lastStretch) return this.#end('done');
 		this.#opened = false;
 		await this.#letGo();
@@ -660,18 +679,21 @@ class VoiceMode {
 	}
 	back() {
 		if (!this.#listener) return;
+		this.#step++; // also if the stretch was over, and the qari was saying what was missed
+		this.#complete = false;
 		this.#interrupt();
 		this.tone = 'you';
 		const { k, w, pos } = this.#sitting.back();
 		this.willRepeat = this.#sitting.willRepeat;
 		this.#overAt = null;
 		if (pos === null) return void this.#follow({ k, w });
-		this.#listener.seek(pos, ++this.#turn);
+		this.#listener.seek(pos, ++this.#turn, pos);
 		this.#place();
 	}
 	again() {
 		if (!this.#ready) return;
 		this.#interrupt();
+		this.#sitting.restart();
 		void this.#follow();
 	}
 	/** Judges the take still open, then goes to the next question. */

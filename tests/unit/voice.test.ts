@@ -231,3 +231,32 @@ test('a prompt for the first word of a page is about that page, and going back b
 	sitting.prompt();
 	expect([sitting.back().k, sitting.willRepeat]).toEqual(['2:61', false]);
 });
+
+test('a stretch is not over while an ayah of it was passed over, and is once that is said', async () => {
+	const { sitting } = setup();
+	await sitting.aim(['2:58', '2:59', '2:60']);
+	const [a, b, c] = ['2:58', '2:59', '2:60'].map(size);
+	sitting.heard([...words(0, a), ...words(a + b, a + b + c)]);
+	const out = sitting.judged([{ type: 'skip', i: a, n: b }]);
+	expect(out.asked).toMatchObject([{ k: '2:59', about: 'passed' }]);
+	expect(sitting.finishedBy(a + b + c)).toBe(false);
+	expect(sitting.sendBack()).toEqual({ at: a, from: a });
+	expect(sitting.place).toEqual({ k: '2:59', w: 0, ayahIndex: 1 });
+	// the qari says how it begins, and they go on after him
+	expect(sitting.sendBack({ k: '2:59', from: 0, to: 2 })).toEqual({ at: a, from: a + 3 });
+	sitting.heard(words(a + 3, a + b));
+	expect(sitting.finishedBy(a + b - 1), 'an earlier take').toBe(false);
+	expect(sitting.finishedBy(a + b)).toBe(true);
+	expect(sitting.openSlips().map((s) => slipId(s.slip))).toEqual(['2:59/0']);
+});
+
+test('after Back, a word left out the second time is noticed', async () => {
+	const { sitting } = setup();
+	await sitting.aim(['2:59', '2:60']);
+	sitting.heard(words(0, 6));
+	sitting.back();
+	sitting.heard([...words(0, 2), ...words(3, 6)]);
+	expect(sitting.judged([{ type: 'skip', i: 2 }]).asked).toMatchObject([
+		{ k: '2:59', from: 2, about: 'skip' },
+	]);
+});

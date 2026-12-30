@@ -28,12 +28,16 @@ What is recited from one stop to the next, looked at as a whole once it has ende
 Something the app heard that may be a mistake, put to the reciter as a question.
 _Avoid_: error, mistake, check, flag
 
+**Passed over**:
+A possible slip over a part of the text: a whole ayah or more, or more than three words in a row. Only its first words are in question. The reciter is sent back to it, and neither a page nor a sitting is over before it has been said.
+_Avoid_: skipped, jump
+
 **Ping**:
 A sound that tells of a possible slip over whole words. It waits until the reciter is quiet.
 _Avoid_: alarm, error sound
 
 **Correction**:
-A qari saying a word that was left out or swapped, with the words leading into it, once the ayah is over and the reciter is quiet.
+A qari saying a word that was left out or swapped, with the words leading into it, once the ayah is over and the reciter is quiet, or at the end of a sitting. Of a part passed over he says how it begins, at the next breath or within a few seconds.
 
 **Notice**:
 What the reciter is told by sound about a possible slip: a ping or a correction.

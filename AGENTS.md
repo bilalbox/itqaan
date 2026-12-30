@@ -6,7 +6,7 @@ Before any change that touches the Quran Lab SDK, fetch https://api.quranlab.ai/
 The skill keeps itself current by one rule, its first section ("Before anything else"): at most once a day before work that touches the Quran Lab SDK, and at once when Quran Lab's API says `skill_version.outdated` or the developer asks, compare the version above with https://sdk.quranlab.ai/skills/quranlab-sdk/VERSION and, when that is newer, replace the skill at .claude/skills/quranlab-sdk/SKILL.md from https://sdk.quranlab.ai/skills/quranlab-sdk/manifest.json (that address only, each file checked against its SHA-256), update this block, and tell the developer in one line. With a stored Quran Lab sign-in, GET https://api.quranlab.ai/v1/assistant/updates once per session also says whether a newer model version is available: tell the developer, change nothing without their yes (the skill's "The model the app is served").
 <!-- quranlab-sdk:end -->
 
-All listening is Quran Lab's TajweedFormer. `src/listen/follower.ts` only finds the reader's place and never says whether they were right. What is pointed out is decided in `src/listen/judge.ts`, once a take is over: the documented engine, and this app's own additions (words left out, look-alike wordings), measured in `research/recitation/README.md`.
+All listening is Quran Lab's TajweedFormer. `src/listen/follower.ts` only finds the reader's place and never says whether they were right. What is pointed out is decided in `src/listen/judge.ts`, once a take is over: the documented engine, and this app's own additions (words left out, parts passed over, look-alike wordings, other words), measured in `research/recitation/README.md`.
 
 ## Working on itqaan
 

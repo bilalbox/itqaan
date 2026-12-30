@@ -112,12 +112,14 @@ export function noticesOf(o: {
 	listener(): Listener | null;
 	find(k: AyahKey, w: number): number;
 	correct: Telling['correct'];
+	sentBack: Telling['sentBack'];
 }): Notices {
 	return new Notices({
 		wants: () => prefs.cues,
 		ping: play,
 		afterPings: (ms) => wait(ringing() + ms),
 		correct: o.correct,
+		sentBack: o.sentBack,
 		silence,
 		rested: () => !!o.listener()?.rested,
 		inQuestion(k, w) {

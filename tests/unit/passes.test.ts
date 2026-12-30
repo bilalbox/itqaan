@@ -45,7 +45,11 @@ function begin() {
 	};
 	return { r, say, byHand, passes: () => passesIn(r, idx) };
 }
-const slip = (k: string, ...ws: number[]): Report => ({ type: 'slip', words: ws.map((w) => ({ k, w })) });
+const slip = (k: string, ...ws: number[]): Report => ({
+	type: 'slip',
+	about: 'skip',
+	words: ws.map((w) => ({ k, w })),
+});
 const word = (k: string, w: number): Report => ({ type: 'word', k, w });
 
 test('a page counts once every ayah of it was recited, heard or by hand', () => {

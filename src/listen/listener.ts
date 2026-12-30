@@ -4,7 +4,7 @@
 // tests can stand in for them.
 import type { Head } from './feedback.ts';
 import { Follower, FRAME, type Heard, type Swap, type Word } from './follower.ts';
-import type { Slip } from './judge.ts';
+import { isPart, type Least, type Slip } from './judge.ts';
 import type { Expected } from './swaps.ts';
 
 interface Outputs {
@@ -26,6 +26,8 @@ export interface Take {
 	swaps: Swap[];
 	/** the word it should begin with, when the reader is going on from the take before */
 	from?: number;
+	/** they were only pointed there, or were not listened to for a while: less than this missing at its beginning is no slip */
+	least?: Least;
 	/** the reader stopped by themselves, and was not cut off */
 	paused?: boolean;
 	/** something else was said after the last word heard */
@@ -41,8 +43,10 @@ export interface Text {
 /** What the page is told. Words count from the start of the text. */
 export type Event =
 	| { type: 'word'; i: number }
-	| { type: 'skip'; i: number }
-	| { type: 'swap'; i: number; n: number; alt: string };
+	/** n: a part of the text was passed over, and is so many words long */
+	| { type: 'skip'; i: number; n?: number }
+	/** without alt: another word, and it is not known which */
+	| { type: 'swap'; i: number; n: number; alt?: string };
 /** A letter or a vowel that sounded otherwise. */
 export interface Sound {
 	k: string;
@@ -62,6 +66,8 @@ export interface Listening {
 	judge(take: Take): Promise<Slip[]>;
 	/** While the reader recites. turn: which pointing (text or seek) this answers. */
 	onHeard(events: Event[], turn: number): void;
+	/** The last word they are past, whether it was said as it is or otherwise. */
+	onPlace?(i: number, turn: number): void;
 	/** Once a take is over: what was left out or said otherwise, and words that were missed while following. turn: of the text. */
 	onJudged(events: Event[], turn: number): void;
 	onSounds(sounds: Sound[]): void;
@@ -97,8 +103,9 @@ interface Open {
 	n: number;
 	paused: boolean;
 	stray: boolean;
-	/** the word it should begin with, if it goes on from the take before */
+	/** the word it should begin with, if it goes on from the take before, or if the reader was pointed there */
 	from?: number;
+	least?: Least;
 	/** how far the sound was behind the clock when it began */
 	lag: number;
 	over: boolean;
@@ -127,12 +134,12 @@ export class Listener {
 	constructor(to: Listening) {
 		this.#to = to;
 	}
-	/** Follows another text, from word pos. */
-	text(text: Text, pos: number, turn: number) {
+	/** Follows another text, from word pos. from: see seek. */
+	text(text: Text, pos: number, turn: number, from?: number) {
 		this.#text = { words: [...text.words], swaps: [...text.swaps], page: [...text.page] };
 		this.#follower = new Follower(text.words, text.swaps);
 		this.#textTurn = turn;
-		this.seek(pos, turn);
+		this.seek(pos, turn, from);
 	}
 	more(text: Text) {
 		const at = this.#text.words.length;
@@ -148,19 +155,25 @@ export class Listener {
 	/** The reader was corrected on these words, and may say them again or go on. */
 	recall(spans: [from: number, to: number][]) {
 		this.#follower.recall(spans);
-		// what they said meanwhile was not listened to: that it was not heard is no slip
-		if (this.#take) this.#take.from = undefined;
+		// what they said meanwhile was not listened to: that a few words were not heard is no slip
+		if (this.#take) this.#take.least = 'ayah';
 	}
-	/** The reader moved on by hand: what was being said no longer counts. */
-	seek(pos: number, turn: number) {
+	/**
+	 * The reader moved on by hand, or was sent back: what was being said no longer counts. from: the word they are to go on from; if they
+	 * pass over a part of the text after it, they are told. Without it they may begin wherever they like.
+	 */
+	seek(pos: number, turn: number, from?: number) {
 		this.#turn = turn;
 		this.#follower.seek(pos, 0);
 		this.#saidIn.clear();
 		const old = this.#take;
-		this.#next(async () => {
-			if (old && !old.over) await this.#drop(old);
-			return [];
-		}, pos);
+		this.#next(
+			async () => {
+				if (old && !old.over) await this.#drop(old);
+				return [];
+			},
+			{ from },
+		);
 	}
 	/** lag: how far the sound is behind the clock, in ms */
 	push(x: Float32Array, lag = 0) {
@@ -212,14 +225,19 @@ export class Listener {
 		await take.session.cancel().catch(() => {});
 	}
 	/** Ends the take that is open, as `end` says, then opens the next with the audio `end` leaves for it. */
-	#next(end: () => Promise<Float32Array[]>, pos?: number) {
+	#next(end: () => Promise<Float32Array[]>, pointed?: { from?: number }) {
 		this.#busy = this.#busy.then(async () => {
 			try {
 				const rest = await end();
 				if (this.#stopped) return;
 				if (this.#take && !this.#take.over) await this.#drop(this.#take);
-				const goesOn = pos === undefined && !!this.#take?.heard.length;
-				if (pos === undefined) this.#follower.again(0);
+				const last = this.#take;
+				if (!pointed) this.#follower.again(0);
+				let [from, least]: [number | undefined, Least | undefined] = [pointed?.from, 'part'];
+				if (!pointed && last)
+					[from, least] = last.heard.length
+						? [this.#follower.pos, undefined]
+						: [last.from, last.least ?? 'part'];
 				const take: Open = {
 					session: this.#to.open(),
 					audio: [],
@@ -230,7 +248,8 @@ export class Listener {
 					n: ++this.#takes,
 					paused: false,
 					stray: false,
-					from: goesOn ? this.#follower.pos : undefined,
+					from,
+					least,
 					lag: this.#lag(),
 					over: false,
 				};
@@ -262,6 +281,8 @@ export class Listener {
 		for (const h of heard) if (h.type === 'word') this.#saidIn.set(h.i, take.n);
 		const events = heard.flatMap((h): Event[] => (h.type === 'word' ? [{ type: 'word', i: h.i }] : []));
 		if (events.length) this.#to.onHeard(events, this.#turn);
+		const last = heard.at(-1)!;
+		this.#to.onPlace?.(last.i + (last.type === 'swap' ? last.n - 1 : 0), this.#turn);
 	}
 	/** Has the reader stopped at the end of an ayah, or paused inside one? Then the take ends. */
 	#end(take: Open) {
@@ -374,6 +395,7 @@ export class Listener {
 			words: words.slice(lo, hi + 1),
 			swaps: near.map((n) => ({ ...swaps[n], i: swaps[n].i - lo })),
 			from: take.from === undefined ? undefined : take.from - lo,
+			least: take.least,
 			paused: take.paused,
 			stray: take.stray,
 		};
@@ -383,14 +405,14 @@ export class Listener {
 				// said again in a later take, before this answer came: that take tells how it was
 				const since = (i: number) => (this.#saidIn.get(i + lo) ?? 0) > take.n;
 				const slips = found.filter((s) => {
-					const n = s.type === 'swap' ? s.n : 1;
+					const n = s.type === 'sound' ? 1 : (s.n ?? 1);
 					return !Array.from({ length: n }, (_, d) => since(s.i + d)).every(Boolean);
 				});
 				const events: Event[] = [];
 				const known = new Set(heard.flatMap((x) => (x.type === 'word' ? [x.i] : [])));
 				for (const s of found) {
 					if (s.type === 'sound') continue;
-					for (let d = 0; d < (s.type === 'swap' ? s.n : 1); d++) known.add(s.i + d);
+					for (let d = 0; d < (s.n ?? 1); d++) known.add(s.i + d);
 					if (slips.includes(s)) events.push({ ...s, i: s.i + lo });
 				}
 				// passed over while following, but the whole take says they were there
@@ -405,7 +427,10 @@ export class Listener {
 					if (x.type === 'swap') passed(x.i, x.i + x.n);
 					const y = heard[n - 1];
 					const end = y ? y.i + (y.type === 'swap' ? y.n : 1) : (part.from ?? x.i);
-					if (x.i > end && x.i - end <= 3) passed(end, x.i);
+					if (x.i <= end || (!n && part.least)) return;
+					// a part of the text that is there only here and there was left as it is
+					const some = isPart(part.words, end, x.i) && heard.some((y) => y.i >= end && y.i < x.i);
+					if (!some) passed(end, x.i);
 				});
 				if (events.length)
 					this.#to.onJudged(

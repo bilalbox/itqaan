@@ -53,13 +53,22 @@ export class Passage {
 		const { k } = this.items[i];
 		return this.items.some((x, n) => n >= from && x.k === k && !this.#recitation.isHidden(k, x.w));
 	}
+	/** Is this still about what is being recited? Of a part passed over, the reader has begun what comes after it. */
+	counts = (e: Event, from = 0): boolean =>
+		this.begun(e.type === 'skip' && e.n ? Math.min(e.i + e.n, this.items.length - 1) : e.i, from);
+	/** where the reader is to go on, if they have passed over a part and not said it since; or -1 */
+	back(): number {
+		const at = this.#recitation.passed();
+		return at ? this.find(at.k, at.w) : -1;
+	}
 	/** What was heard, as the recitation is told of it. */
 	reports(events: Event[]): Report[] {
 		const spot = ({ k, w }: Item): Spot => ({ k, w });
 		return events.map((e): Report => {
 			if (e.type === 'word') return { type: 'word', ...spot(this.items[e.i]) };
-			if (e.type === 'skip') return { type: 'slip', words: [spot(this.items[e.i])] };
-			return { type: 'slip', words: this.items.slice(e.i, e.i + e.n).map(spot), alt: e.alt };
+			const words = this.items.slice(e.i, e.i + (e.n ?? 1)).map(spot);
+			if (e.type === 'skip') return { type: 'slip', about: e.n ? 'passed' : 'skip', words };
+			return { type: 'slip', about: e.alt ? 'swap' : 'other', words, alt: e.alt };
 		});
 	}
 }

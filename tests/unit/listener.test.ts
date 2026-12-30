@@ -354,6 +354,54 @@ test('who goes on while being corrected is not said to have left out what was no
 	expect(log.judged.filter((e) => e.type !== 'word')).toEqual([]);
 });
 
+test('an ayah passed over, or many words of one, is told of as one part', async () => {
+	// three ayat of five words
+	const three = Array.from({ length: 15 }, (_, i) => word(2 + i, 17 + (i % 12), i % 5 === 0));
+	const at = three.map((w, i) => ({ t: `${i}`, a: w.a, k: `2:${1 + Math.floor(i / 5)}` }));
+	const says = (...is: number[]) =>
+		is.flatMap((i) => units(i % 5 === 4 ? three[i].say.end : three[i].say.mid));
+	const start = (from?: number) => {
+		const x = begin();
+		x.listener.text({ words: three, swaps: [], page: at }, 0, 1, from);
+		return x;
+	};
+	const skips = (x: ReturnType<typeof begin>) => x.log.judged.filter((e) => e.type !== 'word');
+	const first = [0, 1, 2, 3, 4];
+	const last = [10, 11, 12, 13, 14];
+	const stopped = start();
+	await stopped.recite([...quiet(10), ...says(...first), ...quiet(20), ...says(...last), ...quiet(20)]);
+	expect(skips(stopped)).toEqual([{ type: 'skip', i: 5, n: 5 }]);
+	const joined = start();
+	await joined.recite([...quiet(10), ...says(...first, ...last), ...quiet(20)]);
+	expect(skips(joined)).toEqual([{ type: 'skip', i: 5, n: 5 }]);
+	const inside = start();
+	await inside.recite([...quiet(10), ...says(0, 1, 7, 8, 9), ...quiet(20)]);
+	expect(skips(inside)).toEqual([{ type: 'skip', i: 2, n: 5 }]);
+	// sent back, and going on elsewhere all the same
+	const sent = start();
+	await sent.recite([...quiet(10), ...says(...first), ...quiet(20)]);
+	sent.listener.seek(5, 2, 5);
+	await sent.recite([...quiet(10), ...says(...last), ...quiet(20)]);
+	expect(skips(sent)).toEqual([{ type: 'skip', i: 5, n: 5 }]);
+	// at the start of a stretch: a word or two late is no slip, an ayah is; and with no place to begin, nothing is
+	for (const [from, said, told] of [
+		[0, [2, 3, 4], 0],
+		[0, last, 1],
+		[undefined, last, 0],
+	] as const) {
+		const x = start(from);
+		await x.recite([...quiet(10), ...says(...said), ...quiet(20)]);
+		expect(skips(x)).toHaveLength(told);
+	}
+}, 20_000);
+
+test('a word that was another altogether is told of, whether it was followed as this one or not', async () => {
+	const x = begin();
+	await x.recite([...quiet(10), ...say(0, 1), ...units([20, I, 21, 33]), ...say(3, 4), ...quiet(20)]);
+	expect(x.log.judged).toEqual([{ type: 'swap', i: 2, n: 1 }]);
+	expect(x.log.sounds, 'and not letter by letter').toEqual([]);
+});
+
 test('turning the listening off still looks at what was said', async () => {
 	const x = begin();
 	await x.recite([...quiet(10), ...say(0, 1, 3)]);

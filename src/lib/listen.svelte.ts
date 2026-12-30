@@ -4,7 +4,7 @@
 import { type Event, Listener, type Sound } from '../listen/listener.ts';
 import { canListen, judgeTake, openModel, openSession } from '../listen/model.svelte.ts';
 import { rest } from './cues.ts';
-import { ayatOf, pageData } from './data.ts';
+import { ayatOf, pageData, pageOfAyah } from './data.ts';
 import { wait } from './dom.ts';
 import { ended, getReady, IDLE, Lit, letGo, noticesOf, say, shown, spokenText } from './hearing.ts';
 import { refOf, t } from './i18n.ts';
@@ -14,6 +14,7 @@ import { goPage, isNext, open } from './pager.ts';
 import { begin, end } from './pocket.ts';
 import { prefs } from './prefs.svelte.ts';
 import { correct, stop as hush, overheard } from './qari.svelte.ts';
+import type { Span } from './qaris.ts';
 import type { Recitation, Heard as Slips } from './recitation.ts';
 import { reciting } from './reciting.ts';
 import { keepAhead } from './recordings.ts';
@@ -46,6 +47,7 @@ const notices = noticesOf({
 	listener: () => (aiming ? null : listener),
 	find: (k, w) => script.find(k, w),
 	correct,
+	sentBack: goBack,
 });
 /** Keeps what may be needed for a correction on these pages. */
 const ahead = (p: number) => {
@@ -58,7 +60,26 @@ export function ready() {
 
 /** Points the follower at the first word still hidden, after a reveal or a hide. */
 export function seek() {
-	if (ear.on === 'on' && !aiming) listener?.seek(script.next(), ++round);
+	if (ear.on === 'on' && !aiming) listener?.seek(script.next(), ++round, from());
+}
+/** Where a reader who was sent back is to go on: if they do not, they are told again. Others may begin where they like. */
+const from = () => (script.back() < 0 ? undefined : script.back());
+/**
+ * The reader passed over a part of the text: back to it, and they are followed from there. said: how it begins, if the qari has just
+ * said that: they may say it too, or go on after it.
+ */
+function goBack(said?: Span) {
+	const back = said ? { k: said.k, w: said.from } : reciting.now.passed();
+	if (!back || ear.on !== 'on') return;
+	if (said) reciting.now.uncover(said.k, said.from);
+	const p = pageOfAyah(back.k);
+	if (!open().includes(p))
+		goPage(p); // once it is at rest the follower is given its text
+	else if (!aiming) {
+		const at = script.find(back.k, back.w);
+		listener?.seek(at, ++round, said ? script.find(said.k, said.to) + 1 : at);
+	}
+	showTip(t().passedOver(refOf(back.k)), 6000);
 }
 /** Gives the follower the text of the pages on screen. */
 async function aim() {
@@ -74,7 +95,7 @@ async function aim() {
 	aiming = false;
 	if (ear.on !== 'on') return;
 	textRound = ++round;
-	listener?.text(text, script.next(), round);
+	listener?.text(text, script.next(), round, from());
 }
 onRest(() => {
 	if (ear.on === 'on' && !script.follows(open())) void aim().catch(lost);
@@ -147,16 +168,13 @@ export async function listen() {
 			onHeard: (events, turn) => {
 				recited = performance.now();
 				if (turn !== round || aiming) return;
-				const last = events.at(-1);
-				if (last && goesOn(followed)) notices.at(followed.script.ends(last.i));
 				heard(followed, events);
 			},
+			onPlace: (i, turn) => {
+				if (turn === round && !aiming && goesOn(followed)) notices.at(followed.script.ends(i));
+			},
 			onJudged: (events, turn) => {
-				if (turn === textRound && !aiming)
-					heard(
-						followed,
-						events.filter((e) => followed.script.begun(e.i)),
-					);
+				if (turn === textRound && !aiming) heard(followed, events.filter(followed.script.counts));
 			},
 			onSounds: (xs) => sounds(followed, xs),
 			onLate: () => showTip(t().late, 5000),
@@ -217,7 +235,8 @@ function heard(x: Followed, events: Event[]) {
 	if (!goesOn(x)) return;
 	hideTip();
 	mind(out);
-	if (out.turn) void onward(out.turn);
+	if (out.asked.some((x) => x.about === 'passed')) goBack();
+	else if (out.turn) void onward(out.turn);
 }
 /** on the way to a page further off */
 let leaving = false;
@@ -239,7 +258,8 @@ async function onward(when: 'soon' | 'now') {
 			return;
 		}
 	}
-	const x = await script.onward(when, from, () => go === mine && from.includes(prefs.page));
+	const still = () => go === mine && from.includes(prefs.page) && script.back() < 0;
+	const x = await script.onward(when, from, still);
 	if (!x) return;
 	const asked = aimed;
 	let text: Awaited<ReturnType<typeof spokenText>>;

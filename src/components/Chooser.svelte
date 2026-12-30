@@ -3,6 +3,7 @@ import { play } from '../lib/cues.ts';
 import { by, ref, t } from '../lib/i18n.ts';
 import { noWaqf, plain } from '../lib/lookalikes.ts';
 import { chooser, dismiss } from '../lib/menu.svelte.ts';
+import { cueOf } from '../lib/notices.ts';
 import { prefs } from '../lib/prefs.svelte.ts';
 import { playFrom, playWords } from '../lib/qari.svelte.ts';
 import type { PossibleSlip } from '../lib/recitation.ts';
@@ -48,6 +49,8 @@ function hear({ k, from, to }: PossibleSlip) {
 					{t().heardAs} {@render marked(c.sound.heard)}{t().here} {@render marked(c.sound.was)}
 				{:else if c.alt}
 					{t().heardAs} <b lang="ar">{noWaqf(c.alt)}</b>{t().here} <b lang="ar">{noWaqf(m.here)}</b>
+				{:else if what === 'passed'}
+					{t().goOnFrom} <b lang="ar">{noWaqf(m.here)}</b>
 				{:else}
 					{t().unheard} <b lang="ar">{noWaqf(m.here)}</b>
 				{/if}
@@ -55,7 +58,7 @@ function hear({ k, from, to }: PossibleSlip) {
 			<button class="opt do" data-r="fine" onclick={takeBack}>{t().fine}</button>
 			<button class="opt do" data-r="qari" onclick={() => hear(c)}>{t().playWords}</button>
 			{#if m.rule}<button class="opt do" data-r="rule" onclick={showRule}>{t().rule}</button>{/if}
-			{#if what === 'skip' || what === 'swap'}<button class="opt do" data-r="ping" onclick={() => play([what])}>{t().ping}</button>{/if}
+			{#if !c.sound}<button class="opt do" data-r="ping" onclick={() => play([cueOf(what)])}>{t().ping}</button>{/if}
 		{/if}
 	</div>
 {/if}

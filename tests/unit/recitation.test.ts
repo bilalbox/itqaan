@@ -32,7 +32,12 @@ function begin() {
 	};
 }
 const word = (w: number, k = '2:1'): Report => ({ type: 'word', k, w });
-const slip = (w: number, alt?: string): Report => ({ type: 'slip', words: [{ k: '2:1', w }], alt });
+const slip = (w: number, alt?: string): Report => ({
+	type: 'slip',
+	about: alt ? 'swap' : 'skip',
+	words: [{ k: '2:1', w }],
+	alt,
+});
 
 test('ayat sort as the mushaf does', () => {
 	expect(['10:1', '2:10', '2:9'].sort(before)).toEqual(['2:9', '2:10', '10:1']);
@@ -118,7 +123,7 @@ test('a marked gap is shown when it is tapped, when it is taken back, or when th
 test('what a slip is about, and a swap over two words shown together', () => {
 	const x = begin();
 	const words = [0, 1].map((w) => ({ k: '2:1', w }));
-	expect(x.r.heard([{ type: 'slip', words, alt: 'other' }]).asked).toEqual([
+	expect(x.r.heard([{ type: 'slip', about: 'swap', words, alt: 'other' }]).asked).toEqual([
 		{ k: '2:1', from: 0, to: 1, about: 'swap', alt: 'other' },
 	]);
 	expect(x.r.slipAt('2:1', 0)?.about).toBe('swap');
@@ -175,6 +180,7 @@ test('openSlips lists each open possible slip once in mushaf order, and updates 
 	x.r.heard([
 		{
 			type: 'slip',
+			about: 'swap',
 			words: [
 				{ k: '2:2', w: 0 },
 				{ k: '2:2', w: 1 },
@@ -233,4 +239,63 @@ test('an ayah is begun once any of it is out or in question, and no more once it
 	r.reveal(['2:1']);
 	expect(r.isBegun('2:1')).toBe(true);
 	expect(r.recalled('2:1'), 'shown, not known').toBeUndefined();
+});
+
+const part = (...words: [string, number][]): Report => ({
+	type: 'slip',
+	about: 'passed',
+	words: words.map(([k, w]) => ({ k, w })),
+});
+const ayah = (k: string) => [0, 1, 2].map((w) => word(w, k));
+const whole = (k: string): [string, number][] => [0, 1, 2].map((w) => [k, w]);
+
+test('two ayat passed over: one question, where they begin, and the way back until both are said', () => {
+	const x = begin();
+	x.r.heard([...ayah('2:1'), ...ayah('2:4')]);
+	const out = x.r.heard([part(...whole('2:2'), ...whole('2:3'))]);
+	expect(out.asked.map(({ k, from, to, about }) => [k, from, to, about])).toEqual([['2:2', 0, 2, 'passed']]);
+	expect(x.r.passed()).toEqual({ k: '2:2', w: 0 });
+	expect([x.level('2:2/0'), x.level('2:3/0')], 'only its beginning was missed').toEqual([1, 0]);
+	// passed over again: told again, and no further miss
+	expect(x.r.heard([part(...whole('2:2'), ...whole('2:3'))])).toMatchObject({
+		slips: 0,
+		asked: [{ k: '2:2' }],
+	});
+	expect(x.level('2:2/0')).toBe(1);
+	x.r.heard(ayah('2:2'));
+	expect(x.r.openSlips()).toEqual([]);
+	expect(x.r.heard([part(...whole('2:3'))]).slips, 'the rest of it is a part of its own').toBe(1);
+	x.r.heard(ayah('2:3'));
+	expect([x.r.passed(), x.r.isShown('2:3')]).toEqual([null, true]);
+	expect(x.r.heard([part(...whole('2:4'))]).asked, 'what has been said is not passed over').toEqual([]);
+});
+test('a part passed over inside an ayah stays hidden at its end, and is shown once the rest was said after the qari', () => {
+	const weak = new Weak();
+	weak.clear();
+	const r = new Recitation(weak, () => 9);
+	const say = (...ws: number[]) => r.heard(ws.map((w) => word(w)));
+	say(0, 1, 7, 8);
+	r.heard([part(...[2, 3, 4, 5, 6].map((w): [string, number] => ['2:1', w]))]);
+	expect([2, 6].map((w) => r.isHidden('2:1', w))).toEqual([true, true]);
+	say(5, 6); // he has said the first three
+	expect([r.passed(), r.isShown('2:1')]).toEqual([null, true]);
+	expect(r.openSlips(), 'they were still missed').toHaveLength(1);
+});
+test('a part said right after all is shown, and they are followed after it', () => {
+	const x = begin();
+	x.r.heard([...ayah('2:1'), ...ayah('2:3'), part(...whole('2:2'))]);
+	x.r.takeBack(x.r.slipAt('2:2', 0)!);
+	expect([x.r.isShown('2:2'), x.r.passed(), x.level('2:2/0'), x.moves()]).toEqual([true, null, 0, 1]);
+});
+test('a word taken as said that was another is questioned; gone back to, a slip counts and is told again', () => {
+	const x = begin();
+	const other: Report = { type: 'slip', about: 'other', words: [{ k: '2:1', w: 1 }] };
+	x.r.heard(ayah('2:1'));
+	expect(x.r.heard([other]).asked).toMatchObject([{ about: 'other', from: 1 }]);
+	expect(x.r.heard([other]).asked, 'once').toEqual([]);
+	x.r.retry([0, 1, 2].map((w) => ({ k: '2:1', w })));
+	expect(x.r.heard([slip(1), slip(2)]).asked.map((s) => s.from)).toEqual([1, 2]);
+	expect(x.r.heard([slip(1), slip(2)]).asked).toEqual([]);
+	x.r.retry([{ k: '2:1', w: 1 }]);
+	expect(x.r.heard([word(1)]).right).toEqual(['2:1/1']);
 });

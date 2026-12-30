@@ -114,3 +114,19 @@ test('where an ayah ends, and where a word stands', async () => {
 	]);
 	expect([script.find('2:59', 0), script.find('3:1', 0)]).toEqual([n, -1]);
 });
+
+test('an ayah passed over: they are pointed back to it, and no page turns until it is said', async () => {
+	const { script } = begin();
+	await script.aim([9]);
+	const n = pages.get(9)!.v['2:58'].w.length;
+	const m = pages.get(9)!.v['2:59'].w.length;
+	const all = count(9);
+	script.heard([...words(0, n), ...words(n + m, all)], () => ayahs(9));
+	const gap: Event = { type: 'skip', i: n, n: m };
+	expect(script.counts(gap), 'though nothing of that ayah was said').toBe(true);
+	expect(script.heard([gap], () => ayahs(9)).asked).toMatchObject([{ k: '2:59', from: 0, about: 'passed' }]);
+	expect([script.back(), script.next()]).toEqual([n, n]);
+	expect(script.heard(words(all, all + 3), () => ayahs(9)).turn, 'they go on regardless').toBeNull();
+	expect(script.heard(words(n, n + m), () => ayahs(9)).turn).toBe('soon');
+	expect(script.back()).toBe(-1);
+});

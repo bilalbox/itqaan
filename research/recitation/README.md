@@ -207,6 +207,38 @@ An ayah played from a file of its own ends in digital silence, some 0.18 s for a
 
 Not measured: Saber's word starts against a person's ear or the model.
 
+## Ayat passed over, and words that were others altogether (2026-12-30)
+
+Until now a gap of more than three words was never told of, and a word said in place of another only if it was a known look-alike. Both are now decided in `judge.ts`, on whole takes. Scripts in `passed/`: `takes.mjs` runs the app's own listener with the real model over spliced recordings and keeps each take, `judge.mjs` judges those again. `clips.py` fetches the ordinary readers.
+
+- **A part passed over** (a whole ayah or more, or more than three words): the take has to be likelier without it than with it, by the margin that a word left out has (6 nats).
+- **Another word**: the engine, at its strict set, flags half of the word's places or more. If the follower did not hear the word either, that is enough. If it did, two places are needed, and the take has to be 10 nats likelier with what the engine heard there: an accent also changes several letters of a word, but by less.
+
+Told of as words, before and after. Seen: al-Akhdar and al-Husary, 10 passages, looked at while building. Held out: al-Hudhaify and al-Shuraim, 10 other passages.
+
+| Planted | Seen | Held out |
+|---|---|---|
+| an ayah passed over, after a stop | 4, 20 of 20 | 7, 20 of 20 |
+| the same with no stop | 5, 20 of 20 | 7, 20 of 20 |
+| two ayat | 0, 12 of 12 | 0, 13 of 14 |
+| 4 to 8 words inside an ayah | 0, 12 of 14 | 0, 11 of 14 |
+| a word left out | 15, 15 of 16 | 14, 14 of 14 |
+| the last word of an ayah left out | 20, 20 of 20 | 19, 19 of 20 |
+| another word of the passage in place of one | 7, 15 of 16 | 6, 11 of 14 |
+| the same for the last word of an ayah | 13, 19 of 20 | 12, 17 of 20 |
+
+| Wrong flags over words, on correct recitation | Before | After |
+|---|---|---|
+| the same passages with nothing planted | 0 of 1,986 words | 0 of 1,986 |
+| ordinary readers (RetaSy, labelled correct, 357 clips, 65 readers) | 3 of 1,325 | 6 of 1,325 |
+
+- **The 10 nats were chosen on those same clips**, so 6 is a little hopeful. With no margin it was 29, most of them the first word of 1:6 as some readers say it.
+- **What was missed**: two ayat between the refrains of sura 77, where the text reads the same before and after; one or two of each kind where so little was left of the passage that the reader was not found again (three of those "4 to 8 words" had nothing cut out of them, by a fault of the script).
+- **Near a planted word** its neighbours are sometimes told of too: 18 words in 274 runs.
+- Clips with an expected word exchanged are not in the table: most have three or four words, and the exchanged one is often the first or last, which a clip by itself cannot tell from starting late or breaking off.
+
+Not measured: real slips, a whole page recited on purpose with an ayah left out, a phone. A reader who passes over more than 80 words is not found again, and is told nothing.
+
 ## After a qari has corrected the reader
 
 A word left out or swapped can be said by a qari at the end of the ayah. What the reader does next was measured with the app's own listener and the real model (`prompts/after.mjs`, 2026-12-26): one word cut out of 8 ayat, by al-Akhdar and al-Husary, 16 runs of each way.
