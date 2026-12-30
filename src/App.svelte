@@ -12,7 +12,7 @@ import Settings from './components/Settings.svelte';
 import Voice from './components/Voice.svelte';
 import { els, $ as find } from './lib/dom.ts';
 import { arrive, closePlan, goHome, openMushaf } from './lib/home.ts';
-import { by, refOf, t } from './lib/i18n.ts';
+import { by, num, refOf, t } from './lib/i18n.ts';
 import { keepLit, quiet } from './lib/listen.svelte.ts';
 import { chooser, dismiss } from './lib/menu.svelte.ts';
 import { notes } from './lib/notes.svelte.ts';
@@ -26,6 +26,7 @@ import { act, handlePresses } from './lib/press.ts';
 import { player, stop } from './lib/qari.svelte.ts';
 import { reciting } from './lib/reciting.ts';
 import { hideAll, revealAll, setMode, step } from './lib/review.ts';
+import { getting } from './lib/surahs.svelte.ts';
 import { close } from './lib/surface.ts';
 import { applyTheme, onNight } from './lib/theme.ts';
 import { goBack, onScroll, turn } from './lib/turn.ts';
@@ -179,7 +180,7 @@ function onresize() {
 	{/if}
 	<Bar />
 	{#if (player.k || player.prompting) && !ui.strip}
-		<button id="playing" lang={prefs.lang} dir={by('rtl', 'ltr')} aria-label={t().stopQari} onclick={stop}><Icon name="stop" />{t().qaris[prefs.qari]}</button>
+		<button id="playing" lang={prefs.lang} dir={by('rtl', 'ltr')} aria-label={t().stopQari} onclick={stop}><Icon name="stop" />{t().qaris[prefs.qari]}{getting.part === null ? '' : ` ${num(getting.part)}%`}</button>
 	{:else if voice.inspecting && !ui.strip}
 		<button id="voice-done" lang={prefs.lang} dir={by('rtl', 'ltr')} onclick={() => voice.doneInspecting()}>{t().done}</button>
 	{:else if ui.trail && !ui.strip}

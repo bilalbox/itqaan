@@ -9,7 +9,7 @@ import { mushafIndex, pageData, pageOfAyah } from './data.ts';
 import { wait } from './dom.ts';
 import { ended, getReady, IDLE, Lit, letGo, noticesOf, say, shown, spokenText } from './hearing.ts';
 import { layVoice, liftVoice } from './home.ts';
-import { refOf, t } from './i18n.ts';
+import { num, refOf, t } from './i18n.ts';
 import { ready, quiet as stopMurajaah } from './listen.svelte.ts';
 import { dismiss } from './menu.svelte.ts';
 import { Microphone } from './microphone.ts';
@@ -46,6 +46,7 @@ import type { Heard, PossibleSlip, Spot } from './recitation.ts';
 import { reciting } from './reciting.ts';
 import { keepAhead } from './recordings.ts';
 import { type OpenSlip, Sitting } from './sitting.ts';
+import { getting } from './surahs.svelte.ts';
 import { close as closeNotes } from './surface.ts';
 import type { AyahKey, LenUnit, Range, Unit } from './types.ts';
 import { hideTip, showTip, ui } from './ui.svelte.ts';
@@ -723,7 +724,8 @@ class VoiceMode {
 		const { vm } = t();
 		if (this.phase === 'paused') return vm.paused;
 		if (this.phase === 'done') return vm.over;
-		return this.act === 'listen' ? vm.reciting : vm.status[this.tone];
+		if (this.act !== 'listen') return vm.status[this.tone];
+		return getting.part === null ? vm.reciting : `${vm.status.loading} ${num(getting.part)}%`;
 	}
 	#sync() {
 		const { vm, done } = t();

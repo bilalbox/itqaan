@@ -8,7 +8,8 @@ import { notes } from './notes.svelte.ts';
 import { bring, goPage, open } from './pager.ts';
 import { prefs } from './prefs.svelte.ts';
 import { BASMALA, opens, phrases, type Qari, type Span, wordAt } from './qaris.ts';
-import { keepAhead, keepNoMore, recording } from './recordings.ts';
+import { keepAhead, keepNoMore, recording, type Said, said } from './recordings.ts';
+import { ayahAt, beginsAt, endsAt, keepSura, numbers, runEnd, sura, wholeSuras } from './surahs.svelte.ts';
 import type { AyahKey } from './types.ts';
 import { showTip } from './ui.svelte.ts';
 
@@ -30,6 +31,13 @@ let mutedTo = 0;
 /** Voice mode: the recording loaded now, kept through a pause, and those that follow it */
 let heldUrl: string | null = null;
 let queue: Blob[] = [];
+/** what of it is to be heard, when it is a whole sura */
+let within: Within | null = null;
+interface Within {
+	from: number;
+	to: number;
+	tick: (at: number, a: HTMLAudioElement) => void;
+}
 let pausing = false;
 /** What the microphone hears now is the qari, not the reader. */
 export const overheard = () => sounding || performance.now() < mutedTo;
@@ -38,6 +46,7 @@ function dropHeld() {
 	if (heldUrl) URL.revokeObjectURL(heldUrl);
 	heldUrl = null;
 	queue = [];
+	within = null;
 }
 
 /** Makes it possible to play later on: to be called inside the tap. */
@@ -155,6 +164,66 @@ function point(k: AyahKey, i: number) {
 	}
 }
 
+const SOON = 60; // seconds before a sura ends that the next is fetched
+/** Called with where he is: has the next sura kept in time, and not before it is likely to be wanted. */
+function keepNext(qari: Qari, s: number | null) {
+	let asked = s === null;
+	return (at: number, a: HTMLAudioElement) => {
+		if (asked || a.duration - at > SOON) return;
+		asked = true;
+		void keepSura(qari, s!);
+	};
+}
+/** The same as playFrom, from the recordings of whole suras. */
+async function playSuras(mine: number, qari: Qari, first: AyahKey) {
+	const [s1, a1] = numbers(first);
+	for (let s = s1; s <= 114; s++) {
+		const { blob, starts, speed, words } = await sura(qari, s);
+		if (mine !== round) return;
+		const next = keepNext(qari, s < 114 ? s + 1 : null);
+		let k: AyahKey | null = null;
+		let of: number[] = [];
+		let word = -1;
+		await sound(
+			mine,
+			blob,
+			(now) => {
+				next(now, audio!);
+				const a = ayahAt(starts, now * 100);
+				if (k !== `${s}:${a}`) {
+					const here: AyahKey = `${s}:${a}`;
+					k = here;
+					clear('said');
+					of = [];
+					word = -1;
+					const p = pageOfAyah(here);
+					timesOf(qari, p).then(
+						(times) => {
+							if (k === here) of = words[here] ?? times[here] ?? [];
+						},
+						() => {}, // it still plays, without the word pointed out
+					);
+					if (here !== first) follow(p);
+					player.k = here;
+				}
+				const i = wordAt(of, (now * 100 - starts[a - 1]) / speed(a));
+				if (i === word) return;
+				word = i;
+				point(k, i);
+			},
+			s === s1 ? beginsAt(starts, a1) : 0,
+		);
+		if (mine !== round) return;
+		clear('said');
+	}
+	stop();
+}
+/** Goes on to the next page with a reader who is following, not one who is elsewhere or reading the notes. */
+function follow(p: number) {
+	const here = open();
+	if (!here.includes(p) && here.includes(p - 1) && !notes.sel) goPage(p, true);
+}
+
 /** Recites from an ayah on, turning the pages, until it is stopped or the mushaf ends. */
 export async function playFrom(first: AyahKey) {
 	quiet(); // or he would be taken for the reader
@@ -164,6 +233,7 @@ export async function playFrom(first: AyahKey) {
 	player.k = first;
 	sounding = true;
 	try {
+		if (wholeSuras(qari)) return await playSuras(mine, qari, first);
 		for (let k: AyahKey | null = first; k; k = following(k)) {
 			const p = pageOfAyah(k);
 			const [blob, times, basmala] = await Promise.all([
@@ -173,9 +243,7 @@ export async function playFrom(first: AyahKey) {
 			]);
 			if (mine !== round) return;
 			if (k === first || k === ayatOf(p)[0]) void keepAhead(qari, k);
-			// goes on to the next page with a reader who is following, not one who is elsewhere or reading the notes
-			const here = open();
-			if (k !== first && !here.includes(p) && here.includes(p - 1) && !notes.sel) goPage(p, true);
+			if (k !== first) follow(p);
 			player.k = k;
 			if (basmala) await sound(mine, basmala);
 			if (mine !== round) return;
@@ -197,16 +265,16 @@ export async function playFrom(first: AyahKey) {
 }
 
 /** When words of an ayah are said, in seconds, with a little room around them. times: as timesOf() has them, for that ayah. */
-const between = (times: number[], from: number, to: number): [from: number, to: number] => [
-	Math.max(0, times[2 * from] - 5) / 100,
-	Math.min(times[2 * to + 1] + 12, times[2 * to + 2] ?? Infinity) / 100,
+const between = (it: Said, times: number[], from: number, to: number): [from: number, to: number] => [
+	Math.max(it.begins, it.at(times[2 * from] - 5)),
+	Math.min(it.ends, it.at(Math.min(times[2 * to + 1] + 12, times[2 * to + 2] ?? Infinity))),
 ];
 /** A part of an ayah, ready to be played, with each word pointed out. */
 async function clip(qari: Qari, spans: Span[]) {
 	const { k } = spans[0];
 	const p = pageOfAyah(k);
-	const [blob, times, { v }] = await Promise.all([recording(qari, k), timesOf(qari, p), pageData(p)]);
-	const of = times[k];
+	const [it, times, { v }] = await Promise.all([said(qari, k), timesOf(qari, p), pageData(p)]);
+	const of = it.times ?? times[k];
 	const parts = phrases(
 		spans,
 		v[k].w.map((w) => w.t),
@@ -217,9 +285,9 @@ async function clip(qari: Qari, spans: Span[]) {
 			if (mine !== round) return;
 			await sound(
 				mine,
-				blob,
-				(now) => point(k, Math.max(from, wordAt(of, now * 100))),
-				...between(of, from, to),
+				it.blob,
+				(now) => point(k, Math.max(from, wordAt(of, it.word(now)))),
+				...between(it, of, from, to),
 			);
 		}
 	};
@@ -291,13 +359,23 @@ function playHeld(
 	pace();
 	return new Promise((done, fail) => {
 		const { on, off } = ears(a);
+		const { from = 0, to = Infinity, tick } = within ?? {};
+		let rest = () => {};
 		const finish = (how: 'done' | 'paused' | 'stopped') => {
+			rest();
 			off();
 			done(how);
 		};
 		const broken = (e: unknown) => {
+			rest();
 			off();
 			fail(e);
+		};
+		const look = () => {
+			if (mine !== round) return;
+			if (a.currentTime < to) return tick?.(a.currentTime, a);
+			finish('done');
+			a.pause();
 		};
 		on('ended', () => finish(mine === round ? 'done' : 'stopped'));
 		on('error', () => (mine === round ? broken(a.error ?? Error('it cannot be played')) : finish('stopped')));
@@ -311,6 +389,8 @@ function playHeld(
 		});
 		const start = () => {
 			if (mine !== round) return finish(pausing ? 'paused' : 'stopped');
+			if (blob && from) a.currentTime = from;
+			if (tick) rest = often(look);
 			a.play().catch(broken);
 		};
 		if (blob) on('loadedmetadata', start);
@@ -351,6 +431,43 @@ export async function playVoiceAyah(k: AyahKey, onExternalPause?: () => void): P
 		return 'error';
 	}
 }
+/**
+ * The same for the ayat from the nth on that are in one sura, from the recording of the whole of it: nothing begins anew between
+ * them. at: told of each as it begins.
+ */
+export async function playVoiceSura(
+	ayat: readonly AyahKey[],
+	n: number,
+	at: (n: number) => void,
+	onExternalPause?: () => void,
+): Promise<VoicePlayResult> {
+	const mine = begin();
+	const { qari } = prefs;
+	const [s, first] = numbers(ayat[n]);
+	const end = runEnd(ayat, n);
+	sounding = true;
+	try {
+		const { blob, starts } = await sura(qari, s);
+		if (mine !== round) return 'stopped';
+		const next = keepNext(qari, end + 1 < ayat.length ? numbers(ayat[end + 1])[0] : null);
+		let now = n;
+		within = {
+			from: beginsAt(starts, first),
+			to: endsAt(starts, first + end - n),
+			tick: (time, a) => {
+				next(time, a);
+				const i = Math.min(end, Math.max(n, n + ayahAt(starts, time * 100) - first));
+				if (i === now) return;
+				now = i;
+				at(i);
+			},
+		};
+		return await playQueue(mine, blob, onExternalPause);
+	} catch (e) {
+		failed(mine, e);
+		return 'error';
+	}
+}
 /** Goes on from where pauseVoice() left off. */
 export async function resumeVoice(onExternalPause?: () => void): Promise<VoicePlayResult> {
 	if (!audio || !heldUrl) return 'stopped';
@@ -377,19 +494,19 @@ export async function playVoiceSegment(
 	const { qari } = prefs;
 	sounding = true;
 	try {
-		const [blob, times, basmala] = await Promise.all([
-			recording(qari, k),
-			timesOf(qari, pageOfAyah(k)),
-			withBasmala && opens(k) ? recording(qari, BASMALA) : null,
-		]);
+		const [it, times] = await Promise.all([said(qari, k), timesOf(qari, pageOfAyah(k))]);
+		const basmala = withBasmala && opens(k);
+		const before = basmala && it.basmala === null ? await recording(qari, BASMALA) : null;
 		if (mine !== round) return 'stopped';
-		if (basmala) {
-			await sound(mine, basmala);
+		if (before) {
+			await sound(mine, before);
 			if (mine !== round) return 'stopped';
 		}
-		const of = times[k];
+		const of = it.times ?? times[k];
 		const whole = from === 0 && 2 * to + 2 >= of.length;
-		await sound(mine, blob, undefined, ...(whole ? [] : between(of, from, to)));
+		let [begins, ends] = whole ? [it.begins, it.ends] : between(it, of, from, to);
+		if (basmala && it.basmala !== null) begins = it.basmala;
+		await sound(mine, it.blob, undefined, begins, ends);
 		if (mine !== round) return 'stopped';
 		silence();
 		return 'done';

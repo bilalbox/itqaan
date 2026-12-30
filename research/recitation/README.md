@@ -196,6 +196,17 @@ The upper loudness given above for al-Husary was his loudest ayah, not the 95th 
 
 Not measured: whether al-Shuraim keeps the separated madd short through the whole mushaf, and a phone.
 
+### Whole suras, and Saber Abdulhakam (2026-12-30)
+
+An ayah played from a file of its own ends in digital silence, some 0.18 s for al-Akhdar, and the room drops out between two ayat. In the files of whole suras (mp3quran.net) it is heard on. They are made smaller (AAC, 32 kbps, mono) by `tools/build_surahs.py`: 494 MB for al-Akhdar, 662 al-Husary, 444 al-Hudhaify, 286 al-Shuraim, 451 Saber Abdulhakam.
+
+- **Where an ayah begins** is found by laying EveryAyah's file over the sura. mp3quran.net's own times are within a second or two, but up to 9 s off in al-Hudhaify's 9, which also lacks 9:129. Ayat with less room than their words need are placed again together with the one before: 9 of al-Hudhaify's moved by 0.7 to 7.3 s, 17 of al-Akhdar's by 0.2 to 0.7 s.
+- **It is not always the same take.** al-Husary's 21:83 to 21:105 are another in part, with words up to 1.8 s elsewhere. Where a word is more than 0.1 s off, the ayah is timed anew: 36 ayat of al-Akhdar, 117 al-Husary, 201 al-Hudhaify, 253 al-Shuraim.
+- **al-Shuraim's pauses are about 20 dB under his voice**, those of the others about 40. An ayah begun on may open with the ring of the one before.
+- **Saber Abdulhakam keeps the separated madd short**: it adds 0.11 s, and 1.6 s in his other recording. Nobody has timed his words. `tools/build_words.py` lays each ayah along those of three timed qaris. Tried on suras 78, 112 and 114 of the timed ones, one from one other: word starts 10 to 20 ms off in the middle (constant offset taken out), and more than 0.2 s for 1 to 4% of words; from or to al-Husary 11%, who is therefore not one of the three. Of Saber's 77,429 words, 2,017 (2.6%) have no two of the three within 0.2 s of each other.
+
+Not measured: Saber's word starts against a person's ear or the model.
+
 ## After a qari has corrected the reader
 
 A word left out or swapped can be said by a qari at the end of the ayah. What the reader does next was measured with the app's own listener and the real model (`prompts/after.mjs`, 2026-12-26): one word cut out of 8 ayat, by al-Akhdar and al-Husary, 16 runs of each way.

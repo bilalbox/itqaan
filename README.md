@@ -5,7 +5,7 @@
 A quiet virtual muṣḥaf for strengthening what you have memorised of the Qurʾān, and for catching subtle mistakes.
 Hold a word for its meaning, the ayah's tafsīr and iʿrāb, and the ayat it is easily confused with. In murājaʿah the page is hidden and appears as you recite (hold − to hide it all again, or + to reveal it), and when you pause, or stop at the end of an ayah, what may have been a slip is pointed out: a word or letter left out, a vowel changed, or a look-alike wording. Until the ayah is over, a word left out or swapped is marked but stays hidden, so that you can go back and say it. A tap on a mark says what it is about. If you turn pings on in the settings, you also hear when a word was left out or swapped, and when you have put it right. A reciter can also say the missed words for you at the end of the ayah, with a few before them to lead in. It does not check tajwīd.
 
-Any ayah can be played on from, recited by Ibrahim al-Akhdar, Mahmoud Khalil al-Husary, Ali al-Hudhaify or Saud al-Shuraim, with the word being said pointed out. A mark in murājaʿah can be heard as it is recited.
+Any ayah can be played on from, recited by Ibrahim al-Akhdar, Mahmoud Khalil al-Husary, Ali al-Hudhaify, Saud al-Shuraim or Saber Abdulhakam, with the word being said pointed out. A mark in murājaʿah can be heard as it is recited.
 
 Voice mode puts the page away. Choose a stretch by juzʾ, ḥizb, page, or surah and ayah, then hear a reciter through it, recite it from memory, or be asked from it as in a competition: the reciter opens at a place you don't know beforehand, and you go on. What may have been a slip is listed at the end, and each opens on the page. If you choose so in the settings, a page on which you asked for a prompt is recited again from its top.
 
@@ -69,7 +69,7 @@ The code is [MIT](LICENSE). These parts are not ours to put under it:
 | `src/listen/feedback.ts`, `src/listen/judge.ts`, `src/listen/judge-worker.ts`, `tests/unit/feedback.test.ts`, `tests/fixtures/`, `.claude/skills/quranlab-sdk/` | Quran Lab's [NPL-1.3](LICENSES/NPL-1.3.txt): never for sale, no ads or payment on what it powers |
 | TajweedFormer, the model that listens | NPL-1.3 and Quran Lab's [access terms](https://sdk.quranlab.ai/licences/access-terms-3.txt). Loaded from Quran Lab, not included |
 | `public/data/` | Several sources, some non-commercial: [NOTICES.txt](public/data/NOTICES.txt) |
-| The recitations of Ibrahim al-Akhdar, Mahmoud Khalil al-Husary, Ali al-Hudhaify and Saud al-Shuraim | © the reciter and producer of each. Played from [EveryAyah](https://everyayah.com), not included |
+| The recitations of Ibrahim al-Akhdar, Mahmoud Khalil al-Husary, Ali al-Hudhaify, Saud al-Shuraim and Saber Abdulhakam | © the reciter and producer of each. Not included: whole surahs are from [MP3Quran](https://mp3quran.net), made smaller by `tools/build_surahs.py` and kept on our server, single ayat are played from [EveryAyah](https://everyayah.com) |
 | The muṣḥaf fonts | King Fahd Glorious Quran Printing Complex: free to use, never sold or changed. The tajwīd colour fonts are for non-commercial use only. Terms and credits: [NOTICES.txt](public/fonts/NOTICES.txt) |
 | `literata.woff2`, `naskh.woff2` | [OFL 1.1](LICENSES/OFL-1.1.txt) |
 

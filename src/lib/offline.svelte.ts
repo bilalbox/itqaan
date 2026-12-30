@@ -3,11 +3,11 @@ import { CACHE, keepAll, OLD_CACHES, recited } from './caches.ts';
 import { asked, asset, indonesianFile } from './data.ts';
 import { PAGES, prefs } from './prefs.svelte.ts';
 import { QARIS, type Qari } from './qaris.ts';
-import { filesFor } from './recordings.ts';
+import { filesToKeep } from './recordings.ts';
 import { update } from './update.svelte.ts';
 
 /** what a page needs, by the cache each file belongs in */
-type Files = (p: number) => [string, string][];
+type Files = (p: number) => [string, string][] | Promise<[string, string][]>;
 const pages: Files = (p) => [
 	[CACHE.data, asset(`data/p${p}.json`)],
 	[CACHE.fonts, asset(`fonts/p${p}.woff2`)],
@@ -46,11 +46,14 @@ class Kept {
 			this.any = kept.length > 0; // the last is its own
 		}
 		const lacks = ([, file]: [string, string]) => !have.has(new URL(file, location.href).href);
-		return Array.from({ length: PAGES }, (_, i) => this.#files(i + 1).filter(lacks)).filter((x) => x.length);
+		const all = await Promise.all(Array.from({ length: PAGES }, (_, i) => this.#files(i + 1)));
+		return all.map((files) => files.filter(lacks)).filter((x) => x.length);
 	}
 	async count() {
 		if (!offline.able || this.state === 'getting') return;
-		this.saved = PAGES - (await this.#missing()).length;
+		try {
+			this.saved = PAGES - (await this.#missing()).length;
+		} catch {} // what there is to keep is not known without a connection
 	}
 	async download() {
 		if (this.state === 'getting') return;
@@ -62,7 +65,9 @@ class Kept {
 			const left = await this.#missing();
 			this.saved = PAGES - left.length;
 			const lacking = left.map((files) => new Set(files.map(([, file]) => file)));
-			await keepAll(left.flat(), stop.signal, (file) => {
+			// a sura is on many pages
+			const each = new Map(left.flat().map((x) => [x[1], x]));
+			await keepAll([...each.values()], stop.signal, (file) => {
 				for (const page of lacking) if (page.delete(file) && !page.size) this.saved++;
 			});
 			this.state = 'idle';
@@ -84,7 +89,7 @@ class Kept {
 }
 export const mushaf = new Kept(pages, [CACHE.data, CACHE.fonts]);
 export const recitations = Object.fromEntries(
-	QARIS.map(({ id }) => [id, new Kept((p) => filesFor(id, p), [CACHE.data, recited(id)])]),
+	QARIS.map(({ id }) => [id, new Kept((p) => filesToKeep(id, p), [CACHE.data, recited(id)])]),
 ) as Record<Qari, Kept>;
 
 /** Starts the service worker. A new version takes over when the reader asks (update.svelte.ts), or once itqaan has been closed. */

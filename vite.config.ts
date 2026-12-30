@@ -62,7 +62,7 @@ export default defineConfig({
 					{
 						// the text may be corrected in a later version: show the saved page, and fetch the new one for next time
 						urlPattern: ({ url, sameOrigin }) =>
-							sameOrigin && /\/data\/(\w+\/)?p\d+\.json$/.test(url.pathname),
+							sameOrigin && /\/data\/(\w+\/)?(p\d+|surahs)\.json$/.test(url.pathname),
 						handler: 'StaleWhileRevalidate',
 						options: { cacheName: CACHE.data },
 					},
@@ -88,5 +88,6 @@ export default defineConfig({
 		target: 'es2022',
 		rollupOptions: { input: [at('index.html'), at('privacy/index.html')] },
 	},
-	test: { include: ['tests/unit/**/*.test.ts'] },
+	// VITE_SURAHS: empty whatever the shell has, or the tests would depend on where they are run
+	test: { include: ['tests/unit/**/*.test.ts'], env: { VITE_SURAHS: '' } },
 });

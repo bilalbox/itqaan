@@ -1,8 +1,9 @@
 // Listen: the qari through a stretch, ayah after ayah, and no further.
 import { prefs } from './prefs.svelte.ts';
-import { pauseVoice, playVoiceAyah, resumeVoice } from './qari.svelte.ts';
+import { pauseVoice, playVoiceAyah, playVoiceSura, resumeVoice } from './qari.svelte.ts';
 import { BASMALA, opens } from './qaris.ts';
 import { recording } from './recordings.ts';
+import { runEnd, wholeSuras } from './surahs.svelte.ts';
 import type { AyahKey } from './types.ts';
 
 export class Recital {
@@ -27,10 +28,15 @@ export class Recital {
 			this.#held = true;
 			this.#to.paused();
 		};
-		for (; n < ayat.length; n++) {
+		const whole = wholeSuras(prefs.qari);
+		for (; n < ayat.length; n = whole ? runEnd(ayat, n) + 1 : n + 1) {
 			this.#to.at(n);
-			this.#fetch(ayat[n + 1]);
-			const how = await (held ? resumeVoice(cutOff) : playVoiceAyah(ayat[n], cutOff));
+			if (!whole) this.#fetch(ayat[n + 1]);
+			const how = await (held
+				? resumeVoice(cutOff)
+				: whole
+					? playVoiceSura(ayat, n, (at) => this.#to.at(at), cutOff)
+					: playVoiceAyah(ayat[n], cutOff));
 			if (mine !== this.#round) return;
 			if (how !== 'done') break;
 			held = false;

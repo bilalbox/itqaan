@@ -73,7 +73,8 @@ Source: Quran Lab, quran-audio, https://huggingface.co/datasets/quranlab/quran-a
 Recitations: Ibrahim al-Akhdar and Ali al-Hudhaify (timings by Quran Lab), Mahmoud Khalil al-Husary and Saud al-Shuraim (timings by Collin Fair, https://github.com/cpfair/quran-align, © 2016)
 License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 Changed: counted against the words of these pages, in hundredths of a second, moved earlier for the 64 kbps files of the last two, with the corrections listed in tools/build_timings.py.
-The recordings themselves are not here. They belong to the reciters and producers, and are played from https://everyayah.com.
+The word timings of Saber Abdulhakam (public/data/saber) are worked out from those of Ibrahim al-Akhdar, Ali al-Hudhaify and Saud al-Shuraim, by tools/build_words.py.
+The recordings themselves are not here. They belong to the reciters and producers. Whole surahs are from https://mp3quran.net, made smaller, and single ayat are played from https://everyayah.com.
 
 ------------------------------------------------------------
 Quranic Arabic Corpus morphology 0.4 (verbatim notice). Used here: roots and dictionary forms

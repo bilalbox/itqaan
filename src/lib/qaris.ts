@@ -1,12 +1,13 @@
 import type { AyahKey } from './types.ts';
 
-export type Qari = 'akhdar' | 'husary' | 'hudhaify' | 'shuraim';
-/** Whose recordings can be played: fetched ayah by ayah from EveryAyah, never kept on our own server. */
-export const QARIS: readonly { id: Qari; at: string; mb: number }[] = [
+export type Qari = 'akhdar' | 'husary' | 'hudhaify' | 'shuraim' | 'saber';
+/** Whose recordings can be played. at: where EveryAyah has them ayah by ayah, and mb: how much that is; null: it has not. */
+export const QARIS: readonly { id: Qari; at: string | null; mb: number }[] = [
 	{ id: 'akhdar', at: 'Ibrahim_Akhdar_32kbps', mb: 460 },
 	{ id: 'husary', at: 'Husary_64kbps', mb: 1230 },
 	{ id: 'hudhaify', at: 'Hudhaify_64kbps', mb: 855 },
 	{ id: 'shuraim', at: 'Saood_ash-Shuraym_64kbps', mb: 530 },
+	{ id: 'saber', at: null, mb: 0 }, // with qasr al-munfasil
 ];
 /** the one ayah that everyayah.com answered 404 for, and www.everyayah.com did not (2026-12-27) */
 const onWww = (qari: Qari, k: AyahKey) => qari === 'shuraim' && k === '4:31';
