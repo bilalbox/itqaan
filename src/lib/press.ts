@@ -17,9 +17,11 @@ function raise(el: HTMLElement) {
 	else if (ui.mode === 'review' && el.matches('.hid,.end')) revealMenu(el);
 	else void open(el);
 }
+/** a question of the test, answered or not */
+const isAsked = (el: HTMLElement) => ui.mode === 'test' && el.matches('.mask,.kept,.wrong');
 /** What a press does by keyboard or for a screen reader: what a tap does where that does something, and otherwise what holding does. */
 export function act(el: HTMLElement) {
-	if (el.classList.contains('mask')) return void ask(el);
+	if (isAsked(el)) return void ask(el);
 	const slip = el.classList.contains('slip');
 	if (ui.mode === 'review') {
 		if (el.classList.contains('end')) return toggleAyah(el.dataset.k!);
@@ -152,7 +154,7 @@ export function handlePresses(mushaf: HTMLElement) {
 			tap = null;
 			if (chooser.now) return dismiss();
 			if (notes.sel) return close();
-			if (el?.classList.contains('mask')) return void ask(el);
+			if (el && isAsked(el)) return void ask(el);
 			if (ui.mode === 'review' && el && !ui.strip) {
 				if (el.classList.contains('end')) return toggleAyah(el.dataset.k!);
 				if (el.classList.contains('slip')) return void slipMenu(el);

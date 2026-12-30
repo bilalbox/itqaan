@@ -1,4 +1,4 @@
-import type { AyahKey } from './types.ts';
+import type { AyahKey, Place } from './types.ts';
 
 export const ui = $state({
 	/** read: the bare page. review: murajaʿah, every word hidden. test: only the words that are easy to swap. */
@@ -29,7 +29,13 @@ export interface Arrival {
 
 /** Both plain, not reactive: paint.ts reads them and is told when they change. */
 export const pointed: { at: Arrival | null } = { at: null };
-export const results = new Map<string, 'kept' | 'wrong'>(); // answers in the test, by ayah and look-alike
+/** An answer in the test. opts: the wordings in the order they were offered */
+export interface Result {
+	look: 'kept' | 'wrong';
+	opts: Place[];
+	picked: Place;
+}
+export const results = new Map<string, Result>(); // by ayah and look-alike
 
 let timer: ReturnType<typeof setTimeout>;
 export function showTip(text: string, ms: number) {

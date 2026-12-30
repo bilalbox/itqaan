@@ -305,6 +305,12 @@ svg {
 .w.slip.sound::after {
 	border-bottom: 2px solid var(--sound);
 }
+.w.kept {
+	color: var(--here);
+}
+.w.wrong {
+	color: var(--there);
+}
 .w.kept::after {
 	border-bottom: 1.5px solid var(--here);
 }
@@ -315,7 +321,9 @@ svg {
 	font-style: normal;
 	position: relative;
 }
-.w.mask {
+.w.mask,
+.w.kept,
+.w.wrong {
 	cursor: pointer;
 }
 .w.mask i {

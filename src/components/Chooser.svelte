@@ -28,7 +28,7 @@ function hear({ k, from, to }: PossibleSlip) {
 					class={['opt', { yes: m.picked && right, no: m.picked && plain(m.picked) === plain(r) && !right }]}
 					lang="ar"
 					dir="rtl"
-					onclick={() => answer(r)}>{plain(r)}{#if m.picked && !right}<small>{ref(r)}</small>{/if}</button
+					onclick={() => answer(r)}>{plain(r)}{#if m.picked}<small>{ref(r)}</small>{/if}</button
 				>
 			{/each}
 			{#if m.picked && plain(m.picked) !== plain(m.q.m.here)}

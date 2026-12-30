@@ -2,7 +2,7 @@
 // look-alike test hides only the words that are easy to swap.
 
 import { pageData, pageOfAyah } from './data.ts';
-import { $, clear, els, wait } from './dom.ts';
+import { $, clear, els } from './dom.ts';
 import { goHome, openMushaf, openPlan, openUnderVoice } from './home.ts';
 import { t } from './i18n.ts';
 import { quiet, ready } from './listen.svelte.ts';
@@ -224,6 +224,7 @@ const shuffled = <T>(xs: T[]) =>
 		.sort((a, b) => a.at - b.at)
 		.map((o) => o.x);
 
+/** Asks about a word, or shows again how it was answered. */
 export async function ask(el: HTMLElement) {
 	close();
 	dismiss();
@@ -235,14 +236,16 @@ export async function ask(el: HTMLElement) {
 	clear('pressing');
 	const words = q.span.map((i) => $(`.w[data-k="${s.k}"][data-w="${i}"]`, s.page)).filter((e) => e !== null);
 	for (const e of words) e.classList.add('on');
-	raiseMenu({ kind: 'ask', k: s.k, el, words, q, opts: shuffled(q.opts), picked: null });
+	const { opts, picked } = results.get(`${s.k}/${q.m.i}`) ?? { opts: shuffled(q.opts), picked: null };
+	raiseMenu({ kind: 'ask', k: s.k, el, words, q, opts, picked });
 }
-export async function answer(r: Place) {
+/** The word turns green or red. A right answer needs no more said; a wrong one leaves the wordings in view. */
+export function answer(r: Place) {
 	const menu = chooser.now;
 	if (menu?.kind !== 'ask' || menu.picked) return;
 	chooser.now = { ...menu, picked: r };
 	const right = plain(r) === plain(menu.q.m.here);
-	results.set(`${menu.k}/${menu.q.m.i}`, right ? 'kept' : 'wrong');
+	results.set(`${menu.k}/${menu.q.m.i}`, { look: right ? 'kept' : 'wrong', opts: menu.opts, picked: r });
 	if (right) weak.gotRight(menu.k, menu.q.span, counted);
 	else {
 		const fresh = menu.q.span.filter((w) => !wrong.has(`${menu.k}/${w}`));
@@ -250,9 +253,7 @@ export async function answer(r: Place) {
 		explain(weak.missed(menu.k, fresh, counted) === 'first');
 	}
 	void repaint();
-	if (!right) return;
-	await wait(650);
-	if (chooser.now?.el === menu.el) dismiss();
+	if (right) dismiss();
 }
 /** from a menu to the rule that tells the wordings apart */
 export function showRule() {

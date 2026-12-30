@@ -100,7 +100,7 @@ export function paint(page: HTMLElement, d: PageData) {
 function mask(page: HTMLElement, d: PageData) {
 	for (const [k, v] of Object.entries(d.v))
 		for (const q of questions(v)) {
-			const look = results.get(`${k}/${q.m.i}`) ?? 'mask';
+			const look = results.get(`${k}/${q.m.i}`)?.look ?? 'mask';
 			q.span.forEach((i, n) => {
 				$(`.w[data-k="${k}"][data-w="${i}"]`, page)?.classList.add(look, ...(n ? ['cont'] : []));
 			});

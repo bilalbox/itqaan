@@ -97,6 +97,38 @@ test('a right answer in the test is kept and the menu goes away', async ({ app, 
 	expect((await app.marks())['2:60/8'][0]).toBe(1);
 });
 
+for (const [how, wording, look] of [
+	['right', 'فَٱنفَجَ', 'kept'],
+	['wrong', 'بَجَ', 'wrong'],
+])
+	test(`a ${how} answer can be seen again while the test lasts`, async ({ app, page }) => {
+		await app.open();
+		await app.choose('test');
+		await page.locator('.w.mask[data-k="2:60"]').first().click();
+		await page.locator('.opt', { hasText: wording }).click();
+		const word = page.locator(`.w.${look}[data-k="2:60"]`).first();
+		await expect(word, 'green or red').toHaveCSS(
+			'color',
+			look === 'kept' ? 'rgb(10, 106, 92)' : 'rgb(176, 40, 28)',
+		);
+		if (look === 'wrong') await word.click(); // the wordings are still in view
+		await expect(app.chooser()).toHaveCount(0);
+		await word.click();
+		await expect(page.locator('.opt.yes')).toHaveCount(1);
+		await expect(page.locator('.opt.no')).toHaveCount(look === 'wrong' ? 1 : 0);
+		const wordings = await page.locator('.opt:not(.why)').count();
+		await expect(page.locator('.opt small'), 'each wording with its verse').toHaveCount(wordings);
+		await page.screenshot({ path: `test-results/look-alike-${how}.png` });
+		const marks = await app.marks();
+		await page.locator('.opt.yes').click();
+		await expect(app.chooser(), 'it stays until it is put away').toHaveCount(1);
+		expect(await app.marks(), 'and is not answered twice').toEqual(marks);
+		await app.escape();
+		await app.choose('test');
+		await app.choose('test');
+		await expect(page.locator('.w.kept, .w.wrong'), 'a new test begins afresh').toHaveCount(0);
+	});
+
 test('the notes shrink to what is left after unmarking', async ({ app, page }) => {
 	await app.open({}, { '2:58/5': [3, 4, '2026-12-20'] });
 	await app.hold('2:58', 5);
