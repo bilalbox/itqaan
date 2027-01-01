@@ -32,12 +32,67 @@ def points(src, tgt):
         out.append(dict(i=i1, n=i2-i1, j=j1, m=j2-j1, before=before, after=after))
     return out
 
-HEADING = re.compile(r'^\s*(ضبط|تشابه|الضوابط في|مواضع)[^:\n]{0,40}[(﴿"«{][^)﴾"»}]*[)﴾"»}]?\s*$')
+HEADING = re.compile(
+    r'^\s*(ضبط|ال?تشابه|الضوابط ف[يى]|مواضع)[^:\n]{0,55}'
+    r'(?:[\s\n]*[(﴿"«{][^)﴾"»}]*[)﴾"»}]?)+\s*$'
+)
+def clean_note(s):
+    s = re.sub(r'\r\n?', '\n', s or '')
+    return '\n'.join(re.sub(r'[ \t]+', ' ', ln).strip() for ln in s.split('\n')).strip()
+def note_key(s):
+    return ' '.join((s or '').split())
 def note(m):
-    d, t = (m.get('dabt') or '').strip(), (m.get('tawjih') or '').strip()
+    d, t = clean_note(m.get('dabt')), clean_note(m.get('tawjih'))
     if t: return d, t
     if not d or HEADING.match(d) or len(bare(d).split()) < 6: return '', ''
     return d, ''
+_MAQTU_MAWSUL = (
+    ('انلا', 'الا'),
+    ('منما', 'مما'),
+    ('عنما', 'عما'),
+    ('انما', 'اما'),
+    ('عنمن', 'عمن'),
+    ('منمن', 'ممن'),
+    ('فانلم', 'فالم'),
+)
+def sound_fold(bare_words):
+    s = ''.join(bare_words)
+    for src, dst in _MAQTU_MAWSUL:
+        s = s.replace(src, dst)
+    return s
+def merge_spots(s, a, spots, min_score=0.3, min_ctx=5):
+    """Per counterpart: join spots that are really one swapped phrase, drop spelling-only ones."""
+    by = {}
+    for (i, n), xs in spots.items():
+        for x in xs: by.setdefault(x['ref'], []).append(dict(x, i=i, n=n))
+    out = []
+    A = [bare(w) for w in words(s, a)]
+    for ref, ps in by.items():
+        B = [bare(w) for w in words(*ref)]
+        ps.sort(key=lambda x: x['i']); acc = []
+        for x in ps:
+            if acc:
+                q = acc[-1]; gap = x['i']-(q['i']+q['n'])
+                qa, xb = A[q['i']:q['i']+q['n']], B[x['j']:x['j']+x['m']]
+                qb, xa = B[q['j']:q['j']+q['m']], A[x['i']:x['i']+x['n']]
+                swap = gap <= 4 and ((qb and xa and set(xa) <= set(qb)) or (qa and xb and set(xb) <= set(qa)))
+                if gap <= 1 or swap:
+                    q['n'] = x['i']+x['n']-q['i']; q['m'] = x['j']+x['m']-q['j']
+                    q['dabt'] = q.get('dabt') or x.get('dabt', '')
+                    q['tawjih'] = q.get('tawjih') or x.get('tawjih', '')
+                    q['has_dabt'] = q.get('has_dabt') or x.get('has_dabt', False)
+                    q['score'] = max(q['score'], x['score'])
+                    continue
+            acc.append(dict(x))
+        for x in acc:
+            mine, his = A[x['i']:x['i']+x['n']], B[x['j']:x['j']+x['m']]
+            norm = lambda l: [re.sub('^ابرهم$|^ابرهيم$|^ابراهيم$', 'IBR', w) for w in l]
+            if norm(mine) == norm(his) == ['IBR']: continue
+            if len(mine) != len(his) and sound_fold(mine) == sound_fold(his): continue
+            if min_score > 0 and x['score'] < min_score and not x.get('has_dabt') and not x.get('dabt') and x['ctx'] < min_ctx: continue
+            if x['n'] > 7 or x['m'] > 7: continue
+            x['mine'] = mine; x['his'] = his; out.append(x)
+    return out
 
 def verse_points(s, a):
     ms = {v['v']: v['matches'] for v in load(f'mutashabih/{s:03d}.json')['verses']}.get(a, [])
@@ -49,9 +104,14 @@ def verse_points(s, a):
             text = ' '.join(tw[p['j']:p['j']+p['m']])
             mine = ' '.join(sw[p['i']:p['i']+p['n']])
             d, tj = note(m)
+            raw_d = clean_note(m.get('dabt'))
+            raw_t = clean_note(m.get('tawjih'))
             nb = ' '+bare(d+' '+tj)+' '
+            raw_nb = ' '+bare(raw_d+' '+raw_t)+' '
             cue = [bare(w) for w in (mine+' '+text).split() if len(bare(w)) > 2]
             ok = bool(d) and (m['score'] >= .55 or any(c in nb for c in cue))
+            # Preserve existing lenses pairs whose dabt was only stripped as a bare التشابه heading
+            has_d = bool(raw_d) and bool(HEADING.match(raw_d)) and len(bare(raw_d).split()) >= 6 and (m['score'] >= .55 or any(c in raw_nb for c in cue))
             spots.setdefault((p['i'], p['n']), []).append(dict(ref=t, j=p['j'], m=p['m'], text=text, mine=mine,
-                ctx=p['before']+p['after'], score=m['score'], dabt=d if ok else '', tawjih=tj if ok else ''))
+                ctx=p['before']+p['after'], score=m['score'], dabt=d if ok else '', tawjih=tj if ok else '', has_dabt=has_d))
     return spots

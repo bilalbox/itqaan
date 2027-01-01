@@ -1,11 +1,14 @@
 # /// script
 # dependencies = ["fonttools", "brotli"]
 # ///
-"""Builds public/data: one file for each of the 604 pages, and index.json. Reads the Lenses project beside this one.
+"""Builds public/data: one file for each of the 604 pages, and index.json. Reads the Lenses project beside this one,
+plus optional cached Quranpedia v2 files in tools/cache/proto_sources/ (qp_{s}_{a}.json).
 Run: python3 tools/fetch_layout.py, python3 tools/fetch_fonts.py, then uv run tools/build_data.py"""
 import json, os, re
 from fontTools.ttLib import TTFont
-from analyse import load, words, bare, verse_points
+from analyse import load, words, bare, note, note_key, merge_spots, verse_points
+from openings import opening_groups
+from qp_v2 import merge_qp_v2
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(os.path.dirname(HERE), 'public')
 UNITS = load('manifest.json')['units']
@@ -20,34 +23,6 @@ for p in range(1, 605):
         WHERE[k] = [w['page_number'] for w in ws]
         QPC[k] = [w['text_qpc_hafs'] for w in ws]
 
-def merge(s, a, spots):
-    """Per counterpart: join spots that are really one swapped phrase, drop spelling-only ones."""
-    by = {}
-    for (i, n), xs in spots.items():
-        for x in xs: by.setdefault(x['ref'], []).append(dict(x, i=i, n=n))
-    out = []
-    for ref, ps in by.items():
-        A, B = [bare(w) for w in words(s, a)], [bare(w) for w in words(*ref)]
-        ps.sort(key=lambda x: x['i']); acc = []
-        for x in ps:
-            if acc:
-                q = acc[-1]; gap = x['i']-(q['i']+q['n'])
-                qa, xb = A[q['i']:q['i']+q['n']], B[x['j']:x['j']+x['m']]
-                qb, xa = B[q['j']:q['j']+q['m']], A[x['i']:x['i']+x['n']]
-                swap = gap <= 4 and ((qb and xa and set(xa) <= set(qb)) or (qa and xb and set(xb) <= set(qa)))
-                if gap <= 1 or swap:
-                    q['n'] = x['i']+x['n']-q['i']; q['m'] = x['j']+x['m']-q['j']
-                    q['dabt'] = q['dabt'] or x['dabt']; q['tawjih'] = q['tawjih'] or x['tawjih']; continue
-            acc.append(dict(x))
-        for x in acc:
-            mine, his = A[x['i']:x['i']+x['n']], B[x['j']:x['j']+x['m']]
-            norm = lambda l: [re.sub('^ابرهم$|^ابرهيم$|^ابراهيم$', 'IBR', w) for w in l]
-            if norm(mine) == norm(his) == ['IBR']: continue
-            if x['score'] < .3 and not x['dabt'] and x['ctx'] < 5: continue
-            if x['n'] > 7 or x['m'] > 7: continue
-            x['mine'] = mine; x['his'] = his; out.append(x)
-    return out
-
 def row(k, at, n, other, pad=3):
     w = QPC[k]; b = [bare(x) for x in words(*k)]
     return dict(s=k[0], a=k[1], p=WHERE[k][min(at, len(w)-1)], at=at,
@@ -56,17 +31,60 @@ def row(k, at, n, other, pad=3):
 
 def look_alikes(k):
     groups = {}
-    for x in merge(*k, verse_points(*k)): groups.setdefault((x['i'], x['n']), []).append(x)
+    for x in merge_spots(*k, verse_points(*k)): groups.setdefault((x['i'], x['n']), []).append(x)
     out = []
     for (i, n), xs in sorted(groups.items()):
         xs.sort(key=lambda x: -x['score'])
         his = {w for x in xs for w in x['his']}
         notes, seen = [], set()
         for x in xs:
-            if x['dabt'] and x['dabt'] not in seen: seen.add(x['dabt']); notes.append([x['dabt'], x['tawjih']])
+            nk = note_key(x['dabt'])
+            if x['dabt'] and nk not in seen: seen.add(nk); notes.append([x['dabt'], x['tawjih']])
         out.append(dict(i=i, n=n, score=xs[0]['score'], here=row(k, i, n, his),
             there=[row(x['ref'], x['j'], x['m'], set(xs[0]['mine'])) for x in xs[:4]], notes=notes[:2]))
-    return out
+    ogs = OPENINGS.get(k)
+    if ogs:
+        raw_notes = {}
+        for m in {v['v']: v['matches'] for v in load(f'mutashabih/{k[0]:03d}.json')['verses']}.get(k[1], []):
+            d, tj = note(m)
+            if d:
+                raw_notes[(m['sura'], m['ayah'])] = [d, tj]
+        by_span = {(x['i'], x['n']): x for x in out}
+        for og in ogs:
+            key = (og['i'], og['n'])
+            item = dict(og)
+            is_ident_open = all(own == 0 for _, own in item['here']['mid'])
+            if key in by_span:
+                cur = by_span[key]
+                if is_ident_open and any(not r['mid'] for r in cur['there']):
+                    notes, seen_n = [], set()
+                    for r in item['there']:
+                        rn = raw_notes.get((r['s'], r['a']))
+                        if rn and note_key(rn[0]) not in seen_n:
+                            seen_n.add(note_key(rn[0]))
+                            notes.append(rn)
+                    item['notes'] = notes[:2]
+                    out[out.index(cur)] = item
+                    by_span[key] = item
+                else:
+                    seen = {(r['s'], r['a'], r['at']) for r in cur['there']}
+                    for r in item['there']:
+                        rk = (r['s'], r['a'], r['at'])
+                        if rk not in seen and len(cur['there']) < 6:
+                            seen.add(rk)
+                            cur['there'].append(r)
+                    cur['score'] = max(cur['score'], item['score'])
+            else:
+                notes, seen_n = [], set()
+                for r in item['there']:
+                    rn = raw_notes.get((r['s'], r['a']))
+                    if rn and note_key(rn[0]) not in seen_n:
+                        seen_n.add(note_key(rn[0]))
+                        notes.append(rn)
+                item['notes'] = notes[:2]
+                out.append(item)
+                by_span[key] = item
+    return merge_qp_v2(k, out, QPC, WHERE, row)
 
 def irab(k, raw):
     rows, at, ws = [], 0, [bare(w) for w in words(*k)]
@@ -102,6 +120,8 @@ for vs in PAGES.values():
         by_page[on.pop()].append(v)
 PAGES = {p: sorted(vs, key=lambda v: tuple(map(int, v['verse_key'].split(':')))) for p, vs in by_page.items()}
 assert sum(map(len, PAGES.values())) == 6236
+
+OPENINGS = opening_groups(QPC, WHERE, bare)
 
 # ---- the lines left empty for a sura's title and its basmala (al-Fatiha's is its first ayah, al-Tawba has none). 18 titles stand at the foot of the page before.
 HEADS, OPENS = {}, {}
