@@ -70,8 +70,45 @@ test('15:10 includes 13:38 and 40:78', () => {
 	expect(allRefs).toContain('40:78');
 });
 
-test('no duplicate notes, bare التشابه headings, بدون مصدر, or attachment hints on prototype pages', () => {
-	for (const p of [208, 221, 235, 249, 255, 262]) {
+test('12:2 drops the تشابه قي typo heading and keeps the explanatory rule', () => {
+	const v = page(235).v['12:2'];
+	const notes = v.mt.flatMap((m) => m.notes.map(([dabt]) => dabt));
+	expect(notes.some((n) => n.includes('تشابه قي'))).toBe(false);
+	expect(notes.some((n) => n.includes('الهمزة في الأولى تسبق الجيم'))).toBe(true);
+});
+
+test('2:5, 55:13, and 26:9 link identical ayahs beyond Surahs 10–15 with next-ayah context', () => {
+	const v2 = page(2).v['2:5'];
+	const m2 = v2.mt.find((x) => x.i === 0 && x.n === 8)!;
+	expect(m2).toBeDefined();
+	expect(refs(m2.there)).toEqual(['31:5']);
+	expect(m2.here.post.length).toBeGreaterThan(0);
+	expect(m2.there[0].post.length).toBeGreaterThan(0);
+	expect(new Set(v2.mt.flatMap((m) => refs(m.there)))).toContain('2:157');
+
+	for (const [p, k, n] of [
+		[531, '55:13', 4],
+		[367, '26:9', 5],
+	] as const) {
+		const v = page(p).v[k];
+		const m = v.mt.find((x) => x.i === 0 && x.n === n)!;
+		expect(m, k).toBeDefined();
+		expect(m.there.length, k).toBe(6);
+		expect(m.here.post.length, k).toBeGreaterThan(0);
+		expect(m.there[0].post.length, k).toBeGreaterThan(0);
+		expect(questions(v), k).toHaveLength(0);
+	}
+});
+
+test('3:2 includes 27:26 and 40:8 includes 2:32', () => {
+	expect(new Set(page(50).v['3:2'].mt.flatMap((m) => refs(m.there)))).toContain('27:26');
+	expect(new Set(page(468).v['40:8'].mt.flatMap((m) => refs(m.there)))).toContain('2:32');
+});
+
+test('no duplicate notes, bare headings, بدون مصدر, or attachment hints across all 604 pages', () => {
+	const bareHeading =
+		/^\s*(?:ضبط|(?:ال)?تشابه|الضوابط\s+ف[يى]|مواضع)[^:\n]{0,55}:?(?:(?:[\s\n]*[(﴿"«{][^)﴾"»}]*[)﴾"»}]?)+(?:\s*سورة\s+\S+)?|[\s\n]+[^\n(﴿"«{}]*﴾)\s*$/;
+	for (let p = 1; p <= 604; p++) {
 		const d = page(p);
 		for (const [k, v] of Object.entries(d.v)) {
 			for (const m of v.mt) {
@@ -81,7 +118,7 @@ test('no duplicate notes, bare التشابه headings, بدون مصدر, or at
 					expect(full, k).not.toMatch(
 						/بدون مصدر|حسب المرفق|كما في المرفق|انظر المرفق|في المرفق|في الصورة|بالصورة|انظر الصورة/,
 					);
-					expect(dabt, k).not.toMatch(/^\s*التشابه\s+ف[يى]\s+/);
+					if (!tawjih) expect(dabt, k).not.toMatch(bareHeading);
 					const norm = dabt.split(/\s+/).join(' ').trim();
 					expect(seen.has(norm), `${k} duplicate note`).toBe(false);
 					seen.add(norm);

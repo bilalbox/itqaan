@@ -32,9 +32,15 @@ def points(src, tgt):
         out.append(dict(i=i1, n=i2-i1, j=j1, m=j2-j1, before=before, after=after))
     return out
 
+ATTACHMENT_RE = re.compile(
+    r'(حسب المرفق|كما في المرفق|انظر المرفق|في المرفق|في الصورة|بالصورة|انظر الصورة)'
+)
 HEADING = re.compile(
-    r'^\s*(ضبط|ال?تشابه|الضوابط ف[يى]|مواضع)[^:\n]{0,55}'
-    r'(?:[\s\n]*[(﴿"«{][^)﴾"»}]*[)﴾"»}]?)+\s*$'
+    r'^\s*(ضبط|(?:ال)?تشابه|الضوابط ف[يى]|مواضع)[^:\n]{0,55}:?'
+    r'(?:'
+    r'(?:[\s\n]*[(﴿"«{][^)﴾"»}]*[)﴾"»}]?)+(?:\s*سورة\s+\S+)?'
+    r'|[\s\n]+[^\n(﴿"«{}]*﴾'
+    r')\s*$'
 )
 def clean_note(s):
     s = re.sub(r'\r\n?', '\n', s or '')
@@ -44,7 +50,7 @@ def note_key(s):
 def note(m):
     d, t = clean_note(m.get('dabt')), clean_note(m.get('tawjih'))
     if t: return d, t
-    if not d or HEADING.match(d) or len(bare(d).split()) < 6: return '', ''
+    if not d or HEADING.match(d) or ATTACHMENT_RE.search(d) or len(bare(d).split()) < 6: return '', ''
     return d, ''
 _MAQTU_MAWSUL = (
     ('انلا', 'الا'),
@@ -110,8 +116,8 @@ def verse_points(s, a):
             raw_nb = ' '+bare(raw_d+' '+raw_t)+' '
             cue = [bare(w) for w in (mine+' '+text).split() if len(bare(w)) > 2]
             ok = bool(d) and (m['score'] >= .55 or any(c in nb for c in cue))
-            # Preserve existing lenses pairs whose dabt was only stripped as a bare التشابه heading
-            has_d = bool(raw_d) and bool(HEADING.match(raw_d)) and len(bare(raw_d).split()) >= 6 and (m['score'] >= .55 or any(c in raw_nb for c in cue))
+            # Preserve existing lenses pairs whose dabt was only stripped as a bare heading or attachment note
+            has_d = bool(raw_d) and (bool(HEADING.match(raw_d)) or bool(ATTACHMENT_RE.search(raw_d))) and len(bare(raw_d).split()) >= 6 and (m['score'] >= .55 or any(c in raw_nb for c in cue))
             spots.setdefault((p['i'], p['n']), []).append(dict(ref=t, j=p['j'], m=p['m'], text=text, mine=mine,
                 ctx=p['before']+p['after'], score=m['score'], dabt=d if ok else '', tawjih=tj if ok else '', has_dabt=has_d))
     return spots

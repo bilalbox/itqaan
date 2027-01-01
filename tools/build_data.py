@@ -2,13 +2,13 @@
 # dependencies = ["fonttools", "brotli"]
 # ///
 """Builds public/data: one file for each of the 604 pages, and index.json. Reads the Lenses project beside this one,
-plus optional cached Quranpedia v2 files in tools/cache/proto_sources/ (qp_{s}_{a}.json).
-Run: python3 tools/fetch_layout.py, python3 tools/fetch_fonts.py, then uv run tools/build_data.py"""
+plus cached Quranpedia v2 files in tools/cache/qp_v2/ ({s:03d}.json).
+Run: python3 tools/fetch_layout.py, python3 tools/fetch_fonts.py, python3 tools/fetch_qp_v2.py, then uv run tools/build_data.py"""
 import json, os, re
 from fontTools.ttLib import TTFont
 from analyse import load, words, bare, note, note_key, merge_spots, verse_points
 from openings import opening_groups
-from qp_v2 import merge_qp_v2
+from qp_v2 import assert_qp_v2_ready, merge_qp_v2
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(os.path.dirname(HERE), 'public')
 UNITS = load('manifest.json')['units']
@@ -121,6 +121,7 @@ for vs in PAGES.values():
 PAGES = {p: sorted(vs, key=lambda v: tuple(map(int, v['verse_key'].split(':')))) for p, vs in by_page.items()}
 assert sum(map(len, PAGES.values())) == 6236
 
+assert_qp_v2_ready()
 OPENINGS = opening_groups(QPC, WHERE, bare)
 
 # ---- the lines left empty for a sura's title and its basmala (al-Fatiha's is its first ayah, al-Tawba has none). 18 titles stand at the foot of the page before.

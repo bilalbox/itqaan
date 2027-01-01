@@ -1,21 +1,48 @@
 """Integrates cached Quranpedia v2 /mutashabihat additions (only what is new vs #1/existing).
 
-Reads tools/cache/proto_sources/qp_{s}_{a}.json when present, leaving uncached pages untouched.
+Reads tools/cache/qp_v2/{s:03d}.json (114 per-surah files mapping str(a) -> data dict).
 Drops author_ar, attachments, bare headings, and notes referencing unviewable attachments.
 """
 import collections
+import functools
 import json
 import os
 import re
 
-from analyse import HEADING, bare, clean_note, merge_spots, note_key, points, words
+from analyse import ATTACHMENT_RE, HEADING, bare, clean_note, merge_spots, note_key, points, words
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CACHE_DIR = os.path.join(HERE, 'cache', 'proto_sources')
+CACHE_DIR = os.path.join(HERE, 'cache', 'qp_v2')
 
-ATTACHMENT_RE = re.compile(
-    r'(حسب المرفق|كما في المرفق|انظر المرفق|في المرفق|في الصورة|بالصورة|انظر الصورة)'
-)
+
+def assert_qp_v2_ready():
+    missing = [s for s in range(1, 115) if not os.path.exists(os.path.join(CACHE_DIR, f'{s:03d}.json'))]
+    if missing:
+        raise FileNotFoundError(
+            f'Missing {len(missing)} Quranpedia v2 cache file(s) in {CACHE_DIR} '
+            f'(first: {missing[:5]}). Run: python3 tools/fetch_qp_v2.py'
+        )
+
+
+@functools.cache
+def _load_surah(s):
+    path = os.path.join(CACHE_DIR, f'{s:03d}.json')
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as f:
+        data = json.load(f)
+    return data if isinstance(data, dict) else {}
+
+
+def _parse_key(val):
+    if not isinstance(val, str) or ':' not in val:
+        return None
+    try:
+        s, a = map(int, val.split(':', 1))
+        return (s, a)
+    except ValueError:
+        return None
+
 QUOTE_RE = re.compile(r'\{[^}]*\}|﴿[^﴾]*﴾|\([^)]*\)')
 
 
@@ -113,12 +140,9 @@ def _cue_words(m):
 def merge_qp_v2(k, existing_mt, QPC, WHERE, row_fn):
     """Merge novel Quranpedia v2 pairs and clean notes into existing_mt in-place."""
     s, a = k
-    path = os.path.join(CACHE_DIR, f'qp_{s}_{a}.json')
-    if not os.path.exists(path):
+    qp = _load_surah(s).get(str(a))
+    if not isinstance(qp, dict):
         return existing_mt
-
-    raw = json.load(open(path, encoding='utf-8'))
-    qp = raw.get('data', raw)
     existing_refs = {(r['s'], r['a']) for m in existing_mt for r in m['there']}
     clean_notes = _clean_notes(qp)
 
@@ -126,17 +150,21 @@ def merge_qp_v2(k, existing_mt, QPC, WHERE, row_fn):
     cands = {}
     ident_refs = []
     for x in qp.get('identical') or []:
-        ts, ta = map(int, x['key'].split(':'))
-        if (ts, ta) != k and (ts, ta) in QPC and (ts, ta) not in existing_refs:
-            ident_refs.append((ts, ta))
-            cands[(ts, ta)] = (1.0, 'identical')
+        if not isinstance(x, dict):
+            continue
+        ref = _parse_key(x.get('key'))
+        if ref and ref != k and ref in QPC and ref not in existing_refs:
+            ident_refs.append(ref)
+            cands[ref] = (1.0, 'identical')
 
     for x in qp.get('similar') or []:
-        ts, ta = map(int, x['key'].split(':'))
-        if (ts, ta) != k and (ts, ta) in QPC and (ts, ta) not in existing_refs:
+        if not isinstance(x, dict):
+            continue
+        ref = _parse_key(x.get('key'))
+        if ref and ref != k and ref in QPC and ref not in existing_refs:
             sc = (x.get('score') or 0) / 100.0
-            if (ts, ta) not in cands:
-                cands[(ts, ta)] = (sc, 'similar')
+            if ref not in cands:
+                cands[ref] = (sc, 'similar')
 
     for x in qp.get('shared_phrases') or []:
         ays = [ref for ref in _parse_refs(x.get('ayahs')) if ref != k and ref in QPC]

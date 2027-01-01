@@ -65,7 +65,7 @@ Quranpedia Verbal Similarities & Memorization Rules
 Source: Quranpedia.net (الموسوعة القرآنية)
 URL: https://quranpedia.net/
 License / Terms: Free to use inside apps and research tools with attribution.
-Used for classical ḍabṭ mnemonic anchors and tawjīh rhetorical exegesis.
+Used for classical ḍabṭ mnemonic anchors and tawjīh rhetorical exegesis, and via Quranpedia v2 /mutashabihat for identical/similar pairs, shared phrases, and memorization notes.
 
 ------------------------------------------------------------
 Word timings of four recitations (public/data/akhdar, public/data/husary, public/data/hudhaify, public/data/shuraim)

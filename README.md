@@ -40,7 +40,7 @@ The tests that listen use the real model, and recordings that are not ours to pu
 
 The design prototype this grew from is on the [`prototype` branch](https://github.com/bilalbox/itqaan/tree/prototype).
 
-To rebuild the data (it reads the Lenses project beside this one): `python3 tools/fetch_layout.py`, `python3 tools/fetch_fonts.py`, `uv run tools/build_data.py`, `uv run tools/build_timings.py`, then `pnpm test`.
+To rebuild the data (it reads the Lenses project beside this one): `python3 tools/fetch_layout.py`, `python3 tools/fetch_fonts.py`, `python3 tools/fetch_qp_v2.py`, `uv run tools/build_data.py`, `uv run tools/build_timings.py`, then `pnpm test`.
 
 ## On Android, with the phone locked
 
