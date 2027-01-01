@@ -1,6 +1,6 @@
 <script lang="ts">
-import { tick } from 'svelte';
-import { mushafIndex, mushafText } from '../lib/data.ts';
+import { tick, untrack } from 'svelte';
+import { mushafIndex, mushafText, pageOfAyah } from '../lib/data.ts';
 import { $ as at, els } from '../lib/dom.ts';
 import { planLine } from '../lib/due.ts';
 import { type Found, pageOf, places, search, type Text } from '../lib/find.ts';
@@ -11,8 +11,10 @@ import { prefs } from '../lib/prefs.svelte.ts';
 import { openToday } from '../lib/review.ts';
 import { visit } from '../lib/turn.ts';
 import { ui } from '../lib/ui.svelte.ts';
+import { whereOn } from '../lib/whereabouts.ts';
 import Gear from './Gear.svelte';
 import Icon from './Icon.svelte';
+import PartList from './PartList.svelte';
 
 let { settings }: { settings: () => void } = $props();
 
@@ -29,6 +31,8 @@ function order(x: Found) {
 	return s * 1000 + a - 0.5; // a juzʾ that begins with a sura stands before it
 }
 
+/** what the list is of while nothing is typed */
+let view = $state<'suras' | 'parts'>('suras');
 let typed = $state('');
 let text = $state.raw<Text | null>(null);
 let failed = $state(false);
@@ -43,16 +47,28 @@ const here = $derived(contents.find((x) => x.kind === 'sura' && x.s === index.pa
 
 $effect(() => {
 	if (!ui.finding) return;
-	void show();
+	void untrack(show);
 });
 async function show() {
+	const { wanted } = ui;
+	ui.wanted = null;
 	typed = '';
+	if (wanted === 'suras') view = 'suras';
 	await tick();
+	settle();
 	// a keyboard that comes up by itself would cover half the list; where there are real keys, typing can start at once
-	if (matchMedia('(hover: hover)').matches) at('input', els.find)?.focus();
+	if (wanted ? wanted === 'typing' : matchMedia('(hover: hover)').matches) at('input', els.find)?.focus();
 	else list.focus({ preventScroll: true });
+}
+/** to the sura or ḥizb being read */
+function settle() {
 	const row = at('[aria-current]', list);
 	list.scrollTop = row ? row.offsetTop - list.offsetTop - 110 : 0;
+}
+async function look(at: typeof view) {
+	view = at;
+	await tick();
+	settle();
 }
 async function load() {
 	list.scrollTop = 0;
@@ -70,6 +86,11 @@ function go(x: Found | undefined) {
 	if (x.kind === 'words') visit(x.p, x.k, x.i, x.n);
 	else visit(x.p, 'k' in x ? x.k : undefined);
 }
+function toPart(k: string) {
+	openMushaf();
+	visit(pageOfAyah(k), k);
+}
+const reading = $derived(whereOn(prefs.page));
 /** the part of the screen the keyboard leaves free */
 function fit(home: HTMLElement) {
 	const v = window.visualViewport;
@@ -122,14 +143,24 @@ function fit(home: HTMLElement) {
 			>{planLine()}</span
 		><Icon name="next" />
 	</button>
+	{#if !typed.trim()}
+		<div class="views" role="group" aria-label={t().find}>
+			<button type="button" data-v="suras" aria-pressed={view === 'suras'} onclick={() => look('suras')}>{t().suras}</button>
+			<button type="button" data-v="parts" aria-pressed={view === 'parts'} onclick={() => look('parts')}>{t().parts}</button>
+		</div>
+	{/if}
 	<div class="list" tabindex="-1" bind:this={list}>
-		{#if ui.finding}
+		{#if ui.finding && view === 'parts' && !typed.trim()}
+			<PartList at={reading} pick={toPart} />
+		{:else if ui.finding}
 			{#each found as x}
 				<button class={['go', { part: x.kind === 'juz' }]} aria-current={x === here ? 'true' : undefined} onclick={() => go(x)}>
 					{#if x.kind === 'sura'}
 						<small>{num(x.s)}</small><span>{suraName(x.s)}</span>
 					{:else if x.kind === 'juz'}
 						<small></small><span>{t().juz(x.n)}</span>
+					{:else if x.kind === 'hizb'}
+						<small></small><span>{t().hizb(x.n)}</span>
 					{:else if x.kind === 'page'}
 						<small></small><span>{t().page(x.p)}</span>
 					{:else}

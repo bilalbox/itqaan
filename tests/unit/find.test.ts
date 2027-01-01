@@ -6,7 +6,13 @@ const read = (name: string) => JSON.parse(readFileSync(`public/data/${name}.json
 const index = read('index');
 const text = buildText(read('text'));
 const said = (x: Found) =>
-	x.kind === 'page' ? `p${x.p}` : x.kind === 'juz' ? `juz ${x.n}` : x.kind === 'sura' ? `sura ${x.s}` : x.k;
+	x.kind === 'page'
+		? `p${x.p}`
+		: x.kind === 'juz' || x.kind === 'hizb'
+			? `${x.kind} ${x.n}`
+			: x.kind === 'sura'
+				? `sura ${x.s}`
+				: x.k;
 
 test.each([
 	['2:255', '2:255'],
@@ -33,18 +39,22 @@ test.each([
 	['ق', 'sura 50'],
 	['juz 30', 'juz 30'],
 	['الجزء ٥', 'juz 5'],
+	['hizb 9', 'hizb 9'],
+	['Ḥizb 60', 'hizb 60'],
+	['حزب ٩', 'hizb 9'],
+	['الحزب 12', 'hizb 12'],
 	['صفحة ٥٠', 'p50'],
 	['page 604', 'p604'],
 ])('%s is %s', (typed, want) => {
 	expect(places(index, typed).map(said)[0]).toBe(want);
 });
 
-test('a number may be a page, a sura or a juzʾ', () => {
-	expect(places(index, '30').map(said)).toEqual(['p30', 'sura 30', 'juz 30']);
+test('a number may be a page, a sura, a juzʾ or a ḥizb', () => {
+	expect(places(index, '30').map(said)).toEqual(['p30', 'sura 30', 'juz 30', 'hizb 30']);
 	expect(places(index, '604').map(said)).toEqual(['p604']);
 });
 test('what is not in the mushaf is not found', () => {
-	for (const typed of ['2:287', '115:1', '0', '605', 'xyz', 'كلام ليس فيه'])
+	for (const typed of ['2:287', '115:1', '0', '605', 'hizb 61', 'xyz', 'كلام ليس فيه'])
 		expect([...places(index, typed), ...search(index, text, typed)], typed).toEqual([]);
 });
 

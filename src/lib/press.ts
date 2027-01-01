@@ -1,5 +1,6 @@
 // A finger on the mushaf: a long press raises something, a tap answers, reveals or puts away.
 import { $ } from './dom.ts';
+import { goHome } from './home.ts';
 import { chooser, dismiss } from './menu.svelte.ts';
 import { notes } from './notes.svelte.ts';
 import { prefs, save } from './prefs.svelte.ts';
@@ -7,6 +8,7 @@ import { ask, peek, revealMenu, slipMenu, toggleAyah } from './review.ts';
 import { close, open } from './surface.ts';
 import { ui } from './ui.svelte.ts';
 import { point } from './view.ts';
+import { whereOn } from './whereabouts.ts';
 
 const HOLD = 340; // ms
 const SLOP = 9; // px a finger may wander and still be holding
@@ -138,6 +140,14 @@ export function handlePresses(mushaf: HTMLElement) {
 		'click',
 		(e) => {
 			if (inNotes(e)) return;
+			const head = (e.target as Element).closest<HTMLElement>('.head button');
+			if (head && !chooser.now && !notes.sel) {
+				tap = null;
+				ui.strip = false;
+				if (head.matches('.suras')) return goHome('suras');
+				ui.parts = whereOn(Number(head.closest<HTMLElement>('.page')!.dataset.p));
+				return;
+			}
 			// a screen reader presses without a finger: the number of an ayah in what it reads, or the word that can be reached
 			const number = (e.target as Element).closest('.aloud button');
 			const said = number

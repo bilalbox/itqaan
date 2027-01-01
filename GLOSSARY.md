@@ -12,6 +12,10 @@ _Avoid_: session
 The pages a recitation begun from the plan goes through, in order. + leads from one to the next, wherever they are.
 _Avoid_: portion, queue
 
+**Quarter**:
+A fourth of a ḥizb, which is half a juzʾ. The head of a page says how many are behind the reader: ¼, ½ or ¾, as at the ۞ of the mushaf. In the first it says nothing.
+_Avoid_: rubʿ, maqraʾ, eighth of a juzʾ
+
 **Attempt**:
 One try at one ayah within a recitation. Hiding the ayah again begins a new one.
 

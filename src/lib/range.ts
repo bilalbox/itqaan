@@ -1,5 +1,6 @@
 // Ranges of the mushaf: juzʾ, ḥizb, page, surah and ayah, or the whole Quran, and drawing Ask me questions from a range.
 import { ayatOf, following, mushafIndex, pageOfAyah } from './data.ts';
+import { HIZB, QUARTERS } from './parts.ts';
 import { MAX, PAGES } from './prefs.svelte.ts';
 import { before } from './recitation.ts';
 import type { AyahKey, LenUnit, MushafIndex, Range, Unit } from './types.ts';
@@ -8,12 +9,6 @@ export interface QuestionBounds {
 	from: number;
 	to: number;
 }
-
-/** The ayah each of the 60 customary aḥzāb begins with (every odd ḥizb begins a juzʾ). */
-export const HIZB: readonly AyahKey[] =
-	'1:1 2:75 2:142 2:203 2:253 3:15 3:93 3:171 4:24 4:88 4:148 5:27 5:82 6:36 6:111 7:1 7:88 7:171 8:41 9:34 9:93 10:26 11:6 11:84 12:53 13:19 15:1 16:51 17:1 17:99 18:75 20:1 21:1 22:1 23:1 24:21 25:21 26:111 27:56 28:51 29:46 31:22 33:31 34:24 36:28 37:145 39:32 40:41 41:47 43:24 46:1 48:18 51:31 55:1 58:1 62:1 67:1 72:1 78:1 87:1'.split(
-		' ',
-	);
 
 export function ayahCount(s: number, idx: MushafIndex = mushafIndex()): number {
 	return idx.surahs[s - 1][2];
@@ -54,6 +49,17 @@ export const juzOf = (k: AyahKey, idx: MushafIndex = mushafIndex()) =>
 		k,
 	);
 export const hizbOf = (k: AyahKey) => lastBegun(HIZB, k);
+
+/** The ayat of each of the four quarters of a ḥizb. */
+export function quartersOf(hizb: number, idx: MushafIndex = mushafIndex()): AyahKey[][] {
+	const first = (hizb - 1) * 4;
+	return [0, 1, 2, 3].map((i) => {
+		const end = QUARTERS[first + i + 1];
+		const out: AyahKey[] = [];
+		for (let k: AyahKey | null = QUARTERS[first + i]; k && k !== end; k = following(k, idx)) out.push(k);
+		return out;
+	});
+}
 
 /** Which page, ḥizb, juzʾ or surah this ayah sits in. */
 export function indexOf(unit: Unit, k: AyahKey, idx: MushafIndex = mushafIndex()): number {

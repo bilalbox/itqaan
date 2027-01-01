@@ -8,9 +8,16 @@ const found = (app: App) =>
 test.describe('on a phone', () => {
 	test.use(phone);
 
-	test('the list opens at the sura being read, and leads to another @every', async ({ app, page }) => {
+	test('the sura in the head leads to the list, which opens at it, and on to another @every', async ({
+		app,
+		page,
+	}) => {
 		await app.open({ lang: 'en' });
 		await app.choose('find');
+		await page.click('#find [data-v=parts]');
+		await page.click('#find .resume');
+		await page.locator('.page[data-p="9"] .suras').click();
+		await expect(page.locator('#find [data-v=suras]')).toHaveAttribute('aria-pressed', 'true');
 		const here = page.locator('#find .go[aria-current]');
 		await expect(here).toContainText('Al-Baqarah');
 		await expect(here).toBeInViewport();
@@ -22,6 +29,28 @@ test.describe('on a phone', () => {
 		await app.wait(300);
 		expect(await app.pageNumber()).toBe(293);
 		expect((await app.prefs()).page).toBe(293);
+	});
+
+	test('the search button is ready to be typed in, and back still leads to the page @every', async ({
+		app,
+		page,
+	}) => {
+		await app.open();
+		await page.mouse.click(195, 822);
+		// within the tap itself: later is too late for the keyboard of an iPhone
+		const at = await page.locator('#strip [data-a=find]').evaluate((e: HTMLElement) => {
+			e.click();
+			return document.activeElement?.tagName;
+		});
+		expect(at).toBe('INPUT');
+		await app.wait(450);
+		await expect(page.locator('#find input')).toBeFocused();
+		await page.keyboard.type('100');
+		await page.keyboard.press('Enter');
+		await expect.poll(app.pageNumber).toBe(100);
+		await page.goBack();
+		await expect(page.locator('#find')).toBeVisible();
+		await expect(page.locator('#find input'), 'not asked for this time').not.toBeFocused();
 	});
 
 	test('words of an ayah lead to it, and a tap clears the mark', async ({ app, page }) => {
@@ -122,6 +151,13 @@ test.describe('at the foot of the page', () => {
 
 test.describe('on a computer', () => {
 	test.use(desk);
+	test('the sura in the head leads to the list, and not to typing', async ({ app, page }) => {
+		await app.open();
+		await page.locator('.page[data-p="9"] .suras').click();
+		await expect(page.locator('#find .go[aria-current]')).toBeInViewport();
+		await app.wait(300);
+		await expect(page.locator('#find input')).not.toBeFocused();
+	});
 	test('typing starts at once', async ({ app, page }) => {
 		await app.open();
 		await app.choose('find');

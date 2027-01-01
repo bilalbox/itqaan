@@ -13,7 +13,7 @@ A review plan says what to recite each day, for those who have memorised much or
 
 Itqaan helps you review. It does not replace learning and reviewing with a certified teacher, and its automatic checks can be wrong.
 
-All 604 pages of the Madīnah muṣḥaf are here. It opens where you left it, and going back from a page leads home, to the search. Search goes to a sura, a page, an ayah (2:255) or the words of one, typed in today's spelling. The interface is in Arabic, English and Indonesian. Pages you have opened work offline, and the settings can download the rest.
+All 604 pages of the Madīnah muṣḥaf are here. It opens where you left it, and going back from a page leads home, to the search. The head of a page says which juzʾ, ḥizb and quarter you are in, and in murājaʿah how much of the ḥizb you have revealed; press it to go to another, or the name of the sura for the list of them. Search goes to a sura, a page, a juzʾ or ḥizb, an ayah (2:255) or the words of one, typed in today's spelling. The interface is in Arabic, English and Indonesian. Pages you have opened work offline, and the settings can download the rest.
 
 ## Run it
 

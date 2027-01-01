@@ -1,7 +1,7 @@
 // The mushaf itself: 604 pages side by side, of which only the few around the reader are drawn.
 import { face, type Ink, indonesianTafsir, mushafIndex, pageData, pageFont, textFont } from './data.ts';
 import { $, $$, els, esc, wide } from './dom.ts';
-import { arNum, JUZ, t } from './i18n.ts';
+import { arNum, t } from './i18n.ts';
 import { layout, linesHTML } from './layout.ts';
 import { paint } from './paint.ts';
 import { PAGES, prefs, save } from './prefs.svelte.ts';
@@ -30,12 +30,13 @@ export function open(): number[] {
 	return wide() ? [p - 1 + (p % 2), p + (p % 2)] : [p];
 }
 
-export function buildPager() {
+/** where: the part of the head that says which juzʾ and ḥizb a page is in */
+export function buildPager(where: (p: number) => string) {
 	const { surahs, pages: all } = mushafIndex();
 	els.mushaf.innerHTML = all
 		.map(
-			({ p, juz, s, w }) =>
-				`<section class="page ${p % 2 ? 'odd' : 'even'}" data-p="${p}" aria-hidden="true"><div class="paper"><div class="head"><span>سورة ${esc(surahs[s - 1][0])}</span><span>الجزء ${JUZ[juz - 1]}</span></div><div class="lines" style="--em:${w}"></div><div class="foot"><span>${arNum(p)}</span></div></div></section>`,
+			({ p, s, w }) =>
+				`<section class="page ${p % 2 ? 'odd' : 'even'}" data-p="${p}" aria-hidden="true"><div class="paper"><div class="head"><button type="button" class="suras" tabindex="-1">سورة ${esc(surahs[s - 1][0])}</button>${where(p)}</div><div class="lines" style="--em:${w}"></div><div class="foot"><span>${arNum(p)}</span></div></div></section>`,
 		)
 		.join('');
 	pages = $$('.page', els.mushaf);

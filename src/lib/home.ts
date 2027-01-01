@@ -2,7 +2,8 @@
 // of the one before, so that the back button or gesture leads from one to the other, and from home out of itqaan. The screens of the
 // review plan stand on home too, one at a time, and the mushaf takes their place when it is opened from them. Opened from the settings
 // over the mushaf they stand on the mushaf, and lead back to it.
-import { els } from './dom.ts';
+import { flushSync } from 'svelte';
+import { $, els } from './dom.ts';
 import { quiet } from './listen.svelte.ts';
 import { dismiss } from './menu.svelte.ts';
 import { type PlanScreen, planning } from './planning.svelte.ts';
@@ -43,6 +44,7 @@ function show(home: boolean) {
 		els.settings.close();
 	}
 	ui.strip = false;
+	ui.parts = null;
 	ui.finding = home;
 	prefs.home = home;
 	save();
@@ -119,8 +121,15 @@ export function arrive() {
 	return () => off.abort();
 }
 /** The mushaf is always opened from home: going there is going back. */
-export function goHome() {
+export function goHome(wanted: typeof ui.wanted = null) {
 	layHome();
+	ui.wanted = wanted;
+	if (wanted === 'typing') {
+		// at once, and not when the history has gone back: an iPhone raises its keyboard only within the tap
+		show(true);
+		flushSync();
+		$('input', els.find)?.focus();
+	}
 	history.go(place() === 'voice' ? -2 : -1);
 }
 export function openMushaf() {

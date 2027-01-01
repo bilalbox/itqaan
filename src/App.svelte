@@ -7,6 +7,7 @@ import Find from './components/Find.svelte';
 import Gear from './components/Gear.svelte';
 import Icon from './components/Icon.svelte';
 import Notes from './components/Notes.svelte';
+import Parts from './components/Parts.svelte';
 import Plan from './components/Plan.svelte';
 import Settings from './components/Settings.svelte';
 import Voice from './components/Voice.svelte';
@@ -35,13 +36,14 @@ import { update } from './lib/update.svelte.ts';
 import { refresh } from './lib/view.ts';
 import { voice } from './lib/voice.svelte.ts';
 import { regain, walks } from './lib/walk.ts';
+import { whereHTML } from './lib/whereabouts.ts';
 import { connect } from './listen/model.svelte.ts';
 
 /** Runs once. Untracked, or every setting read in here would build the mushaf again when it changes. */
 const mushaf = (main: HTMLElement) => untrack(() => begin(main));
 function begin(main: HTMLElement) {
 	els.mushaf = main;
-	buildPager();
+	buildPager(whereHTML);
 	applyTheme();
 	onNight(applyTheme);
 	onChosen((what) => {
@@ -97,7 +99,7 @@ async function menu() {
 /** what had the focus goes with the strip */
 const strip = () => () => void tick().then(() => regain());
 function onkeydown(e: KeyboardEvent) {
-	if (els.settings.open || voice.covering) return;
+	if (els.settings.open || ui.parts || voice.covering) return;
 	if (planning.asking || planning.screen) {
 		if (e.key !== 'Escape') return;
 		if (planning.asking) planning.later();
@@ -157,6 +159,7 @@ function onresize() {
 <Plan />
 <Voice />
 {#if planning.asking}<Ending />{/if}
+{#if ui.parts}<Parts />{/if}
 <!-- while the reader is at home or in Voice mode nothing under it can be reached -->
 <div id="book" inert={covered}>
 	<main id="mushaf" class={{ stripped: ui.strip, reviewing: ui.mode === 'review' }} aria-label={t().book} {@attach mushaf}></main>
@@ -173,7 +176,7 @@ function onresize() {
 			<button data-a="voice" onclick={() => voice.enter()}>{t().voice}</button>
 			</span>
 			<span>
-			<button data-a="find" aria-label={t().find} onclick={goHome}><Icon name="find" /></button>
+			<button data-a="find" aria-label={t().find} onclick={() => goHome('typing')}><Icon name="find" /></button>
 			<Gear data-a="settings" {settings} />
 			</span>
 		</div>

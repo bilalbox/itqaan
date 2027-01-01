@@ -4,8 +4,12 @@ export const ui = $state({
 	/** read: the bare page. review: murajaʿah, every word hidden. test: only the words that are easy to swap. */
 	mode: 'read' as 'read' | 'review' | 'test',
 	strip: false,
+	/** the way to another juzʾ or ḥizb is raised, from this ayah */
+	parts: null as AyahKey | null,
 	/** at home: the search covers the mushaf */
 	finding: false,
+	/** what home was asked for, until it has opened: the list of suras, or to type at once. Otherwise only real keys are typed with. */
+	wanted: null as 'suras' | 'typing' | null,
 	tip: '',
 	/** where the reader was before following a look-alike */
 	trail: null as { p: number; k: AyahKey; w: number } | null,

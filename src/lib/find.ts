@@ -1,9 +1,11 @@
-// Finding a place in the mushaf: by sura, ayah, page or juzʾ, or by words of an ayah typed in today's spelling.
+// Finding a place in the mushaf: by sura, ayah, page, juzʾ or ḥizb, or by words of an ayah typed in today's spelling.
+import { HIZB } from './parts.ts';
 import type { MushafIndex } from './types.ts';
 
 export type Found =
 	| { kind: 'page'; p: number }
 	| { kind: 'juz'; n: number; p: number; k: string }
+	| { kind: 'hizb'; n: number; p: number; k: string }
 	| { kind: 'sura'; s: number; p: number }
 	| { kind: 'ayah'; k: string; p: number }
 	/** words of an ayah: n of them from i */
@@ -90,6 +92,12 @@ export function places(index: MushafIndex, typed: string): Found[] {
 		const at = index.juz[n - 1];
 		return at ? [{ kind: 'juz', n, p: pageOf(index, ...at), k: at.join(':') }] : [];
 	};
+	const hizb = (n: number): Found[] => {
+		const k = HIZB[n - 1];
+		if (!k) return [];
+		const [s, a] = k.split(':').map(Number);
+		return [{ kind: 'hizb', n, p: pageOf(index, s, a), k }];
+	};
 	const sura = (s: number): Found[] =>
 		index.surahs[s - 1] ? [{ kind: 'sura', s, p: pageOf(index, s, 1) }] : [];
 	const ayah = (s: number, a: number): Found[] =>
@@ -100,7 +108,7 @@ export function places(index: MushafIndex, typed: string): Found[] {
 	const number = /^(\d+)$/.exec(q);
 	if (number) {
 		const n = Number(number[1]);
-		return [...page(n), ...sura(n), ...juz(n)];
+		return [...page(n), ...sura(n), ...juz(n), ...hizb(n)];
 	}
 	const pair = /^(\d+)\s*[:：/.,،\s-]\s*(\d*)$/.exec(q);
 	if (pair) return pair[2] ? ayah(Number(pair[1]), Number(pair[2])) : sura(Number(pair[1]));
@@ -110,6 +118,8 @@ export function places(index: MushafIndex, typed: string): Found[] {
 		const n = Number(digits);
 		if (/^(صفح[ةه]|page|pg?\.?|halaman|hal\.?|hlm\.?)$/i.test(name)) return page(n);
 		if (/^(ال)?(جزء|جز)$|^ju[zs]['ʾʼ’]?$/i.test(name.replace(MARKS, ''))) return juz(n);
+		if (/^(ال)?حزب$|^h[iı]zi?b$/i.test(name.replace(MARKS, '').normalize('NFD').replace(/\p{M}/gu, '')))
+			return hizb(n);
 		return suras(index, name).flatMap((s) => ayah(s, n));
 	}
 	return suras(index, q).flatMap(sura);

@@ -32,6 +32,7 @@ const bare = () =>
 	!document.hidden &&
 	!ui.finding &&
 	!ui.strip &&
+	!ui.parts &&
 	!planning.screen &&
 	!planning.asking &&
 	!voice.open &&

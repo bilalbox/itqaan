@@ -149,6 +149,44 @@ svg {
 	bottom: calc(var(--bot) + 8px);
 	justify-content: center;
 }
+.head button {
+	position: relative;
+	color: inherit;
+	line-height: inherit;
+}
+/* as much to press as there is room for, between the edge of the screen and the first line */
+.head button::before {
+	content: "";
+	position: absolute;
+	inset: -10px -18px -12px -8px;
+}
+.head .where::before {
+	inset: -10px -8px -12px -18px;
+}
+/* how much of each quarter of the ḥizb has been revealed */
+.way {
+	display: none;
+	position: absolute;
+	inset: 100% 0 auto;
+	gap: 3px;
+}
+.reviewing .way {
+	display: flex;
+}
+.way b {
+	flex: 1;
+	height: 3px;
+	border-radius: 2px;
+	overflow: hidden;
+	background: var(--line);
+}
+.way b::before {
+	content: "";
+	display: block;
+	width: calc(var(--done, 0) * 100%);
+	height: 100%;
+	background: var(--here);
+}
 .lines {
 	--h: calc(100cqh - var(--top) - var(--bot) - 78px);
 	--fs: min(calc((100cqw - 30px) / var(--em)), calc(var(--h) / 15 / 1.62));
@@ -1592,6 +1630,24 @@ a.act {
 	width: 44px;
 	height: 44px;
 }
+.views {
+	flex: none;
+	display: flex;
+	gap: 4px;
+	padding: 6px 12px 0;
+}
+.views button {
+	flex: 1;
+	min-height: 44px;
+	border-bottom: 2px solid transparent;
+	color: var(--soft);
+	font-size: 0.9375rem;
+}
+.views button[aria-pressed="true"] {
+	border-color: var(--here);
+	color: var(--here);
+	font-weight: 600;
+}
 #find .list {
 	flex: 1;
 	overflow-y: auto;
@@ -1619,13 +1675,17 @@ a.act {
 	color: var(--soft);
 	font-size: 0.8125rem;
 }
+.go.part > :nth-child(2) {
+	display: flex;
+	align-items: center;
+	gap: 1em;
+	margin-inline-end: 1em;
+	white-space: nowrap;
+}
 .go.part > :nth-child(2)::after {
 	content: "";
-	display: inline-block;
-	width: calc(100% - 9em);
-	margin-inline-start: 1em;
+	flex: 1;
 	border-top: 1px solid var(--line);
-	vertical-align: middle;
 }
 .go[aria-current] {
 	background: var(--here-wash);
