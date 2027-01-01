@@ -1586,6 +1586,10 @@ packages:
     resolution: {integrity: sha512-hsU18Ae8CDTR6Kgu9DYf0EbCr/a5iGL0rytQDobUcdpYOKokk8LEjVphnXkDkgpi0wYVsqrXuP0bZxJaTqdgoA==}
     engines: {node: '>= 0.4'}
 
+  async-generator-function@1.0.0:
+    resolution: {integrity: sha512-+NAXNqgCrB95ya4Sr66i1CL2hqLVckAk7xwRYWdcm39/ELQ6YNn1aw5r0bdQtqNZgQpEWzc5yc/igXc7aL5SLA==}
+    engines: {node: '>= 0.4'}
+
   async@3.2.6:
     resolution: {integrity: sha512-htCUDlxyyCLMgaM3xXg0C0LW2xqfuQ6p05pCEIsXuyQ+a1koYKTuBMzRNwmybfLgvJDMd0r1LTn4+E0Ti6C2AA==}
 
@@ -1750,8 +1754,8 @@ packages:
     engines: {node: '>=0.10.0'}
     hasBin: true
 
-  electron-to-chromium@1.5.515:
-    resolution: {integrity: sha512-WF3ablRiaduQgpJUG2CaaZE/mE9KoJJoe7vbcZ8SgxD1eo3iSEANlgo7UOl34qFxhsFjxq+/9AISR3ySEnrdqw==}
+  electron-to-chromium@1.5.517:
+    resolution: {integrity: sha512-xLabu7/GolFWpERFLb/RNIVTAsOEmMfWHcCwFnv0I5yqs9O5FMpMxrmSiceqan+qmqLP9JxM9BLVB0TCzVGAqw==}
 
   error-stack-parser-es@1.0.5:
     resolution: {integrity: sha512-5qucVt2XcuGMcEGgWI7i+yZpmpByQ8J1lHhcL7PwqCwu9FPP3VUXzT4ltHe5i2z9dePwEHcDVOAfSnHsOlCXRA==}
@@ -1876,8 +1880,8 @@ packages:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
     engines: {node: '>=6.9.0'}
 
-  get-intrinsic@1.3.0:
-    resolution: {integrity: sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==}
+  get-intrinsic@1.3.2:
+    resolution: {integrity: sha512-o5Gl5nl0wVPUgfrwuy7ALBD75jqN3BmAYUmd0+nn5OiRaJByHKuJJBh2VTqny43STuxj3UPsjXnXPzBklwpLYQ==}
     engines: {node: '>= 0.4'}
 
   get-own-enumerable-property-symbols@3.0.2:
@@ -2071,8 +2075,8 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
-  json-schema-traverse@1.0.0:
-    resolution: {integrity: sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug==}
+  json-schema-traverse@1.1.0:
+    resolution: {integrity: sha512-//F+WGC8uFp9ueYWUKQhHohF6O7Gud7No1BI/o8OsZ/i/m3AshiQbfgyz3tsTrdpATdM9o8/ngzoK2OmGRGeWw==}
 
   json5@2.2.3:
     resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
@@ -2184,8 +2188,8 @@ packages:
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
 
-  magic-string@1.5.3:
-    resolution: {integrity: sha512-0sEF9Kk18C0lziFk/Dkn8b3q4pCSNp19gNJeWY1FfjMFAjIgq/PgGCq9qzwoTRSVNRkR+lNG0lM7wnsncgmB1w==}
+  magic-string@1.5.4:
+    resolution: {integrity: sha512-h3hh94s2g376Fvz58EmyQopu6y+lwzlFt16iMSfhm8WY9NMCxbBszS/n6vrFU8HwZZOc+INayL+kqTi6wcOtPw==}
 
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
@@ -2381,8 +2385,8 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  serialize-javascript@7.1.6:
-    resolution: {integrity: sha512-ig+UqQwIFgDLXrhdgJBMEvLQ7SwEDlIy7gOdt/7hhqzivcYAbh/VuAtImD0RjEr5UMO2/elTYnurrdMvZOWhRA==}
+  serialize-javascript@7.1.7:
+    resolution: {integrity: sha512-1UgUFZEUwMlyfcBUsxdfjTLgmoOP0WRIdmcMUbolVmy/SuL85kt1KUaz2TepFLrG+May/bOCEae8Cm8zq4RtAQ==}
     engines: {node: '>=20.0.0'}
 
   set-function-length@1.2.2:
@@ -3847,7 +3851,7 @@ snapshots:
 
   '@rollup/plugin-terser@1.1.0(rollup@4.71.1)':
     dependencies:
-      serialize-javascript: 7.1.6
+      serialize-javascript: 7.1.7
       smob: 1.6.2
       terser: 5.51.4
     optionalDependencies:
@@ -4061,7 +4065,7 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
-      magic-string: 1.5.3
+      magic-string: 1.5.4
     optionalDependencies:
       vite: 8.4.6(@types/node@26.6.12)(terser@5.51.4)
 
@@ -4073,7 +4077,7 @@ snapshots:
     dependencies:
       fast-deep-equal: 3.1.5
       fast-uri: 3.1.9
-      json-schema-traverse: 1.0.0
+      json-schema-traverse: 1.1.0
       require-from-string: 2.0.2
 
   aria-query@5.3.1: {}
@@ -4090,12 +4094,14 @@ snapshots:
       define-properties: 1.2.1
       es-abstract: 1.24.2
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
       is-array-buffer: 3.0.5
 
   assertion-error@2.0.1: {}
 
   async-function@1.0.0: {}
+
+  async-generator-function@1.0.0: {}
 
   async@3.2.6: {}
 
@@ -4149,7 +4155,7 @@ snapshots:
     dependencies:
       baseline-browser-mapping: 2.11.46
       caniuse-lite: 1.0.30001835
-      electron-to-chromium: 1.5.515
+      electron-to-chromium: 1.5.517
       node-releases: 2.0.71
       update-browserslist-db: 1.4.1(browserslist@4.30.0)
 
@@ -4164,13 +4170,13 @@ snapshots:
     dependencies:
       call-bind-apply-helpers: 1.0.2
       es-define-property: 1.0.1
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
       set-function-length: 1.2.2
 
   call-bound@1.0.4:
     dependencies:
       call-bind-apply-helpers: 1.0.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
 
   caniuse-lite@1.0.30001835: {}
 
@@ -4266,7 +4272,7 @@ snapshots:
     dependencies:
       jake: 10.9.4
 
-  electron-to-chromium@1.5.515: {}
+  electron-to-chromium@1.5.517: {}
 
   error-stack-parser-es@1.0.5: {}
 
@@ -4293,7 +4299,7 @@ snapshots:
       es-set-tostringtag: 2.1.0
       es-to-primitive: 1.3.4
       function.prototype.name: 1.2.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
       get-proto: 1.0.1
       get-symbol-description: 1.1.0
       globalthis: 1.0.4
@@ -4347,7 +4353,7 @@ snapshots:
   es-set-tostringtag@2.1.0:
     dependencies:
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
       has-tostringtag: 1.0.2
       hasown: 2.0.4
 
@@ -4433,13 +4439,16 @@ snapshots:
 
   gensync@1.0.0-beta.2: {}
 
-  get-intrinsic@1.3.0:
+  get-intrinsic@1.3.2:
     dependencies:
+      async-function: 1.0.0
+      async-generator-function: 1.0.0
       call-bind-apply-helpers: 1.0.2
       es-define-property: 1.0.1
       es-errors: 1.3.0
       es-object-atoms: 1.1.2
       function-bind: 1.1.2
+      generator-function: 2.0.1
       get-proto: 1.0.1
       gopd: 1.2.0
       has-symbols: 1.1.0
@@ -4457,7 +4466,7 @@ snapshots:
     dependencies:
       call-bound: 1.0.4
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
 
   glob@11.1.0:
     dependencies:
@@ -4509,7 +4518,7 @@ snapshots:
     dependencies:
       call-bind: 1.0.9
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
 
   is-async-function@2.1.1:
     dependencies:
@@ -4537,7 +4546,7 @@ snapshots:
   is-data-view@1.0.3:
     dependencies:
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
       is-typed-array: 1.1.15
 
   is-date-object@1.1.0:
@@ -4619,7 +4628,7 @@ snapshots:
   is-weakset@2.0.4:
     dependencies:
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
 
   isarray@2.0.5: {}
 
@@ -4639,7 +4648,7 @@ snapshots:
 
   jsesc@3.1.0: {}
 
-  json-schema-traverse@1.0.0: {}
+  json-schema-traverse@1.1.0: {}
 
   json5@2.2.3: {}
 
@@ -4718,7 +4727,7 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  magic-string@1.5.3:
+  magic-string@1.5.4:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
@@ -4779,7 +4788,7 @@ snapshots:
   own-keys@1.0.2:
     dependencies:
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
       object-keys: 1.1.1
       safe-push-apply: 1.0.0
 
@@ -4827,7 +4836,7 @@ snapshots:
       es-abstract: 1.24.2
       es-errors: 1.3.0
       es-object-atoms: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
       get-proto: 1.0.1
       which-builtin-type: 1.2.1
 
@@ -4932,7 +4941,7 @@ snapshots:
     dependencies:
       call-bind: 1.0.9
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
       has-symbols: 1.1.0
       isarray: 2.0.5
 
@@ -4953,14 +4962,14 @@ snapshots:
 
   semver@7.8.6: {}
 
-  serialize-javascript@7.1.6: {}
+  serialize-javascript@7.1.7: {}
 
   set-function-length@1.2.2:
     dependencies:
       define-data-property: 1.1.4
       es-errors: 1.3.0
       function-bind: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
       gopd: 1.2.0
       has-property-descriptors: 1.0.2
 
@@ -5025,14 +5034,14 @@ snapshots:
     dependencies:
       call-bound: 1.0.4
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
       object-inspect: 1.14.0
 
   side-channel-weakmap@1.0.2:
     dependencies:
       call-bound: 1.0.4
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
       object-inspect: 1.14.0
       side-channel-map: 1.0.1
 
@@ -5074,7 +5083,7 @@ snapshots:
       es-abstract: 1.24.2
       es-errors: 1.3.0
       es-object-atoms: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.2
       gopd: 1.2.0
       has-symbols: 1.1.0
       internal-slot: 1.1.0
@@ -5318,7 +5327,7 @@ snapshots:
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
-      magic-string: 1.5.3
+      magic-string: 1.5.4
       obug: 3.0.0
       picomatch: 4.0.7
       std-env: 4.3.0

@@ -64,7 +64,7 @@ function save() {
 .setup {
 	flex: 1;
 	min-height: 0;
-	overflow-y: auto;
+	overflow: hidden auto;
 	padding: 0 18px;
 }
 p {
@@ -93,7 +93,11 @@ p {
 	margin: 10px 0;
 }
 .tiles[data-by="sura"] {
-	grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(7.6rem, 1fr));
+}
+/* the names are shorter in Arabic */
+:global(#plan[lang="ar"]) .tiles[data-by="sura"] {
+	grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
 }
 .tiles button {
 	display: flex;
@@ -158,5 +162,14 @@ p {
 	background: var(--raised);
 	color: inherit;
 	font: inherit;
+}
+@media (forced-colors: active) {
+	.tiles :is([data-how="firm"], [data-how="shaky"], [data-how="weak"], [data-how="mixed"]) {
+		forced-color-adjust: none;
+		background:
+			linear-gradient(HighlightText, HighlightText) 0 100% / var(--foot) 7px no-repeat,
+			Highlight;
+		color: HighlightText;
+	}
 }
 </style>

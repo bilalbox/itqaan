@@ -85,7 +85,7 @@ dialog {
 	overflow: hidden;
 }
 dialog::backdrop {
-	background: #12110d33;
+	background: var(--veil);
 }
 .sheet {
 	height: 100%;
@@ -149,7 +149,6 @@ h2 {
 	flex: 1;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	scrollbar-width: thin;
 	padding: 6px 8px calc(var(--bot) + 8px);
 }
 </style>

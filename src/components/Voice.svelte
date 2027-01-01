@@ -295,6 +295,8 @@ const restatement = $derived.by(() => {
 .qari,
 .lost {
 	--ring: currentColor;
+	--thumb: #ffffffb3;
+	--thumb-held: #fff;
 }
 .told {
 	position: absolute;
@@ -644,6 +646,13 @@ p {
 	background: var(--here);
 	color: var(--paper);
 	font-weight: 600;
+}
+@media (forced-colors: active) {
+	.speeds label:has(:checked) {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
+	}
 }
 @media (max-height: 700px) {
 	.tally {

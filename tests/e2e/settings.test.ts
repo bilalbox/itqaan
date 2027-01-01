@@ -332,3 +332,57 @@ test.describe('in two tabs', () => {
 		expect(await app.pageNumber()).toBe(9);
 	});
 });
+
+test.describe('however it is shown', () => {
+	test.use({ viewport: { width: 390, height: 844 } });
+
+	test('with text twice as large, no choice in the settings covers another, or its name', async ({
+		app,
+		page,
+	}) => {
+		await app.open();
+		await app.choose('settings');
+		await page.addStyleTag({ content: 'html { font-size: 200% }' });
+		for (const lang of ['ar', 'en', 'id']) {
+			await page.locator(`[name=lang][value=${lang}] + span`).click();
+			const over = await page.locator('#settings [role=radiogroup]').evaluateAll((rows) =>
+				rows.flatMap((row) => {
+					const ink = [...row.querySelectorAll('span')]
+						.filter((e) => !e.querySelector('span'))
+						.map((e) => {
+							const range = document.createRange();
+							range.selectNodeContents(e);
+							return { text: e.textContent, r: range.getBoundingClientRect() };
+						});
+					return ink.flatMap((a, i) =>
+						ink
+							.slice(i + 1)
+							.filter(
+								(b) =>
+									Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 &&
+									Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 12,
+							)
+							.map((b) => `${a.text} / ${b.text}`),
+					);
+				}),
+			);
+			expect(over, lang).toEqual([]);
+		}
+	});
+
+	test('in the colours of the system, on and off, and what is chosen, are told apart', async ({
+		app,
+		page,
+	}) => {
+		await page.emulateMedia({ forcedColors: 'active' });
+		await app.open({ lang: 'en' });
+		await app.choose('settings');
+		const ground = (s: string) =>
+			page
+				.locator(s)
+				.first()
+				.evaluate((e) => getComputedStyle(e).backgroundColor);
+		expect(await ground('[role=switch]:checked')).not.toBe(await ground('[role=switch]:not(:checked)'));
+		expect(await ground('.seg label:has(:checked)')).not.toBe(await ground('.seg label:not(:has(:checked))'));
+	});
+});

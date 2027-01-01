@@ -167,7 +167,7 @@ $effect(() => {
 	color: var(--ink);
 }
 .vpick::backdrop {
-	background: #12110d66;
+	background: var(--veil);
 }
 .sheet {
 	height: 100%;
@@ -247,5 +247,19 @@ span {
 .none-row {
 	padding: 24px 4px;
 	color: var(--soft);
+}
+@media (forced-colors: active) {
+	.vpick {
+		outline: 1px solid CanvasText;
+		outline-offset: -1px;
+	}
+	li button[aria-current='true'] {
+		forced-color-adjust: none;
+		background: Highlight;
+		color: HighlightText;
+	}
+	li button[aria-current='true'] span {
+		color: inherit;
+	}
 }
 </style>

@@ -398,3 +398,25 @@ test.describe('on a computer', () => {
 		await expect(page.locator('.page[data-p="590"]')).toBeInViewport();
 	});
 });
+
+test('the name of every sura stays inside its tile', async ({ app, page }) => {
+	for (const width of [320, 360, 390, 1100]) {
+		await page.setViewportSize({ width, height: 800 });
+		if (width === 320) {
+			await begin(app);
+			await line(page).click();
+			await page.locator('#plan .seg input[value="sura"] + span').click();
+		}
+		const out = await page.locator('#plan .tiles button').evaluateAll((tiles) =>
+			tiles
+				.filter((e) => {
+					const range = document.createRange();
+					range.selectNodeContents(e);
+					const [ink, tile] = [range.getBoundingClientRect(), e.getBoundingClientRect()];
+					return ink.right > tile.right || ink.left < tile.left || e.scrollWidth > e.clientWidth;
+				})
+				.map((e) => e.textContent.trim()),
+		);
+		expect(out, `${width} wide`).toEqual([]);
+	}
+});
