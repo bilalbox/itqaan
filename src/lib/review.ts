@@ -3,9 +3,10 @@
 
 import { pageData, pageOfAyah } from './data.ts';
 import { $, clear, els } from './dom.ts';
+import { ended } from './hearing.ts';
 import { goHome, openMushaf, openPlan, openUnderVoice } from './home.ts';
 import { t } from './i18n.ts';
-import { quiet, ready } from './listen.svelte.ts';
+import { ear, quiet, ready, tellDoubts } from './listen.svelte.ts';
 import { plain, questions } from './lookalikes.ts';
 import { chooser, dismiss, raiseMenu } from './menu.svelte.ts';
 import { notes, select } from './notes.svelte.ts';
@@ -15,7 +16,8 @@ import type { Firmness } from './passes.ts';
 import { planning } from './planning.svelte.ts';
 import { player, stop } from './qari.svelte.ts';
 import { before } from './recitation.ts';
-import { reciting } from './reciting.ts';
+import { PROMPT, reciting } from './reciting.ts';
+import { endListOf } from './sitting.ts';
 import { close, open } from './surface.ts';
 import { onTo, turn, visit } from './turn.ts';
 import type { Place, WordId } from './types.ts';
@@ -43,6 +45,12 @@ const bare = () =>
 	!els.settings.open;
 /** route: the pages to go through, if it is begun from the plan */
 export function setMode(mode: typeof ui.mode, route: readonly number[] | null = null) {
+	change(mode);
+	if (mode === 'read') reciting.end({ back: !!reciting.route, free: bare });
+	else reciting.begin(route);
+	redraw();
+}
+function change(mode: typeof ui.mode) {
 	voice.abandon();
 	close();
 	quiet();
@@ -61,9 +69,25 @@ export function setMode(mode: typeof ui.mode, route: readonly number[] | null = 
 		if (!tipped) showTip(t().tip, 6000);
 		tipped = true;
 	}
-	if (mode === 'read') reciting.end({ back: !!reciting.route, free: bare });
-	else reciting.begin(route);
+}
+/**
+ * Done in murājaʿah. The page is bare at once; when the last words have been judged, what there is to look at is listed. The
+ * recitation goes on until then, as the list and its marks are of the one going on.
+ */
+export async function done() {
+	const was = reciting.now;
+	if (ear.on !== 'on' && !was.openSlips().length && !was.doubts().length) return setMode('read');
+	const back = !!reciting.route;
+	const at = performance.now();
+	change('read');
 	redraw();
+	await ended();
+	const list = await endListOf(was, (k) => pageData(pageOfAyah(k))).catch(() => null);
+	if (reciting.now !== was) return; // another has begun, and this one is over
+	const free = bare() && performance.now() - at <= PROMPT;
+	if (list && free) return voice.lookBack(list, back);
+	reciting.end(free ? { back, free: bare } : undefined);
+	if (bare()) tellDoubts(was);
 }
 
 // ---------------------------------------------------------------- what is due
@@ -136,7 +160,7 @@ export function step(by: 1 | -1) {
 		if (ks.filter(asked).length < ayat().filter(asked).length) return;
 		if (route) {
 			const next = reciting.after(onScreen());
-			if (!next) return setMode('read');
+			if (!next) return void done();
 			onTo(next);
 		} else turn(1);
 		reciting.now.restart();
@@ -195,10 +219,11 @@ export function hideFrom(k: string) {
 export async function slipMenu(el: HTMLElement) {
 	const k = el.dataset.k!;
 	const at = Number(el.dataset.w);
-	const slip = reciting.now.slipAt(k, at);
+	const find = () => reciting.now.slipAt(k, at) ?? reciting.now.doubtAt(k, at);
+	const slip = find();
 	if (!slip) return;
 	const { v } = await pageData(Number(el.closest<HTMLElement>('.page')!.dataset.p));
-	if (reciting.now.slipAt(k, at) !== slip || !el.isConnected) return; // put right meanwhile
+	if (find() !== slip || !el.isConnected) return; // put right meanwhile
 	const words = v[k].w.slice(slip.from, slip.to + 1);
 	const here = words.map((x) => x.t).join(' ');
 	if (reciting.now.isHidden(k, at)) reciting.now.uncover(k, at); // a gap: tapping it shows the word

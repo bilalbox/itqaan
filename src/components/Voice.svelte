@@ -7,6 +7,7 @@ import { LENS, prefs, SPEEDS, UNITS, type VoiceAct } from '../lib/prefs.svelte.t
 import { QARIS, type Qari } from '../lib/qaris.ts';
 import { juzOf } from '../lib/range.ts';
 import { slipId } from '../lib/recitation.ts';
+import type { OpenSlip } from '../lib/sitting.ts';
 import { edge } from '../lib/theme.ts';
 import type { LenUnit, Unit } from '../lib/types.ts';
 import { voice } from '../lib/voice.svelte.ts';
@@ -57,12 +58,13 @@ $effect(() => {
 	edge((voice.covering && bgTone) || 'paper');
 	return () => edge('paper');
 });
+const found = $derived(voice.slips.length + voice.doubts.length);
 /** For a screen reader, and only while the microphone is down: it would be heard as recitation. */
 const told = $derived(
 	voice.phase === 'paused'
 		? t().vm.paused
 		: voice.phase === 'done'
-			? `${t().vm.over}. ${voice.slips.length ? `${t().vm.look}: ${num(voice.slips.length)}` : t().vm.noneNoticed}`
+			? `${t().vm.over}. ${found ? `${t().vm.look}: ${num(found)}` : t().vm.noneNoticed}`
 			: '',
 );
 
@@ -91,6 +93,19 @@ const restatement = $derived.by(() => {
 });
 </script>
 
+{#snippet list(slips: OpenSlip[])}
+	<ul class="slips">
+		{#each slips as { slip, text } (slipId(slip))}
+			<li class={{ sound: slip.sound }}>
+				<button type="button" onclick={() => void voice.inspect(slip)}>
+					<b lang="ar" dir="rtl">{text}</b>
+					<span>{t().about[slip.about]}</span>
+					<small>{refOf(slip.k)}</small>
+				</button>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
 {#snippet count(n: number)}<p class="tally" style:--n={String(n).length}><span>{num(n)}</span></p>{/snippet}
 
 {#if voice.covering}
@@ -99,7 +114,7 @@ const restatement = $derived.by(() => {
 		id="voice"
 		class={['voice', bgTone]}
 		role="dialog"
-		aria-label={t().voice}
+		aria-label={voice.ofMurajaah ? t().review : t().voice}
 		tabindex="-1"
 		lang={prefs.lang}
 		dir={by('rtl', 'ltr')}
@@ -180,27 +195,24 @@ const restatement = $derived.by(() => {
 			<button type="button" class="v-go" onclick={() => voice.start()}>{t().vm.start[voice.act]}</button>
 			{#if pick}<RangePick side={pick} onclose={() => (pick = null)} />{/if}
 		{:else if voice.phase === 'done'}
-			<p class="big">{num(voice.slips.length)}</p>
+			<p class="big">{num(found)}</p>
 			<p class="unit">{t().vm.look}</p>
 			<div class="scroll">
-				<ul class="slips">
-					{#each voice.slips as { slip, text } (slipId(slip))}
-						<li class={{ sound: slip.sound }}>
-							<button type="button" onclick={() => void voice.inspect(slip)}>
-								<b lang="ar" dir="rtl">{text}</b>
-								<span>{t().about[slip.about]}</span>
-								<small>{refOf(slip.k)}</small>
-							</button>
-						</li>
-					{:else}
-						<li class="none-slips">{t().vm.noneNoticed}</li>
-					{/each}
-				</ul>
+				{#if !found}<p class="none-slips">{t().vm.noneNoticed}</p>{/if}
+				{#if voice.slips.length}{@render list(voice.slips)}{/if}
+				{#if voice.doubts.length}
+					<h3 class="apart">{t().plan.sounds(voice.doubts.length)}</h3>
+					{@render list(voice.doubts)}
+				{/if}
 			</div>
 			<p class="fine">{t().vm.mayBeWrong}</p>
 			<div class="row2">
-				<button type="button" onclick={() => voice.stopToSetup()}>{t().vm.change}</button>
-				<button type="button" class="strong" onclick={() => voice.start()}>{t().vm.once}</button>
+				{#if voice.ofMurajaah}
+					<button type="button" class="strong" onclick={() => void voice.leave()}>{t().done}</button>
+				{:else}
+					<button type="button" onclick={() => voice.stopToSetup()}>{t().vm.change}</button>
+					<button type="button" class="strong" onclick={() => voice.start()}>{t().vm.once}</button>
+				{/if}
 			</div>
 		{:else}
 			<button
@@ -235,7 +247,7 @@ const restatement = $derived.by(() => {
 						{#each voice.slips.slice(-14) as { slip } (slipId(slip))}<i class={slip.about}></i>{/each}
 						{#if voice.slips.length}
 							<span>{num(voice.slips.length)} {t().vm.look}</span>
-						{:else}
+						{:else if !voice.doubts.length}
 							<span>{t().vm.noneNoticed}</span>
 						{/if}
 					</p>
@@ -622,10 +634,15 @@ p {
 	color: var(--soft);
 }
 .none-slips {
-	display: block;
 	padding: 0.8rem 0;
 	color: var(--soft);
-	border-bottom: 0 !important;
+}
+.apart {
+	margin: 1.4rem 0 0.2rem;
+	color: var(--soft);
+	font-size: 0.9375rem;
+	font-weight: 400;
+	text-align: start;
 }
 .fine {
 	color: var(--soft);

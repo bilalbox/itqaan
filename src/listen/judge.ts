@@ -14,8 +14,8 @@ import type { Heard, Swap, Word } from './follower.ts';
 export const MARGIN = { skip: 6, swap: 3, other: 10 };
 /** The shortest silence, in frames, that is a stop. */
 const PAUSE = 5;
-/** The checks of the engine that are shown. */
-export const SHOW = ['vowel_sub', 'vowel_del', 'vowel_ins', 'cons_del'];
+/** The checks of the engine that are shown: a vowel said as another, and a letter left out. */
+export const SHOW = ['vowel_sub', 'cons_del'];
 
 /** Words count from the start of the text the follower was given. */
 export type Slip =
@@ -190,7 +190,6 @@ export function judge({
 	for (const s of sites) {
 		const p = said[s.word];
 		if (!s.flag || p.i < 0 || last.get(p.i) !== s.word || other.has(s.word)) continue;
-		if (!show.includes(s.flag.cls)) continue;
 		const unfinished = cut(s.word);
 		if (unfinished && !paused) continue;
 		// an ayah joined to the next: its last word changes, and correctly so
@@ -212,6 +211,7 @@ export function judge({
 			slip.cls = 'vowel_sub';
 			slip.was = [...s.window, full];
 		}
+		if (!show.includes(slip.cls)) continue;
 		if (unfinished && slip.cls !== 'vowel_sub') continue; // it lacks sounds, but has no others
 		out.push(slip);
 	}

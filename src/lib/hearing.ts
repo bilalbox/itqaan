@@ -122,10 +122,7 @@ export function noticesOf(o: {
 		sentBack: o.sentBack,
 		silence,
 		rested: () => !!o.listener()?.rested,
-		inQuestion(k, w) {
-			const slip = reciting.now.slipAt(k, w);
-			return !!slip && !slip.sound;
-		},
+		inQuestion: (k, w) => !!reciting.now.slipAt(k, w),
 		corrected(spans) {
 			const found = spans.map(({ k, from, to }): [number, number] => [o.find(k, from), o.find(k, to)]);
 			o.listener()?.recall(found.filter(([i]) => i >= 0));

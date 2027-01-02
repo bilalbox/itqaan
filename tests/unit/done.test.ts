@@ -12,6 +12,7 @@ const made = vi.hoisted(() => ({
 	slow: 0,
 	/** what turns out to have been said in it */
 	last: () => {},
+	lookBack: vi.fn(),
 }));
 vi.mock('../../src/listen/listener.ts', () => ({
 	Listener: class {
@@ -67,16 +68,16 @@ vi.mock('../../src/lib/recordings.ts', () => ({ keepAhead: async () => {} }));
 vi.mock('../../src/lib/surface.ts', () => ({ close() {} }));
 vi.mock('../../src/lib/turn.ts', () => ({ onRest() {} }));
 vi.mock('../../src/lib/view.ts', () => ({ ayat: () => [], explain() {} }));
-vi.mock('../../src/lib/voice.svelte.ts', () => ({ voice: { abandon() {} } }));
+vi.mock('../../src/lib/voice.svelte.ts', () => ({ voice: { abandon() {}, lookBack: made.lookBack } }));
 const files = async (path: string) => new Response(readFileSync(`public/${path.replace(/^\//, '')}`));
 vi.stubGlobal('fetch', files);
 vi.stubGlobal('document', { hidden: false });
 
 const { ayahSize, ayatOf, loadIndex, pageData } = await import('../../src/lib/data.ts');
 const { els } = await import('../../src/lib/dom.ts');
-const { listen } = await import('../../src/lib/listen.svelte.ts');
+const { listen, quiet } = await import('../../src/lib/listen.svelte.ts');
 const { planning } = await import('../../src/lib/planning.svelte.ts');
-const { setMode } = await import('../../src/lib/review.ts');
+const { done: pressDone, setMode } = await import('../../src/lib/review.ts');
 const { ui } = await import('../../src/lib/ui.svelte.ts');
 const { weak } = await import('../../src/lib/weak.svelte.ts');
 await loadIndex();
@@ -88,6 +89,7 @@ const words = (from: number, to: number): Event[] =>
 
 beforeEach(() => {
 	onDevice();
+	made.lookBack.mockClear();
 	vi.stubGlobal('fetch', files);
 	vi.stubGlobal('document', { hidden: false });
 	vi.useFakeTimers();
@@ -106,7 +108,7 @@ async function done(slow: number) {
 	made.to!.onHeard(words(0, size - 1), made.turn);
 	made.slow = slow;
 	made.last = () => made.to!.onHeard(words(size - 1, size), made.turn);
-	setMode('read');
+	void pressDone();
 	expect(ui.mode, 'back on the page at once').toBe('read');
 	expect(planning.asking).toBe(false);
 }
@@ -139,7 +141,56 @@ test('it does not come over home, or over another recitation', async () => {
 test('a word missed in the last take is marked weak', async () => {
 	await done(500);
 	const [k] = ayatOf(604);
-	made.last = () => made.to!.onSounds([{ k, w: 1, cls: '', was: [], heard: [], t: '', units: [], at: 0 }]);
+	made.last = () => made.to!.onJudged([{ type: 'swap', i: 1, n: 1 }], made.turn);
 	await vi.advanceTimersByTimeAsync(600);
 	expect(Object.keys(weak.marks)).toEqual([`${k}/1`]);
+});
+test('a vowel in question is said nothing of before listening is over, and marks no word as weak', async () => {
+	const vibrate = vi.fn();
+	vi.stubGlobal('navigator', { vibrate });
+	setMode('review');
+	await listen();
+	const [k] = ayatOf(604);
+	made.to!.onHeard(words(0, size - 1), made.turn);
+	ui.tip = '';
+	made.to!.onSounds([{ k, w: 1, cls: '', was: [], heard: [], t: '', units: [], at: 0 }]);
+	expect([ui.listening, ui.tip, vibrate.mock.calls.length]).toEqual([true, '', 0]);
+	made.slow = 500;
+	made.last = () => {};
+	quiet();
+	await vi.advanceTimersByTimeAsync(600);
+	expect(ui.listening).toBe(false);
+	expect(ui.tip).toMatch(/راجع كلمةً/);
+	expect(weak.marks).toEqual({});
+});
+
+test('Done lists what there is to look at, found in the last take too, and the recitation is over only after that', async () => {
+	await done(500);
+	const [k] = ayatOf(604);
+	made.last = () => {
+		made.to!.onHeard(words(size - 1, size), made.turn);
+		made.to!.onSounds([{ k, w: 1, cls: '', was: [], heard: [], t: '', units: [], at: 0 }]);
+	};
+	await vi.advanceTimersByTimeAsync(600);
+	expect(made.lookBack).toHaveBeenCalledOnce();
+	const [list, back] = made.lookBack.mock.calls[0];
+	expect([list.openSlips().length, list.doubts().length, back]).toEqual([0, 1, false]);
+	expect(list.doubts()[0].text).not.toBe('');
+	expect(state(), 'not asked over the list').toEqual([[], false]);
+	setMode('read');
+	expect(state()).toEqual([[604], true]);
+});
+test('the list does not come late, or over home', async () => {
+	const [k] = ayatOf(604);
+	const doubt = () => made.to!.onSounds([{ k, w: 1, cls: '', was: [], heard: [], t: '', units: [], at: 0 }]);
+	await done(4000);
+	made.last = doubt;
+	ui.tip = '';
+	await vi.advanceTimersByTimeAsync(4100);
+	expect(ui.tip, 'but it is said where').toMatch(/راجع كلمةً/);
+	await done(500);
+	made.last = doubt;
+	ui.finding = true;
+	await vi.advanceTimersByTimeAsync(600);
+	expect(made.lookBack).not.toHaveBeenCalled();
 });

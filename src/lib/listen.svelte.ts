@@ -7,10 +7,11 @@ import { rest } from './cues.ts';
 import { ayatOf, pageData, pageOfAyah } from './data.ts';
 import { wait } from './dom.ts';
 import { ended, getReady, IDLE, Lit, letGo, noticesOf, say, shown, spokenText } from './hearing.ts';
-import { refOf, t } from './i18n.ts';
+import { by, refOf, t } from './i18n.ts';
 import { dismiss } from './menu.svelte.ts';
 import { Microphone } from './microphone.ts';
 import { goPage, isNext, open } from './pager.ts';
+import { repaint } from './paint.ts';
 import { begin, end } from './pocket.ts';
 import { prefs } from './prefs.svelte.ts';
 import { correct, stop as hush, overheard } from './qari.svelte.ts';
@@ -20,7 +21,7 @@ import { reciting } from './reciting.ts';
 import { keepAhead } from './recordings.ts';
 import { Script } from './script.ts';
 import { onRest, turn } from './turn.ts';
-import { hideTip, showTip } from './ui.svelte.ts';
+import { hideTip, showTip, ui } from './ui.svelte.ts';
 import { ayat, explain } from './view.ts';
 
 class Ear {
@@ -156,6 +157,8 @@ export async function listen() {
 	try {
 		recited = performance.now();
 		ear.on = 'on';
+		ui.listening = true;
+		void repaint(); // what was marked when listening last stopped waits again
 		// before there is a listener: pointing it again after aim() would drop the take that holds what was said while loading
 		const recitation = reciting.now;
 		recitation.restart();
@@ -206,8 +209,14 @@ export function quiet() {
 	notices.over();
 	const done = listener;
 	listener = null;
-	void (done ? letGo(done) : ended()).then(() => ear.on || rest());
+	const was = reciting.now;
+	void (done ? letGo(done) : ended()).then(() => {
+		if (!ear.on) rest();
+		if (done && ui.mode === 'review') tellDoubts(was); // after Done they are listed
+	});
 	ear.on = '';
+	ui.listening = false;
+	void repaint();
 	ear.level = 0;
 	go = null;
 	mic?.close();
@@ -274,16 +283,20 @@ async function onward(when: 'soon' | 'now') {
 	listener?.more(text); // even if the reader has turned by hand meanwhile: the script counts these words
 	if (from.includes(prefs.page)) turn(1);
 }
-/** Letters and vowels that sounded otherwise, a moment after the ayah was recited. */
+/** Letters and vowels that sounded otherwise. They are often wrong, so nothing is said of them while the reader recites. */
 function sounds(x: Followed, xs: Sound[]) {
-	const by = Map.groupBy(xs, (s) => s.k);
-	for (const [k, of] of by) {
-		const o = x.recitation.doubted(
+	for (const [k, of] of Map.groupBy(xs, (s) => s.k))
+		x.recitation.doubted(
 			k,
 			of.map((s) => ({ word: s.w, ...shown(s) })),
 		);
-		if (!goesOn(x)) continue;
-		mind(o);
-		if (o.slips && !ayat().includes(k)) showTip(t().soundAt(refOf(k)), 4000);
-	}
+}
+/** how many ayat are named at once */
+const NAMED = 3;
+/** Listening is over, and its last words are judged: in which ayat a letter or a vowel is to be looked at. */
+export function tellDoubts(r: Recitation) {
+	const ks = [...new Set(r.doubts().map((x) => x.k))];
+	if (!ks.length || ear.on || ui.tip) return;
+	const more = ks.length > NAMED ? '…' : '';
+	showTip(t().soundAt(ks.slice(0, NAMED).map(refOf).join(by('، ', ', '))) + more, 8000);
 }

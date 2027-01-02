@@ -227,3 +227,49 @@ test('space unfolds what has the focus in the notes, and reveals nothing', async
 	await expect(fold).toHaveAttribute('open', '');
 	expect(await app.count('.hid')).toBe(hidden);
 });
+
+test.describe('with what was heard stood in for', () => {
+	test.use({ ...phone, baseURL: 'http://localhost:4180/' }); // where the modules can be reached
+
+	test('Done lists what there is to look at, leads to it and back, and a second Done to the mushaf', async ({
+		app,
+		page,
+	}) => {
+		await app.open({ lang: 'en' });
+		await app.choose('review');
+		await app.plus();
+		await app.plus();
+		await page.evaluate(async () => {
+			const at = '/src/lib/reciting.ts';
+			const { reciting } = await import(/* @vite-ignore */ at);
+			reciting.now.doubted('2:58', [
+				{ word: 3, heard: ['', 'a', ''], was: ['', 'i', ''] },
+				{ word: 5, heard: null, was: ['', 'b', ''] },
+			]);
+			reciting.now.heard([{ type: 'slip', about: 'other', words: [{ k: '2:59', w: 2 }] }]);
+		});
+		await page.click('#bar [data-s="0"]');
+		const list = page.locator('#voice');
+		await expect(list.locator('.big')).toHaveText('3');
+		await expect(list.locator('.slips')).toHaveCount(2);
+		await expect(list.locator('.apart')).toHaveText('2 letters or vowels to look at');
+		await expect(list.locator('.row2 button')).toHaveText(['Done']);
+		await app.wait(400);
+		await page.screenshot({ path: 'test-results/end-list.png' });
+		await list.locator('.slips .sound, .slips li.sound').first().locator('button').click();
+		await expect(list).toHaveCount(0);
+		await expect(app.word('2:58', 3)).toHaveClass(/sound/);
+		await app.word('2:58', 3).click();
+		await expect(app.chooser()).toContainText('Vowel');
+		await page.click('[data-r=fine]');
+		await page.goBack();
+		await expect(list.locator('.big'), 'taken back').toHaveText('2');
+		await list.locator('.row2 button').click();
+		await expect(list).toHaveCount(0);
+		await app.wait(400);
+		expect(await app.pageNumber()).toBe(9);
+		await expect(app.bar()).toBeHidden();
+		await expect(page.locator('.w.slip'), 'the recitation is over').toHaveCount(0);
+		expect(Object.keys(await app.marks()), 'only the word that was another').toEqual(['2:59/2']);
+	});
+});

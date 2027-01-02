@@ -9,7 +9,7 @@ import type { AyahKey } from './types.ts';
 import { weak } from './weak.svelte.ts';
 
 /** ms after Done in which the question may still come by itself. Later, the reader has gone on to something else. */
-const PROMPT = 3000;
+export const PROMPT = 3000;
 
 /** Asks how it went once a recitation is over. */
 export interface Asking {

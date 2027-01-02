@@ -36,9 +36,33 @@ export interface OpenSlip {
 	text: string;
 }
 
+/** what the end list shows: possible slips over whole words, and those over letters and vowels */
+export interface EndList {
+	openSlips(): OpenSlip[];
+	doubts(): OpenSlip[];
+}
+const worded = (slips: PossibleSlip[], text: ReadonlyMap<WordId, string>): OpenSlip[] =>
+	slips.map((slip) => ({
+		slip,
+		text: wordsOf(slip)
+			.map((x) => text.get(x) ?? '')
+			.join(' '),
+	}));
+/** The end list of a recitation in murājaʿah, once all of it has been judged. Null when there is nothing to look at. */
+export async function endListOf(
+	r: Pick<Recitation, 'openSlips' | 'doubts'>,
+	page: (k: AyahKey) => Promise<PageData>,
+): Promise<EndList | null> {
+	const ks = new Set([...r.openSlips(), ...r.doubts()].map((x) => x.k));
+	if (!ks.size) return null;
+	const text = new Map<WordId, string>();
+	for (const k of ks) (await page(k)).v[k].w.forEach((w, i) => void text.set(`${k}/${i}`, w.t));
+	return { openSlips: () => worded(r.openSlips(), text), doubts: () => worded(r.doubts(), text) };
+}
+
 const NONE: Slips = { slips: 0, first: false, asked: [], right: [] };
 
-export class Sitting {
+export class Sitting implements EndList {
 	#recitation: Recitation;
 	#index: () => MushafIndex;
 	#passage: Passage;
@@ -208,18 +232,13 @@ export class Sitting {
 	/** the ayah that ends with this word of the script, if one does */
 	ends = (i: number) => (this.#passage.items[i] ? this.#passage.ends(i) : null);
 	/** Letters and vowels that sounded otherwise in a judged take. */
-	sounds(xs: (Spot & { was: Marked; heard: Marked | null })[]): Slips {
-		const out = { ...NONE };
+	sounds(xs: (Spot & { was: Marked; heard: Marked | null })[]) {
 		const own = xs.filter((x) => this.find(x.k, x.w) >= this.#start);
-		for (const [k, of] of Map.groupBy(own, (x) => x.k)) {
-			const o = this.#recitation.doubted(
+		for (const [k, of] of Map.groupBy(own, (x) => x.k))
+			this.#recitation.doubted(
 				k,
 				of.map(({ w, was, heard }) => ({ word: w, was, heard })),
 			);
-			out.slips += o.slips;
-			out.first ||= o.first;
-		}
-		return out;
 	}
 	/** Is the stretch finished by a judged take that reached this far? Only the take with its last word finishes it. */
 	finishedBy(reached: number): boolean {
@@ -295,13 +314,8 @@ export class Sitting {
 		this.#recitation.retry(this.#passage.items.slice(this.#start, this.#cursor));
 	}
 
-	/** Currently open possible slips across the whole sitting, in mushaf order. */
-	openSlips(): OpenSlip[] {
-		return this.#recitation.openSlips().map((slip) => ({
-			slip,
-			text: wordsOf(slip)
-				.map((x) => this.#wordText.get(x) ?? '')
-				.join(' '),
-		}));
-	}
+	/** Currently open possible slips over whole words across the whole sitting, in mushaf order. */
+	openSlips = () => worded(this.#recitation.openSlips(), this.#wordText);
+	/** the same over letters and vowels */
+	doubts = () => worded(this.#recitation.doubts(), this.#wordText);
 }

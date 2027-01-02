@@ -42,6 +42,7 @@ vi.mock('../../src/lib/qari.svelte.ts', () => ({
 }));
 vi.mock('../../src/lib/pager.ts', () => ({ open: () => [9] }));
 vi.mock('../../src/lib/turn.ts', () => ({ onRest() {}, turn() {} }));
+vi.mock('../../src/lib/paint.ts', () => ({ repaint: async () => {} }));
 vi.mock('../../src/lib/view.ts', () => ({ ayat: () => [], explain() {} }));
 vi.mock('../../src/lib/menu.svelte.ts', () => ({ dismiss() {} }));
 vi.mock('../../src/lib/recordings.ts', () => ({ keepAhead: async () => {} }));

@@ -78,7 +78,7 @@ Someone whose recording of the Quran can be played. In the interface, "Reciter".
 _Avoid_: reciter, which here is the person using itqaan
 
 **Miss**:
-Evidence that the reciter does not yet know a word: a peek, a prompt asked for, a possible slip not taken back, or a wrong answer in the look-alike test.
+Evidence that the reciter does not yet know a word: a peek, a prompt asked for, a possible slip over whole words not taken back, or a wrong answer in the look-alike test.
 _Avoid_: slip
 
 **Weak word**:

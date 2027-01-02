@@ -47,7 +47,7 @@ export const sources = (): [string, string][] => [
 	],
 	[
 		by('الاستماع إلى التلاوة', 'Listening to recitation', 'Mendengarkan bacaan'),
-		`${link('https://sdk.quranlab.ai', 'TajweedFormer', 'TajweedFormer')} ${by('من Quran Lab، وهو وقف (رخصة NPL-1.3، مجاني دائمًا). يعمل النموذج في جهازك. ينبّهك إلى كلمة أو حرف سقط، وحركة تغيّرت أو سقطت أو زيدت، ولفظٍ من موضع متشابه، وقد يخطئ، ولا يفحص التجويد.', 'by Quran Lab, a waqf (NPL-1.3, always free). The model runs on your device. It points out a word or letter left out, a vowel changed, dropped or added, and the wording of a look-alike ayah said instead. It can be wrong, and it does not check tajwīd.', 'oleh Quran Lab, sebuah wakaf (NPL-1.3, selalu gratis). Modelnya berjalan di perangkat Anda. Ia menunjukkan kata atau huruf yang tertinggal, harakat yang berubah, hilang, atau bertambah, dan lafaz ayat mirip yang terucap. Ia bisa salah, dan tidak memeriksa tajwid.')}`,
+		`${link('https://sdk.quranlab.ai', 'TajweedFormer', 'TajweedFormer')} ${by('من Quran Lab، وهو وقف (رخصة NPL-1.3، مجاني دائمًا). يعمل النموذج في جهازك. ينبّهك إلى كلمة أو حرف سقط، وحركة تغيّرت، ولفظٍ من موضع متشابه، وقد يخطئ، ولا يفحص التجويد.', 'by Quran Lab, a waqf (NPL-1.3, always free). The model runs on your device. It points out a word or letter left out, a vowel changed, and the wording of a look-alike ayah said instead. It can be wrong, and it does not check tajwīd.', 'oleh Quran Lab, sebuah wakaf (NPL-1.3, selalu gratis). Modelnya berjalan di perangkat Anda. Ia menunjukkan kata atau huruf yang tertinggal, harakat yang berubah, dan lafaz ayat mirip yang terucap. Ia bisa salah, dan tidak memeriksa tajwid.')}`,
 	],
 	[
 		by('خطوط النصوص', 'Text typefaces', 'Huruf teks'),

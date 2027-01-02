@@ -134,7 +134,7 @@ test('what a slip is about, and a swap over two words shown together', () => {
 		{ word: 0, heard: ['', 'a', ''], was: ['', 'i', ''] },
 		{ word: 1, heard: null, was: ['', 'b', ''] },
 	]);
-	expect([0, 1].map((w) => x.r.slipAt('2:2', w)?.about)).toEqual(['vowel', 'letter']);
+	expect([0, 1].map((w) => x.r.doubtAt('2:2', w)?.about)).toEqual(['vowel', 'letter']);
 });
 
 test('taking a slip back keeps what a peek had already marked', () => {
@@ -162,10 +162,40 @@ test('a slip about words already out proves nothing', () => {
 test('letters and vowels are questioned only in words already said, once for each word', () => {
 	const x = begin();
 	const said: Parameters<typeof x.r.doubted>[1] = [{ word: 1, heard: ['', 'a', ''], was: ['', 'i', ''] }];
-	expect(x.r.doubted('2:1', said).slips).toBe(0);
+	x.r.doubted('2:1', said);
+	expect(x.r.doubts()).toEqual([]);
 	x.r.reveal(['2:1']);
-	expect(x.r.doubted('2:1', said)).toMatchObject({ slips: 1, first: true, asked: [] });
-	expect(x.r.doubted('2:1', said).slips).toBe(0);
+	x.r.doubted('2:1', said);
+	const [first] = x.r.doubts();
+	x.r.doubted('2:1', said);
+	expect(x.r.doubts()).toEqual([first]);
+	expect(x.r.misses(['2:1'])).toEqual({ peeks: 0, words: 0, sounds: 1 });
+});
+
+test('a letter or a vowel marks no word as weak and is no open slip; taken back or said again it is gone', () => {
+	const x = begin();
+	const doubt = (w: number) => x.r.doubted('2:1', [{ word: w, heard: ['', 'a', ''], was: ['', 'i', ''] }]);
+	x.marked('2:1/0', 2);
+	x.r.reveal(['2:1']);
+	for (const w of [0, 1, 2]) doubt(w);
+	expect([0, 1].map((w) => x.level(`2:1/${w}`))).toEqual([2, 0]);
+	expect([x.r.openSlips(), x.r.slipAt('2:1', 1)]).toEqual([[], undefined]);
+	x.r.peek('2:1', 1);
+	x.r.takeBack(x.r.doubtAt('2:1', 1)!);
+	expect(x.level('2:1/1'), 'what was missed otherwise stays').toBe(1);
+	expect(x.r.heard([word(0)]).right, 'nothing is told of it').toEqual([]);
+	expect(x.r.doubts().map(slipId)).toEqual(['2:1/2']);
+	expect(x.r.misses(['2:1']).sounds).toBe(1);
+});
+
+test('a word with a vowel in question that is then left out is told of as left out', () => {
+	const x = begin();
+	x.r.heard([0, 1, 2].map((w) => word(w)));
+	x.r.doubted('2:1', [{ word: 1, heard: ['', 'a', ''], was: ['', 'i', ''] }]);
+	x.r.again(['2:1']);
+	expect(x.r.heard([slip(1)]).asked).toHaveLength(1);
+	expect([x.r.doubts(), x.level('2:1/1')]).toEqual([[], 1]);
+	expect(x.r.misses(['2:1'])).toEqual({ peeks: 0, words: 1, sounds: 0 });
 });
 
 test('hiding from an ayah hides it and those after', () => {

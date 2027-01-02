@@ -188,6 +188,47 @@ test.each([
 	expect(weak.marks['2:58/2']).toBeDefined();
 });
 
+test('a vowel in question is listed apart once the sitting is over, and marks no word as weak', async () => {
+	const l = await recite(58, 60);
+	slipIn(l);
+	l.to.onSounds([{ k: '2:58', w: 0, cls: '', was: [], heard: [], t: '', units: [], at: 0 }]);
+	await voice.finish();
+	await settle();
+	expect(voice.phase).toBe('done');
+	expect(voice.slips.map((s) => slipId(s.slip))).toEqual(['2:58/2']);
+	expect(voice.doubts.map((s) => slipId(s.slip))).toEqual(['2:58/0']);
+	expect(voice.doubts[0].text).not.toBe('');
+	expect(Object.keys(weak.marks)).toEqual(['2:58/2']);
+});
+
+test('the end list of murājaʿah: back from a word to it, a slip taken back leaves it, and closing ends the recitation', async () => {
+	const { reciting } = await import('../../src/lib/reciting.ts');
+	const { endListOf } = await import('../../src/lib/sitting.ts');
+	const r = reciting.begin();
+	r.reveal(['2:58']);
+	r.doubted(
+		'2:58',
+		[0, 1].map((word) => ({ word, heard: null, was: ['', 'b', ''] as never })),
+	);
+	voice.lookBack((await endListOf(r, () => pageData(9)))!, false);
+	expect([voice.covering, voice.phase, voice.ofMurajaah, voice.doubts.length]).toEqual([
+		true,
+		'done',
+		true,
+		2,
+	]);
+	await voice.inspect(voice.doubts[0].slip);
+	expect(voice.covering).toBe(false);
+	r.takeBack(voice.doubts[0].slip);
+	voice.stepOut();
+	expect([voice.covering, voice.doubts.length]).toEqual([true, 1]);
+	expect(reciting.now).toBe(r);
+	await voice.leave();
+	expect([voice.open, reciting.now === r]).toEqual([false, false]);
+	voice.enter();
+	expect(voice.ofMurajaah).toBe(false);
+});
+
 test('with nothing recited: Close leads to the mushaf, five minutes to the setup, a lost microphone to the mushaf', async () => {
 	await recite(58, 60);
 	await voice.leave();

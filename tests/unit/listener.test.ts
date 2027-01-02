@@ -281,6 +281,13 @@ test('a changed vowel, a dropped letter and an ending said wrongly before a stop
 	]);
 });
 
+test('a vowel dropped, or added inside a word, is not pointed out', async () => {
+	const x = begin();
+	const less = units([6, 7, A]); // 6, A, 7, A
+	await x.recite([...quiet(10), ...say(0, 1), ...less, ...say(3, 4), ...quiet(20)]);
+	expect([x.log.judged, x.log.sounds]).toEqual([[], []]);
+});
+
 test('another ayah’s wording, also as the last word', async () => {
 	const alt = (i: number, ...x: [number, number]): Swap => ({
 		i,

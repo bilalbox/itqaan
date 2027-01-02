@@ -21,6 +21,8 @@ export const ui = $state({
 	peeked: '',
 	/** visiting the mushaf from the Voice mode end list to look at a possible slip */
 	inspecting: false,
+	/** the reciter is being listened to in murājaʿah: letters and vowels in question are not marked before that is over */
+	listening: false,
 });
 
 /** words pointed out after going to them: those of ayah k from `from` up to `to`. found: by searching */

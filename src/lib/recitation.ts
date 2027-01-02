@@ -23,7 +23,6 @@ export interface PossibleSlip {
 }
 /** of a part passed over, how many words are in question */
 const OPENING = 3;
-const isWords = (x: PossibleSlip): x is WordSlip => !x.sound;
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 export const wordsOf = ({ k, from, to }: Pick<PossibleSlip, 'k' | 'from' | 'to'>): WordId[] =>
 	range(from, to).map((w) => id(k, w));
@@ -31,6 +30,8 @@ export const wordsOf = ({ k, from, to }: Pick<PossibleSlip, 'k' | 'from' | 'to'>
 export const slipId = ({ k, from }: Pick<PossibleSlip, 'k' | 'from'>): WordId => id(k, from);
 /** One about whole words: a notice can be given of it. */
 export type WordSlip = PossibleSlip & { about: 'skip' | 'swap' | 'other' | 'passed' };
+/** One about a letter or a vowel. These are often wrong: they are no miss, and are shown only once the reciter has stopped. */
+export type SoundSlip = PossibleSlip & { about: 'vowel' | 'letter' };
 /** What a miss did to the weak words: nothing, something, or the very first mark. */
 export type Missed = ReturnType<Weak['missed']>;
 export interface Spot {
@@ -82,8 +83,10 @@ export interface Telling {
 export class Recitation {
 	#shown = new Set<AyahKey>();
 	#said = new Set<WordId>();
-	/** the possible slips that are open, by each of their words */
-	#open = new Map<WordId, PossibleSlip>();
+	/** the possible slips over whole words that are open, by each of their words */
+	#open = new Map<WordId, WordSlip>();
+	/** those over a letter or a vowel: kept apart, as nothing may come of them while the reader recites */
+	#doubts = new Map<WordId, SoundSlip>();
 	/** how each word was before it was questioned: restored if the reader says it was no slip */
 	#before = new WeakMap<PossibleSlip, Map<WordId, { mark: Mark | undefined; tried: boolean }>>();
 	/** missed in this attempt: a second peek at the same word does not count again */
@@ -127,10 +130,14 @@ export class Recitation {
 	isBegun = (k: AyahKey) =>
 		this.isShown(k) ||
 		Array.from({ length: this.#size(k) }, (_, w) => w).some((w) => this.isSaid(k, w) || !!this.slipAt(k, w));
-	/** the open possible slip that this word is part of */
+	/** the open possible slip over whole words that this word is part of */
 	slipAt = (k: AyahKey, w: number) => this.#open.get(id(k, w));
-	/** Every open possible slip, in mushaf order. */
-	openSlips(): PossibleSlip[] {
+	/** the one over a letter or a vowel of this word */
+	doubtAt = (k: AyahKey, w: number) => this.#doubts.get(id(k, w));
+	/** Every one over a letter or a vowel, in mushaf order. */
+	doubts = (): SoundSlip[] => [...this.#doubts.values()].sort((a, b) => before(a.k, b.k) || a.from - b.from);
+	/** Every open possible slip over whole words, in mushaf order. */
+	openSlips(): WordSlip[] {
 		const each = new Map([...this.#open.values()].map((x) => [slipId(x), x]));
 		return [...each.values()].sort((a, b) => before(a.k, b.k) || a.from - b.from);
 	}
@@ -189,7 +196,7 @@ export class Recitation {
 	hide(ks: AyahKey[]) {
 		for (const k of ks) {
 			this.#shown.delete(k);
-			for (const kept of [this.#said, this.#open, this.#tried, this.#retried])
+			for (const kept of [this.#said, this.#open, this.#doubts, this.#tried, this.#retried])
 				for (const x of kept.keys()) if (x.startsWith(`${k}/`)) kept.delete(x);
 		}
 		this.#tell.changed(ks);
@@ -242,7 +249,7 @@ export class Recitation {
 		for (const w of fresh) this.#tried.add(id(k, w));
 		return this.#weak.missed(k, fresh, this.#counted);
 	}
-	#question(slip: PossibleSlip) {
+	#question(slip: WordSlip) {
 		const words = wordsOf(slip);
 		this.#before.set(
 			slip,
@@ -250,6 +257,7 @@ export class Recitation {
 		);
 		for (const x of words) {
 			this.#open.set(x, slip);
+			this.#doubts.delete(x);
 			this.#slipped.set(x, slip);
 		}
 	}
@@ -263,6 +271,7 @@ export class Recitation {
 				const x = id(r.k, r.w);
 				touched.add(r.k);
 				this.#retried.delete(x);
+				if (this.#doubts.delete(x)) this.#slipped.delete(x); // said again: only the last time counts
 				if (this.#open.delete(x)) {
 					out.right.push(x); // went back and said it right: the line goes, the shading stays
 					this.#slipped.delete(x);
@@ -280,8 +289,8 @@ export class Recitation {
 			}
 			// already asked about: a repeat proves nothing, unless they have gone back since to say it
 			const asked = this.slipAt(r.words[0].k, r.words[0].w);
-			if (asked && !asked.sound && r.words.some((s) => this.#retried.delete(id(s.k, s.w)))) {
-				if (isWords(asked)) out.asked.push(asked);
+			if (asked && r.words.some((s) => this.#retried.delete(id(s.k, s.w)))) {
+				out.asked.push(asked);
 				continue;
 			}
 			// already out: neither does that; but a word taken to have been said may turn out to have been another
@@ -306,7 +315,7 @@ export class Recitation {
 		if (!first) return null;
 		// passed over once more: told again, and no further miss
 		const known = this.openSlips().find((x) => x.part?.some((s) => s.k === first.k && s.w === first.w));
-		if (known && isWords(known)) return known;
+		if (known) return known;
 		const { k, w: from } = first;
 		const here = words.filter((s) => s.k === k && s.w >= from && s.w < from + OPENING);
 		const slip: WordSlip = { k, from, to: here.at(-1)!.w, about: 'passed', part: words };
@@ -343,22 +352,26 @@ export class Recitation {
 		this.#settle(k);
 		this.#tell.changed([k]);
 	}
-	/** Letters and vowels that sounded otherwise, in words already said: known once the ayah is over. */
-	doubted(k: AyahKey, words: { word: number; heard: Marked | null; was: Marked }[]): Heard {
-		const fresh = words.filter((x) => !this.isHidden(k, x.word) && !this.slipAt(k, x.word));
-		if (!fresh.length) return { slips: 0, first: false, asked: [], right: [] };
-		for (const { word: w, heard, was } of fresh)
-			if (!this.slipAt(k, w))
-				this.#question({ k, from: w, to: w, about: heard ? 'vowel' : 'letter', sound: { heard, was } });
-		const what = this.#miss(
-			k,
-			fresh.map((x) => x.word),
-		);
+	/** Letters and vowels that sounded otherwise, in words already said: known once the ayah is over. They mark no word as weak. */
+	doubted(k: AyahKey, words: { word: number; heard: Marked | null; was: Marked }[]) {
+		for (const { word: w, heard, was } of words) {
+			const x = id(k, w);
+			if (this.isHidden(k, w) || this.#open.has(x) || this.#doubts.has(x)) continue;
+			const slip: SoundSlip = { k, from: w, to: w, about: heard ? 'vowel' : 'letter', sound: { heard, was } };
+			this.#doubts.set(x, slip);
+			this.#slipped.set(x, slip);
+		}
 		this.#tell.changed([k]);
-		return { slips: fresh.length, first: what === 'first', asked: [], right: [] };
 	}
 	/** "I said it right": as if it was never marked */
 	takeBack(slip: PossibleSlip) {
+		const x = slipId(slip);
+		if (this.#doubts.get(x) === slip) {
+			this.#doubts.delete(x);
+			this.#slipped.delete(x);
+			this.#tell.changed([slip.k]);
+			return;
+		}
 		const was = new Map<WordId, Mark | undefined>();
 		for (const [x, { mark, tried }] of this.#before.get(slip) ?? []) {
 			this.#open.delete(x);

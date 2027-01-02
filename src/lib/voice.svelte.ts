@@ -45,7 +45,7 @@ import { Recital } from './recital.ts';
 import type { Heard, PossibleSlip, Spot } from './recitation.ts';
 import { reciting } from './reciting.ts';
 import { keepAhead } from './recordings.ts';
-import { type OpenSlip, Sitting } from './sitting.ts';
+import { type EndList, type OpenSlip, Sitting } from './sitting.ts';
 import { getting } from './surahs.svelte.ts';
 import { close as closeNotes } from './surface.ts';
 import type { AyahKey, LenUnit, Range, Unit } from './types.ts';
@@ -101,6 +101,13 @@ class VoiceMode {
 	questions = $state<QuestionBounds[]>([]);
 	q = $state(0);
 	slips = $state.raw<OpenSlip[]>([]);
+	/** letters and vowels to look at: listed once the sitting is over, and not before */
+	doubts = $state.raw<OpenSlip[]>([]);
+	/** the end list is that of a recitation in murājaʿah, and not of a sitting */
+	#murajaah = $state.raw<EndList | null>(null);
+	get ofMurajaah() {
+		return !!this.#murajaah;
+	}
 	/** the page being recited will be recited again */
 	willRepeat = $state(false);
 
@@ -167,8 +174,14 @@ class VoiceMode {
 
 	constructor() {
 		reciting.onChange(() => {
-			if (this.open) this.slips = this.#sitting.openSlips();
+			if (this.open) this.#look();
 		});
+	}
+
+	#look() {
+		const from = this.#murajaah ?? this.#sitting;
+		this.slips = from.openSlips();
+		this.doubts = from.doubts();
 	}
 
 	// ---------------------------------------------------------------- opening and leaving
@@ -201,6 +214,20 @@ class VoiceMode {
 		layVoice();
 		this.#prepare();
 	}
+	/** Done in murājaʿah: what is to be looked at is listed as at the end of a sitting. The recitation is over once this is closed. */
+	lookBack(list: EndList, toPlan: boolean) {
+		hideTip();
+		this.#returnPage = prefs.page;
+		this.#lent = toPlan;
+		this.act = 'drill';
+		this.#reset();
+		this.#murajaah = list;
+		this.#look();
+		this.phase = 'done';
+		ui.inspecting = false;
+		this.open = true;
+		layVoice();
+	}
 	/** Has the model loaded before Start is tapped, for a reader who has used it. */
 	#prepare() {
 		if (this.act !== 'listen') ready();
@@ -210,6 +237,8 @@ class VoiceMode {
 		this.questions = [];
 		this.q = this.n = this.#w = 0;
 		this.slips = [];
+		this.doubts = [];
+		this.#murajaah = null;
 		this.willRepeat = false;
 		this.#overAt = null;
 	}
@@ -421,7 +450,7 @@ class VoiceMode {
 		const to = this.#sitting.heardAny ? 'done' : empty;
 		if (to === 'mushaf') this.#closeToMushaf();
 		else {
-			this.slips = this.#sitting.openSlips();
+			this.#look();
 			this.phase = to;
 			this.tone = 'quiet';
 			rest();
@@ -576,10 +605,7 @@ class VoiceMode {
 				if (this.#listener === l && !loud()) play(['passed']); // also when sounds are off, as in #repeatOnceQuiet
 				this.#goBack();
 			},
-			onSounds: (xs) => {
-				const out = sitting.sounds(xs.map((x) => ({ k: x.k, w: x.w, ...shown(x) })));
-				if (counts()) mind(out);
-			},
+			onSounds: (xs) => sitting.sounds(xs.map((x) => ({ k: x.k, w: x.w, ...shown(x) }))),
 			onSettled: (turn, reached) => {
 				if (!counts() || turn !== this.#turn) return;
 				if (this.#sitting.repeatsAfter(reached)) {

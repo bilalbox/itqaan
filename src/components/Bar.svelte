@@ -2,7 +2,7 @@
 import { t } from '../lib/i18n.ts';
 import { ear, listen, quiet } from '../lib/listen.svelte.ts';
 import { prefs } from '../lib/prefs.svelte.ts';
-import { hideAll, revealAll, setMode, step } from '../lib/review.ts';
+import { done, hideAll, revealAll, step } from '../lib/review.ts';
 import { ui } from '../lib/ui.svelte.ts';
 import { canListen } from '../listen/model.svelte.ts';
 import Icon from './Icon.svelte';
@@ -54,6 +54,6 @@ function tap(e: MouseEvent, by: 1 | -1) {
 			style:--lv={ear.level.toFixed(2)}
 			onclick={() => (ear.on ? quiet() : listen())}><Icon name="mic" /></button
 		>{/if}
-		<button data-s="0" onclick={() => setMode('read')}>{t().done}</button>
+		<button data-s="0" onclick={() => void done()}>{t().done}</button>
 	</span>
 </div>

@@ -57,6 +57,7 @@ vi.mock('../../src/lib/pager.ts', () => ({
 	goPage: (p: number) => made.gone.push(p),
 }));
 vi.mock('../../src/lib/turn.ts', () => ({ onRest() {}, turn: () => made.turned++ }));
+vi.mock('../../src/lib/paint.ts', () => ({ repaint: async () => {} }));
 vi.mock('../../src/lib/view.ts', () => ({ ayat: () => ['9:1'], explain() {} }));
 vi.mock('../../src/lib/menu.svelte.ts', () => ({ dismiss() {} }));
 vi.mock('../../src/lib/recordings.ts', () => ({ keepAhead: async () => {} }));

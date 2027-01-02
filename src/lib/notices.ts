@@ -137,7 +137,13 @@ export class Notices {
 		const mine = this.#round;
 		const wanted = () => mine === this.#round && this.#to.wants() === 'reciter';
 		const part = this.#corrections.takePart(this.#open);
-		if (part) return this.#tell([part], 0, wanted, () => this.#to.sentBack(part));
+		if (part)
+			return this.#tell([part], 0, wanted, () => {
+				this.#corrections.clearParts();
+				this.#pings.drop('passed');
+				this.#untold = null;
+				this.#to.sentBack(part);
+			});
 
 		const at = this.#ended;
 		if (!at) return;
@@ -224,6 +230,9 @@ class Pings {
 		for (const { cue, words } of now) if (cue !== 'right') for (const w of words) this.#told.set(w, words);
 		this.#play(now.map((x) => x.cue));
 	}
+	drop(cue: SlipCue) {
+		this.#waiting = this.#waiting.filter((x) => x.cue !== cue);
+	}
 	forget() {
 		this.#waiting = [];
 		this.#told.clear();
@@ -262,6 +271,9 @@ class Corrections {
 	giveBack(spans: Span[]) {
 		for (const x of spans) this.late.add(x);
 		this.#waiting.unshift(...spans);
+	}
+	clearParts() {
+		this.#parts = [];
 	}
 	forget() {
 		this.#waiting = [];

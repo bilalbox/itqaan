@@ -26,7 +26,7 @@ import { onChosen, prefs } from './lib/prefs.svelte.ts';
 import { act, handlePresses } from './lib/press.ts';
 import { player, stop } from './lib/qari.svelte.ts';
 import { reciting } from './lib/reciting.ts';
-import { hideAll, revealAll, setMode, step } from './lib/review.ts';
+import { done, hideAll, revealAll, setMode, step } from './lib/review.ts';
 import { getting } from './lib/surahs.svelte.ts';
 import { close } from './lib/surface.ts';
 import { applyTheme, onNight } from './lib/theme.ts';
@@ -171,7 +171,7 @@ function onresize() {
 	{#if ui.strip}
 		<div id="strip" lang={prefs.lang} dir={by('rtl', 'ltr')} {@attach strip}>
 			<span>
-			<button data-a="review" aria-pressed={ui.mode === 'review'} onclick={() => setMode(ui.mode === 'review' ? 'read' : 'review')}>{t().review}</button>
+			<button data-a="review" aria-pressed={ui.mode === 'review'} onclick={() => void (ui.mode === 'review' ? done() : setMode('review'))}>{t().review}</button>
 			<button data-a="test" aria-pressed={ui.mode === 'test'} onclick={() => setMode(ui.mode === 'test' ? 'read' : 'test')}>{t().test}</button>
 			<button data-a="voice" onclick={() => voice.enter()}>{t().voice}</button>
 			</span>

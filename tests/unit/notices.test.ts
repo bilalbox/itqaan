@@ -337,6 +337,26 @@ test('a part gone back to before he could speak is not told of', async () => {
 	await quiet();
 	expect(log.corrected).toEqual([]);
 });
+test('a part reported again while the qari is telling it is not told twice', async () => {
+	const { log, now, slip, quiet } = begin();
+	now.slow.qari = true;
+	slip('passed', '78:8/0', '78:8/1');
+	await quiet();
+	expect(log.corrected).toHaveLength(1);
+	expect(log.pings).toEqual([['passed']]);
+	// an in-flight take reports the same passed part again before sentBack runs
+	slip('passed', '78:8/0', '78:8/1');
+	now.playing!();
+	await settle();
+	now.slow.qari = false;
+	await quiet();
+	expect(log.corrected).toHaveLength(1);
+	expect(log.pings).toHaveLength(1);
+	// a genuinely later pass-over after sentBack is still told again
+	slip('passed', '78:8/0', '78:8/1');
+	await quiet();
+	expect(log.corrected).toHaveLength(2);
+});
 
 // ---------------------------------------------------------------- readers who hardly pause
 test('what was known before an ayah is told at its end without waiting for it to be judged', async () => {

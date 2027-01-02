@@ -110,14 +110,19 @@ base('a recitation is followed, and only what was wrong in it is pointed out', a
 			expect(mic, 'the microphone is let go, and gave plain sound').toEqual([true, false]);
 		})(),
 		(async () => {
+			await expect.poll(() => said(vowel, '2:60'), wait).toBeGreaterThan(1);
+			expect(await vowel.flags(), 'not while they recite').toEqual([]);
+			expect(await vowel.tones(), 'and with no ping').toBe('523 784');
+			await vowel.page.click('[data-ear]');
 			await expect.poll(() => vowel.flags(), wait).toEqual(['2:59/4']);
+			await expect(vowel.tip(), 'it says where').toContainText('59');
+			expect((await vowel.marks())['2:59/4'], 'no weak word').toBeUndefined();
 			await vowel.page.click('.w.slip');
 			await expect(vowel.chooser()).toContainText('Vowel');
 			await expect(vowel.chooser().locator('b'), 'in the whole word').toHaveText(['غَيۡرِ', 'غَيۡرَ']);
 			await expect(vowel.chooser().locator('mark')).toHaveText(['رِ', 'رَ']);
 			await expect(vowel.page.locator('.w.slip'), 'in its own colour').toHaveClass(/sound/);
 			await vowel.page.screenshot({ path: 'test-results/vowel.png' });
-			expect(await vowel.tones(), 'and with no ping').toBe('523 784');
 		})(),
 		(async () => {
 			await expect.poll(() => said(correct, '2:60'), wait).toBeGreaterThan(1);

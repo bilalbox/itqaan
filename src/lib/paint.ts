@@ -78,7 +78,9 @@ export function paintWords(words: Iterable<HTMLElement>) {
 		const n = Number(w.dataset.w);
 		w.classList.remove('mask', 'cont', 'wrong', 'kept');
 		w.classList.toggle('hid', review && !w.matches('.end,.deco') && reciting.now.isHidden(k, n));
-		const slip = slips ? reciting.now.slipAt(k, n) : undefined;
+		const slip = slips
+			? (reciting.now.slipAt(k, n) ?? (ui.listening ? undefined : reciting.now.doubtAt(k, n)))
+			: undefined;
 		w.classList.toggle('slip', !!slip);
 		w.classList.toggle('sound', !!slip?.sound);
 		const at = pointed.at;

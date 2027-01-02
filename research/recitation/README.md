@@ -17,6 +17,8 @@ The app listens with Quran Lab's model alone. `src/listen/follower.ts` follows i
 | another word said (every word offered the nearest other word) | 0 | 0 |
 | *letter changed (not shown)* | 2 | 6.8% |
 
+Since 2027-01-02 only the changed vowel and the letter left out are shown of these sounds, and only once the reader has stopped; neither marks a word as weak. At the rates above a correct page would show several. An ending said aloud at a stop with another vowel than the word has counts as a changed vowel. Nothing was measured again for this: checks were only taken away.
+
 The flags depend a little on where the model's chunks fall. With 90 and 210 ms of silence put first, six of the recordings still had none of the flags that are shown. In `slips.wav` the h of 2:60/9 and the th of 2:60/10, both said by the reciter, are flagged in some runs and not in others.
 
 A busy device loses sound: with this laptop overloaded, 5 s of 40. A take that has lost more than 80 ms is followed but not judged, and the reader is told.
