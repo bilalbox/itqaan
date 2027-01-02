@@ -9,6 +9,7 @@
 			"!!**/*.md",
 			"!!tests/fixtures",
 			"!!tools",
+			"!!src/pwakit",
 			"!!.claude",
 			"!!pnpm-lock.yaml"
 		]

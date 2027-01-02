@@ -25,6 +25,7 @@ import { voice } from '../lib/voice.svelte.ts';
 import { regain } from '../lib/walk.ts';
 import { weak } from '../lib/weak.svelte.ts';
 import { canListen, lab } from '../listen/model.svelte.ts';
+import { DEFAULT_FEEDBACK_EMAIL, feedbackHref } from '../pwakit/feedback.ts';
 import Icon from './Icon.svelte';
 
 const themes = [
@@ -40,6 +41,21 @@ const langs: [Lang, string][] = [
 const app = appOffer();
 const byHand = $derived(!updatesItself() || appUpdate.state === 'failed'); // how a newer Android app is had
 let copied = $state<boolean | null>(null);
+const fb = $derived(
+	feedbackHref(
+		{
+			app: 'itqaan',
+			appName: 'Itqaan',
+			version: versions().join(' · '),
+			screen: typeof window !== 'undefined' ? window.location.hash || '#/' : '#/',
+			lang: prefs.lang,
+		},
+		{
+			online: typeof navigator === 'undefined' ? true : navigator.onLine,
+			words: { keep: t().feedbackKeep, write: t().feedbackWrite },
+		},
+	),
+);
 let planSure = $state(false); // so does clearing the plan
 let replacing = $state(false); // and so does taking another in its place
 let planNote = $state('');
@@ -290,6 +306,14 @@ function clear() {
 		</details>
 		<footer class="about">
 			<p>{t().helper}</p>
+			<p>
+				<a
+					href={fb.href}
+					target={fb.external ? '_blank' : undefined}
+					rel={fb.external ? 'noopener noreferrer' : undefined}
+					title={fb.external ? undefined : DEFAULT_FEEDBACK_EMAIL}>{t().feedback}</a
+				>
+			</p>
 			<p><a href={`${import.meta.env.BASE_URL}privacy/`}>{t().privacy}</a></p>
 			<p id="version"><bdi dir="ltr">{versions().join(' · ')}</bdi> <button type="button" class="act" onclick={async () => (copied = await copyDetails())}>{copied === null ? t().copy : copied ? t().copied : t().copyFail}</button></p>
 		</footer>
